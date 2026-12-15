@@ -76,11 +76,14 @@ const shape = (key: number, lazy: boolean) => {
 // Field units use the upright live combat readout. Guards use shield badges.
 export function tile(
   c: Card,
-  view: "full" | "field" | "guard" | "deck" | "library" = "full",
+  view: "full" | "field" | "guard" | "deck" | "deckDetail" | "library" = "full",
 ) {
   const d = info(c);
   const label = short(c);
-  const title = view === "deck" ? d.name.slice(0, d.name.indexOf(",") + 1) : "";
+  const title =
+    view === "deck" || view === "deckDetail"
+      ? d.name.slice(0, d.name.indexOf(",") + 1)
+      : "";
   const heading = title
     ? `<span class="frameTitle" style="font-size:${Math.min(9.4, 193 / title.length)}cqw">${escapeText(title)}</span> `
     : "";
@@ -124,7 +127,7 @@ export const short = (c: Card) => {
 };
 export const sample = (key: number) => ({ key, id: "entry-" + key });
 
-export function face(key: number, view: "full" | "deck" = "full") {
+export function face(key: number, view: "full" | "deckDetail" = "full") {
   return `<span class="face">${tile(sample(key), view)}</span>`;
 }
 export const ico = (id: string) =>

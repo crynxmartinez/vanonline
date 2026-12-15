@@ -574,7 +574,7 @@ export class Studio {
         const why = this.editing
           ? propose(d, this.slot, c.key, this.out).reason
           : "";
-        return `<div class="studioDetail">${face(c.key, "deck")}<div><small>${code(c.key)} · ${esc(c.clan)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>
+        return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · ${esc(c.clan)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>
  <p>${number(c.power)} power${c.grade === 3 && !c.guard ? "" : " · " + number(c.guard) + " shield"}${c.trigger ? " · " + c.trigger : ""}</p>
  ${skillList(c.skills)}
  <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>

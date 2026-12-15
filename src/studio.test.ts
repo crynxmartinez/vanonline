@@ -27,7 +27,9 @@ import {
   saveData,
   loadData,
 } from "./records";
-import { portrait, sample } from "./visuals";
+import { face, portrait, sample } from "./visuals";
+import gancelotArt from "./art/card-10.webp?url";
+import gancelotThumb from "./thumbs/card-10.webp?url";
 
 function search() {
   const s = start("Royal Paladin", 8, 0);
@@ -36,6 +38,12 @@ function search() {
   return s;
 }
 describe("Visual choices", () => {
+  it("uses original art for deck details and thumbnails for grid cards", () => {
+    const detail = face(10, "deckDetail");
+    expect(detail).toContain(`src="${gancelotArt}"`);
+    expect(detail).toContain("Solitary Knight,</span> Gancelot");
+    expect(portrait(sample(10), 0, "", "deck")).toContain(`src="${gancelotThumb}"`);
+  });
   it("keeps the title inside deck frames and finds a card by title or name", () => {
     const body = portrait(sample(1), 2, "", "deck");
     expect(body).toMatch(
