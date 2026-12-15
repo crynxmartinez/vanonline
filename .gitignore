@@ -19,6 +19,4 @@ docs/mechanic-symbols/v1/*
 docs/unit-frames-mobile/*
 !docs/unit-frames-mobile/Field/
 docs/unit-frames-mobile/Field/**/svg/
-.vercel
-.env*
 server/bundle.mjs

@@ -47,7 +47,7 @@ export function matchmaking(
     path: "/api/fight",
     addTrailingSlash: false,
     transports: ["websocket"],
-    reconnectionAttempts: 4,
+    reconnectionDelayMax: 15000,
     timeout: 5500,
   });
   const dialog = document.createElement("dialog");
@@ -182,7 +182,15 @@ export function matchmaking(
           : undefined,
     };
     clearTimeout(timer);
-    if (op !== "sync") waiting = true;
+    if (op !== "sync") {
+      waiting = true;
+      dialog.setAttribute("aria-busy", "true");
+      dialog
+        .querySelectorAll<
+          HTMLButtonElement | HTMLSelectElement
+        >("button,select")
+        .forEach((el) => (el.disabled = true));
+    }
     chain = chain.then(async () => {
       if (closed) return;
       busy = true;
@@ -237,10 +245,22 @@ export function matchmaking(
         if (last) last.rev = -1;
       } finally {
         busy = false;
-        if (op !== "sync") waiting = false;
+        if (op !== "sync") {
+          waiting = false;
+          dialog.removeAttribute("aria-busy");
+          dialog
+            .querySelectorAll<
+              HTMLButtonElement | HTMLSelectElement
+            >("button,select")
+            .forEach((el) => (el.disabled = false));
+        }
         if (!closed) {
           clearTimeout(timer);
-          if (last?.status !== "idle" && last?.state?.phase !== "over")
+          if (
+            !waiting &&
+            last?.status !== "idle" &&
+            last?.state?.phase !== "over"
+          )
             timer = window.setTimeout(
               () => send("sync"),
               last?.state?.phase === "drive" || last?.state?.phase === "damage"
@@ -251,6 +271,10 @@ export function matchmaking(
       }
     });
   }
+  // Also poll by revision for rivals on a different Vercel instance.
+  socket.on("changed", (revision: number) => {
+    if (!waiting && revision !== last?.rev) send("sync");
+  });
   dialog.addEventListener("cancel", (e) => {
     e.preventDefault();
     if (!waiting && last?.status === "idle") close();

@@ -79,7 +79,25 @@ const io = new Server(server, {
 });
 io.on("connection", (socket) => {
   socket.on("play", async (input, ack) => {
-    if (typeof ack === "function") ack(await perform(socket.request, input));
+    if (typeof ack !== "function") return;
+    const reply = await perform(socket.request, input);
+    // Only the validated table id can subscribe a client. Never broadcast a board.
+    if ("match" in reply && typeof reply.match === "string") {
+      if (socket.data.match !== reply.match) {
+        if (socket.data.match) socket.leave(socket.data.match);
+        socket.data.match = reply.match;
+        socket.join(reply.match);
+      }
+      if (
+        "rev" in reply &&
+        typeof reply.rev === "number" &&
+        socket.data.rev !== reply.rev
+      ) {
+        socket.data.rev = reply.rev;
+        socket.to(reply.match).emit("changed", reply.rev);
+      }
+    }
+    ack(reply);
   });
 });
 export default server;
