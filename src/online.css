@@ -1,0 +1,97 @@
+.matchFinder {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(88vw, 138vh, 850px);
+  max-height: 95dvh;
+  background: linear-gradient(118deg, #102f52, #071329 62%);
+  border: 1px solid #3999ba;
+  border-top: 4px solid #54edff;
+  color: #fff;
+  padding: 0;
+  box-shadow: 0 25px 90px #0009;
+  font:
+    700 min(2vw, 3.6vh, 22px) Bar,
+    sans-serif;
+}
+.matchFinder::backdrop {
+  background: #010815d9;
+  backdrop-filter: blur(6px);
+}
+.matchFinder section {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  align-items: center;
+  gap: 6%;
+  padding: 5%;
+}
+.matchCover {
+  filter: drop-shadow(0 10px 22px #0007);
+}
+.matchBody {
+  min-width: 0;
+}
+.matchBody small {
+  color: #57e6fa;
+  letter-spacing: 0.14em;
+}
+.matchBody h2 {
+  font:
+    italic 800 2.4em Bar,
+    sans-serif;
+  text-transform: uppercase;
+  line-height: 1;
+  margin: 0.25em 0 0.45em;
+}
+.matchBody select {
+  width: 100%;
+  background: #11294a;
+  color: white;
+  border: 1px solid #467498;
+  padding: 0.5em;
+  font: inherit;
+}
+.matchBody p {
+  font-size: 0.95em;
+  color: #bfd6ea;
+  margin: 0.55em 0 1.25em;
+}
+.matchActions {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+.matchActions button {
+  border: 1px solid #487092;
+  background: #182f50;
+  color: #fff;
+  padding: 0.6em 0.9em;
+  font:
+    italic 800 1.05em Bar,
+    sans-serif;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.matchActions .matchGo {
+  background: linear-gradient(#68faff, #24bdff);
+  color: #05142a;
+  min-width: 48%;
+}
+.matchActions button:hover {
+  filter: brightness(1.15);
+}
+.onlineNotice:not(:empty) {
+  position: fixed;
+  z-index: 999;
+  left: 50%;
+  top: 2%;
+  transform: translateX(-50%);
+  background: #391529;
+  color: #fff1cd;
+  border: 1px solid #fa8070;
+  font:
+    700 16px Bar,
+    sans-serif;
+  padding: 0.6em 1.2em;
+  pointer-events: none;
+}

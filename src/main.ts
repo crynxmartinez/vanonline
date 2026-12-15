@@ -14,6 +14,8 @@ import { compareBattle } from "./battle";
 import { payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
+import { matchmaking } from "./online";
+import type { Deck } from "./workshop";
 
 import "./style.css";
 import "./legacy.css";
@@ -365,6 +367,30 @@ function resetUI() {
 let folded = false;
 let lessonMoves: Move[] = [];
 let run: Run | undefined;
+let online: ReturnType<typeof matchmaking> | undefined;
+let rivalArt = 1;
+function findMatch(decks: Deck[], selected: string) {
+  if (online) return;
+  resetMatch();
+  online = matchmaking(decks, selected, data.profile, (state, rival) => {
+    const previous = game;
+    resetUI();
+    guardDraft = undefined;
+    redraw.clear();
+    options = confirmLeave = false;
+    names[0] = esc(data.profile.name);
+    names[1] = esc(rival.name);
+    rivalArt = rival.art;
+    game = state;
+    root.className = "";
+    render(state, previous, !!state.check && !previous?.check);
+  }, () => {
+    online = undefined;
+    resetMatch();
+    identity();
+    exitBoard("Fight");
+  });
+}
 let train: Training | undefined;
 let playback: Run | undefined;
 let frame = 0,
@@ -556,7 +582,7 @@ function commit(
   confirmed = false,
   batch?: ReturnType<typeof preparePayment>,
 ) {
-  if (s !== game || playback || options || train?.done) return;
+  if (s !== game || playback || options || train?.done || online?.busy) return;
   if (!confirmed && !train && !actor(s) && caution(s, m)) {
     pendingMove = m;
     storeSession();
@@ -581,6 +607,10 @@ function commit(
     guardDraft ??= new GuardDraft(s);
     game = guardDraft.add(m);
   } else {
+    if (online) {
+      online.submit(batch ? batch.events.map(e=>e.move) : [...(guardDraft?.entries ?? []), m]);
+      return;
+    }
     const next = batch?.state ?? apply(s, m);
     if (train?.guided) lessonMoves.push(...(guardDraft?.entries || []), m);
     if (run) {
@@ -612,6 +642,7 @@ function commit(
   render(game, s, m.kind === "reveal");
 }
 function pending(s: State) {
+  if (online) return;
   if (
     game !== s ||
     options ||
@@ -750,7 +781,7 @@ function matchMenu() {
                 : run?.test
                   ? action("endTest", "Return to editor", "primary") +
                     action("quit", "Surrender", "quiet")
-                  : action("saveExit", "Save & exit", "quiet") +
+                  : (online ? "" : action("saveExit", "Save & exit", "quiet")) +
                     action("quit", "Surrender", "quiet")),
   );
 }
@@ -808,6 +839,10 @@ function coach(s: State) {
   return `<div class="coach">${action("toggleCoach", "−", "fold", "", "Hide guidance")}<b>${t.guided ? "Lesson " + (t.index + 1) + " · " + (step + 1) + "/3" : "Practice"}</b> ${tip} ${action(t.guided ? "retryStep" : "retry", t.guided ? "Retry step" : "Retry")} ${action(t.guided ? "exitTraining" : "newExample", t.guided ? "Skip" : "New")} ${!t.guided ? action("exitTraining", "Exit") : ""}</div>`;
 }
 function custom(key: string, s: State) {
+  if (online && s.phase === "over") {
+    if (key === "onlineNext" || key === "onlineHome") online.finish(key === "onlineNext" ? "next" : "home");
+    return true;
+  }
   if (key === "newest") {
     root.querySelector("aside")?.scrollTo(0, 0);
     return true;
@@ -827,6 +862,7 @@ function custom(key: string, s: State) {
     if (key === "quit") confirmLeave = true;
     if (key === "cancelQuit") confirmLeave = false;
     if (key === "forfeit" && confirmLeave) {
+      if (online) { online.quit(); return true; }
       result(s);
       return true;
     }
@@ -955,7 +991,7 @@ function custom(key: string, s: State) {
 }
 function badge(s: State, id: Seat) {
   const p = s.players[id];
-  return `<div class="profile side${id}"><div class="portrait">${crest(id ? opponents[(run ?? playback)?.level ?? 1].art : ((run ?? playback)?.profile.art ?? data.profile.art))}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status">${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}<small>${id ? "AI" : "OFFLINE"}</small></div></div>`;
+  return `<div class="profile side${id}"><div class="portrait">${crest(id ? (online ? rivalArt : opponents[(run ?? playback)?.level ?? 1].art) : ((run ?? playback)?.profile.art ?? data.profile.art))}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status">${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}${online ? `<small data-clock="${id}">LIVE</small>` : `<small>${id ? "AI" : "OFFLINE"}</small>`}</div></div>`;
 }
 function zoneButtons(s: State) {
   const p = s.players[0];
@@ -1767,6 +1803,11 @@ function zoneContent(s: State, name: FieldZone) {
 
 function dialog(s: State) {
   const p = s.players[0];
+  if (online && s.phase === "over") return pane(
+    s.winner === 0 ? "Victory" : "Defeat",
+    "<p>" + esc(s.reason ?? "Match complete") + "</p>" +
+    action("onlineNext","Find Next Match","primary") + action("onlineHome","Back to Fight","quiet"),
+  );
   if (options) return matchMenu();
   const extra = extraDialog(s);
   if (extra) return extra;
@@ -3059,4 +3100,4 @@ root.addEventListener(
   },
   true,
 );
-mount({ launch, replay, training: trainAt, challenge: challengeAt });
+mount({ launch, replay, online:findMatch, training: trainAt, challenge: challengeAt });

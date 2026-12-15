@@ -288,7 +288,7 @@ function lobby() {
     return (
       horizon() +
       hero(1, "title") +
-      `<div class="welcome">${titleLogo}${btn("Home", "▷ &nbsp; Tap to Start", "cta")}<small>Offline play &nbsp; / &nbsp; v1.5</small></div>`
+      `<div class="welcome">${titleLogo}${btn("Home", "▷ &nbsp; Tap to Start", "cta")}<small>Online PvP &nbsp; / &nbsp; Offline play &nbsp; / &nbsp; v1.5</small></div>`
     );
   const d = equipped();
   return (
@@ -324,7 +324,7 @@ function fight() {
       "Fight",
       rules.version + " · " + rules.eras.join(" / "),
       `<div class="modes"><div class="posters">${poster("setup", 1, "VS AI", "Play a full offline match") + poster("Practice", 9, "Practice", "Repeat a specific decision") + poster("Learn", 42, "Learn to play", "Play through four guided lessons")}</div>
- <div class="locks">${btn("Challenges", "Challenges") + btn("Campaign", "Campaign")}${["Rank", "VS Friend"].map((t) => btn("", ico("lock") + " " + t + " · Locked", "", true)).join("")}</div></div>`,
+ <div class="locks">${btn("online", ico("users") + " Find Match", "cta") + btn("Challenges", "Challenges") + btn("Campaign", "Campaign") + btn("", ico("lock") + " Rank · Locked", "", true)}</div></div>`,
       "Fight",
       btn("format", "Rules"),
     );
@@ -587,6 +587,7 @@ function popup() {
 }
 
 type Hooks = {
+  online: (decks: Deck[], selected: string) => void;
   launch: (r: Run) => void;
   training: (index: number, guided: boolean, card?: number) => void;
   replay: (r: Run, moments?: boolean) => void;
@@ -755,6 +756,8 @@ function handle(id: string) {
   }
   if (page === "Decks") return studio.handle(id);
   switch (op) {
+    case "online":
+      return hooks.online(decks().filter(d=>!problem(d)),data.equipped);
     case "quick":
       return requestMatch(vs(equipped()));
     case "favoriteCard":

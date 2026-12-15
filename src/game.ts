@@ -307,7 +307,11 @@ export function opening(team: Team, seed: number, lists?: [Deck, Deck]) {
   }
   return s;
 }
+// Only the server can determine all choices when a browser has a masked board.
+export const onlineMoves = new WeakMap<State, Move[]>();
 export function legal(s: State): Move[] {
+  const supplied = onlineMoves.get(s);
+  if (supplied) return supplied;
   const id = actor(s),
     p = s.players[id],
     q = s.players[other(id)],
