@@ -597,7 +597,7 @@ export function resolveExpansion(s: State, e: Effect, i?: number) {
 }
 // Automatic operations run only at the head of the queue, including after
 // a nested call. A declined cost drops the rest of its own chain.
-export function flushExpansion(s: State) {
+export function flushExpansion(s: State, immediate?: Set<string>) {
   while (true) {
     const step = s.steps[0];
     if (step?.kind !== "effect" || !step.sequence) return;
@@ -619,6 +619,7 @@ export function flushExpansion(s: State) {
       continue;
     }
     s.steps.shift();
+    immediate?.add(seq.card.id);
     execute(s, step);
     if (seq.ops.length) s.steps.unshift(step);
   }

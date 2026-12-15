@@ -141,6 +141,7 @@ export function project(s: State, seat: Seat) {
   const v = structuredClone(s);
   const flip = (id: Seat) => (seat === 0 ? id : other(id));
   if (seat) v.players.reverse();
+  for (const cue of v.skillCues ?? []) cue.seat = flip(cue.seat);
   v.active = flip(s.active);
   if (s.redrawSeat !== undefined) v.redrawSeat = flip(s.redrawSeat);
   if (s.winner !== undefined) v.winner = flip(s.winner);

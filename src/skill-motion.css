@@ -1,0 +1,117 @@
+.skillCue {
+  --flare: #59ffe0;
+  position: absolute;
+  left: var(--skill-x);
+  top: var(--skill-y);
+  z-index: 6;
+  width: 8.4cqw;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  color: var(--flare);
+}
+.skillCue.manual {
+  --flare: #ffda69;
+}
+.skillCue i,
+.skillCue i::after,
+.skillCue i::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.skillCue i {
+  border: 0.16cqw solid #fff;
+  box-shadow:
+    0 0 0.72cqw 0.1cqw currentColor,
+    inset 0 0 1.15cqw currentColor;
+}
+.skillCue i::before {
+  content: "";
+  inset: -0.52cqw;
+  background: conic-gradient(
+    from 22deg,
+    currentColor 0 11%,
+    transparent 11% 25%,
+    currentColor 25% 36%,
+    transparent 36% 50%,
+    currentColor 50% 61%,
+    transparent 61% 75%,
+    currentColor 75% 86%,
+    transparent 86%
+  );
+  mask: radial-gradient(closest-side, transparent 91%, #000 92%);
+}
+.skillCue i::after {
+  content: "";
+  border: 0.18cqw solid currentColor;
+  opacity: 0;
+}
+.skillCue b {
+  position: absolute;
+  top: 14%;
+  left: 87%;
+  padding: 0.18cqw 0.72cqw 0.18cqw 0.48cqw;
+  font:
+    italic 800 1.47cqw/1.1 Bar,
+    sans-serif;
+  text-transform: uppercase;
+  color: #031325;
+  background: linear-gradient(110deg, white, var(--flare) 38%);
+  clip-path: polygon(0.4cqw 0, 100% 0, calc(100% - 0.4cqw) 100%, 0 100%);
+  white-space: nowrap;
+}
+.skillCue b::before {
+  content: "✦";
+  font: 700 1.06cqw sans-serif;
+  margin: 0 0.22cqw;
+}
+.skillCue span {
+  display: none;
+}
+.skillCue.departed b {
+  left: 0;
+  top: 38%;
+}
+.skillCue.departed span {
+  display: inline;
+  margin-left: 0.42cqw;
+}
+/* A deck search or choice panel can obscure the card that opened it. */
+.shade h2 .skillCue {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: 0;
+  height: 0;
+}
+.shade h2 .skillCue i,
+.shade h2 .skillCue span {
+  display: none;
+}
+.shade h2 .skillCue b {
+  left: 0.8cqw;
+  top: -1.1cqw;
+}
+.pickTop h2 .skillCue span {
+  display: inline;
+  margin-left: 0.42cqw;
+  color: inherit;
+}
+.shade .dialog:has(.skillCue) {
+  position: relative;
+}
+.shade .dialog h2 .skillCue {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.shade .dialog h2 .skillCue b {
+  left: auto;
+  right: 0;
+  top: 0;
+  font-size: 1.25cqw;
+}

@@ -39,6 +39,7 @@ const labels = {
 };
 export type Mode = keyof typeof labels;
 export type Effect = {
+  announced?: boolean;
   identity?: {
     card: Card;
     timing: string;

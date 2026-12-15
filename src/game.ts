@@ -1,4 +1,5 @@
 import { windowStart, windowEnd, trackSteps } from "./timing";
+import { recordSkills, type SkillCue } from "./skill-events";
 import { checkDeck, gList, type Deck } from "./workshop";
 import {
   advancedChoices,
@@ -159,6 +160,7 @@ export type State = {
   steps: Step[];
   legacyQueue?: boolean;
   abilityCount?: number;
+  skillCues?: SkillCue[];
   exercise?: number;
   readonly format: typeof rules.version;
   finishTurn?: boolean;
@@ -1154,9 +1156,10 @@ export function apply(old: State, m: Move): State {
       s.finishTurn = true;
       break;
   }
-  extra.flushExpansion(s);
+  const immediate = new Set<string>();
+  extra.flushExpansion(s, immediate);
   revealTop(s);
-  extra.flushExpansion(s);
+  extra.flushExpansion(s, immediate);
   // A preceding discard can equalize hand sizes or spend the last face-up damage.
   while (
     s.steps[0]?.kind === "effect" &&
@@ -1178,7 +1181,7 @@ export function apply(old: State, m: Move): State {
     delete s.resumeRide;
     afterRide(s, s.players[s.active]);
   }
-  extra.flushExpansion(s);
+  extra.flushExpansion(s, immediate);
   if (s.finishTurn && !s.steps.length) {
     delete s.finishTurn;
     s.turn++;
@@ -1187,7 +1190,7 @@ export function apply(old: State, m: Move): State {
   }
   soulGrowth(s, old);
   if (s.check && s.secondary && s.effectDone) collect(s);
-  extra.flushExpansion(s);
+  extra.flushExpansion(s, immediate);
   if (s.phase !== "over" && !s.check)
     for (const seat of [0, 1] as Seat[])
       if (!s.players[seat].deck.length) {
@@ -1195,5 +1198,6 @@ export function apply(old: State, m: Move): State {
         break;
       }
   trackSteps(s, old.steps[0]);
+  recordSkills(old, s, m, immediate);
   return s;
 }

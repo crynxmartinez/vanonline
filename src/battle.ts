@@ -138,6 +138,15 @@ export function supportLines(s: State, i: number): PowerLine[] {
     source: "Boost · " + line.source,
     duration: battle,
   }));
+  return [...rows, ...boostSkillLines(s, i)];
+}
+// These are the extra skills that fire on boost, separate from the unit's power.
+export function boostSkillLines(s: State, i: number): PowerLine[] {
+  const field = s.players[s.active].field,
+    front = field[i],
+    rear = field[i + 3];
+  if (!front || !rear) return [];
+  const rows: PowerLine[] = [];
   if (
     (rear.key === 2062 && front.key === 2016) ||
     (rear.key === 31 && front.key === 30) ||
@@ -147,6 +156,7 @@ export function supportLines(s: State, i: number): PowerLine[] {
   )
     rows.push({
       source: info(rear).name + " · pair bonus",
+      unitId: rear.id,
       amount: 4,
       duration: battle,
     });
@@ -157,21 +167,24 @@ export function supportLines(s: State, i: number): PowerLine[] {
   )
     rows.push({
       source: info(front).name + " · boosted",
+      unitId: front.id,
       amount: 3,
       duration: battle,
     });
   const extra = boostBonus(s, i);
-  if (extra)
+  if (extra) {
+    const source = [3021, 4040].includes(front.key) && i === 1 ? front : rear;
     rows.push({
-      source:
-        info([3021, 4040].includes(front.key) && i === 1 ? front : rear).name +
-        " · boost",
+      source: info(source).name + " · boost",
+      unitId: source.id,
       amount: extra,
       duration: battle,
     });
+  }
   if ([27, 32].includes(rear.key))
     rows.push({
       source: info(rear).name + " · boost skill",
+      unitId: rear.id,
       amount: 3,
       duration: battle,
     });
@@ -184,6 +197,7 @@ export function supportLines(s: State, i: number): PowerLine[] {
   )
     rows.push({
       source: "Milk · four in hand on boost",
+      unitId: rear.id,
       amount: 4,
       duration: battle,
     });

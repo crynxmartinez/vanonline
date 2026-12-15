@@ -36,6 +36,7 @@ import {
 } from "./combat-ui";
 import { previewBattle, boostRestriction } from "./battle";
 import { prepareMovement } from "./card-motion";
+import { prepareSkillCues } from "./skill-motion";
 import { info, number, serial, rules, type Card } from "./cards";
 import {
   actor,
@@ -1989,6 +1990,13 @@ function flipCheck(id: Seat) {
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
   const animate = previous && prepareMovement(root, previous, s);
+  const speed = playback ? rate : data.prefs.speed;
+  const reduced =
+    data.prefs.reduced || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const showSkills =
+    !undo && !options && !preview && !zone && (previous || (game === s && !playback))
+      ? prepareSkillCues(root, previous, s, speed, reduced)
+      : undefined;
   // A second trigger decision may follow immediately. Keep the first cue for
   // its original lifetime if its recipient hasn't moved. Never carry it over a seek.
   const continuing =
@@ -1996,26 +2004,15 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
       ? Array.from(root.querySelectorAll<HTMLElement>(".changeLabel"))
       : [];
   const resume = (check?: Animation) => {
+    showSkills?.();
     for (const node of continuing) {
       const [seat, slot] = node.dataset.slot!.split("-").map(Number);
       if (s.players[seat].field[slot]?.id === node.dataset.unit)
         root.querySelector(".arena")?.append(node);
     }
     if (previous && !undo)
-      showChanges(
-        root,
-        previous,
-        s,
-        playback ? rate : data.prefs.speed,
-        data.prefs.reduced ||
-          matchMedia("(prefers-reduced-motion: reduce)").matches,
-      );
-    if (
-      previous &&
-      !undo &&
-      !data.prefs.reduced &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+      showChanges(root, previous, s, speed, reduced);
+    if (previous && !undo && !reduced) {
       for (const side of [0, 1] as const)
         s.players[side].field.forEach((unit, i) => {
           if (
@@ -2082,7 +2079,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
     : "";
   const aux = playback
     ? transport(s)
-    : train && !options && !train.done && s.phase !== "over" && !zone
+    : train && !options && !train.done && s.phase !== "over" && !zone && (!overlay || train.guided)
       ? coach(s)
       : "";
   if (s.phase === "opening" || s.phase === "redraw") {
@@ -3001,18 +2998,6 @@ function feedback(old: State, s: State) {
   }
   if ((s.attack?.guards.length ?? 0) > (old.attack?.guards.length ?? 0))
     pulse(1 - s.active, s.attack!.to, "#71ffcc");
-  const step = old.steps[0];
-  if (step?.kind === "effect" && !actor(old)) {
-    const src = sourceOf(old, step);
-    if (src)
-      old.players.forEach((p, i) =>
-        pulse(
-          i,
-          p.field.findIndex((c) => c?.id === src.id),
-          "#c4f",
-        ),
-      );
-  }
   s.players.forEach((p, i) => {
     old.players[i].field.forEach((u, j) => {
       if (u && !p.field[j]) pulse(i, j, "#ff6355");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actor, other, type Move } from "../src/game";
+import { actor, apply, other, practice, type Move } from "../src/game";
 import { automaticCheck } from "../src/match";
 import { policy } from "../src/ai";
 import { builtins } from "../src/workshop";
@@ -29,6 +29,28 @@ function table() {
   return t;
 }
 describe("Online Legacy Prem", () => {
+  it("shows a hand activation without disclosing which hand card was used", () => {
+    const board = practice(10, 8);
+    const state = apply(board, {
+      kind: "skill",
+      effect: "exchange",
+      slot: -1,
+      target: 0,
+      payment: [],
+    });
+    expect(project(state, 1).state.skillCues).toEqual([
+      { kind: "ACT", slot: -1, key: null, seat: 1, seq: 1 },
+    ]);
+  });
+  it("mirrors the source circle without sharing the private skill choice", () => {
+    const state = apply(practice(7, 8), { kind: "deploy", id: "lab-sample", slot: 0 });
+    const rival = project(state, 1).state;
+    expect(rival.skillCues).toEqual([
+      { kind: "AUTO", slot: 0, key: 7, seat: 1, seq: 1 },
+    ]);
+    expect(state.skillCues?.[0].seat).toBe(0);
+    expect(rival.players[1].deck.at(-1)?.key).toBe(0);
+  });
   it("uses the same deck validation as offline", () => {
     const bad = table().entries[0];
     bad.deck.units.pop();
