@@ -1,21 +1,3 @@
-/* Same viewBox as the upright field slots, independent of card motion. */
-.supportLink {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  fill: none;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-.supportLink path {
-  stroke: #61ffdc;
-  stroke-width: 6;
-}
-.supportLink.forecast path {
-  stroke-dasharray: 13 17;
-}
 .unit.candidate {
   outline: 0;
   background: transparent;

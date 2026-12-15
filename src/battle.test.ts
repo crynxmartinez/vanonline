@@ -23,7 +23,7 @@ import {
 import {
   roleFor,
   battleFocus,
-  boostLink,
+  roleTag,
   score,
   comparison,
   changeLabels,
@@ -144,7 +144,7 @@ it("handles ties, back-row targets, repeated copies and AI direction", () => {
   expect(roleFor(f, true, 2)).toBe("");
   expect(roleFor(f, true, 0)).toBe("attacking");
   expect(roleFor(f, false, 3)).toBe("targeted");
-  expect(boostLink(g, f)).toBe("");
+  expect(roleFor(f, true, 3)).toBe("");
 
   expect(outlook(g, verify(g))).toContain("Tie");
   expect(apply(g, pass).battles![0].outcome).toBe("Ally retired");
@@ -229,16 +229,18 @@ it("offers a preview without changing the selected attacker or moving the booste
   expect(roleFor(chosen, true, 1)).toBe("attacking");
   expect(chosen?.to).toBeUndefined();
   const f = battleFocus(s, legal(s), "unit:0:1", options);
-  expect(boostLink(s, f)).toContain("forecast");
-  expect(boostLink(s, f)).toContain("supportLink");
-  expect(boostLink(s, f)).not.toContain("attackRoute");
+  expect(roleTag(roleFor(f, true, 4), f?.possible)).toContain("Boost?");
+  const active = battleFocus(apply(s, strike), [], "", []);
+  expect(roleTag(roleFor(active, true, 4), active?.possible)).toContain(">Boost<");
+  expect(roleFor(active, true, 1)).toBe("attacking");
+  expect(roleFor(active, false, 1)).toBe("targeted");
   expect(score(s, comparison(s, f), f, false)).toContain("ATK 19K");
   const solo = battleFocus(s, legal(s), "unit:0:1", options, {
     ...strike,
     boost: false,
   });
   expect(comparison(s, solo)?.attack).toBe(9);
-  expect(boostLink(s, solo)).toBe("");
+  expect(roleFor(solo, true, 4)).toBe("");
   expect(s).toEqual(before);
 });
 it("lists a Blitz separately from a G Guardian and removes only the refunded source", () => {

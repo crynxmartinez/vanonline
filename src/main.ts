@@ -25,7 +25,6 @@ import {
   battleFocus,
   roleFor,
   roleTag,
-  boostLink,
   comparison,
   score,
   unitDetail,
@@ -2093,7 +2092,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
   }
   root.innerHTML = `<div class="arena">
  ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn">${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}<strong>${phase}</strong></div>
- ${boostLink(s, focus)}<div class="middle">${read}</div>
+ <div class="middle">${read}</div>
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}
  ${!overlay ? panel(s) : ""}${zoneButtons(s)}${overlay}${aux}${powerPanel}${challenge !== undefined && !overlay && !zone ? challengeNotice() : ""}${abilityNotice(s, overlay)}</div>`;

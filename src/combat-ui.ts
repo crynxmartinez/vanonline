@@ -84,19 +84,6 @@ export const slotX = (i: number) => 675 + (i % 3) * 405;
 export const slotY = (seat: Seat, i: number) =>
   seat ? (i < 3 ? 282 : 95) : i < 3 ? 584 : 771;
 
-// Keep the support cue inside its column. Attack and Target tags identify the battle.
-export function boostLink(s: State, f?: Focus) {
-  if (!f?.boost) return "";
-  const a = slotX(f.from),
-    y = slotY(s.active, f.from),
-    sign = s.active ? 1 : -1,
-    rear = slotY(s.active, f.from + 3),
-    x = a + 159,
-    tip = y - sign * 78;
-  return `<svg class="supportLink ${f.preview ? "forecast" : ""}" aria-hidden="true" viewBox="0 0 2160 1000">
-    <path d="M ${a + 85} ${rear} Q ${x} ${rear} ${x} ${rear + sign * 36} V ${tip - sign * 12} Q ${x} ${tip} ${a + 73} ${tip}"/>
-  </svg>`;
-}
 export function comparison(s: State, f?: Focus): Comparison | undefined {
   const last = s.battles?.at(-1);
   if (s.phase === "damage" && last?.turn === s.turn && last.seat === s.active)
