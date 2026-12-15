@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-128 -128 256 256" width="256" height="256">
+<defs>
+<linearGradient id="rim" x2=".27" y2="1"><stop stop-color="#fff"/><stop offset=".24" stop-color="#ffcf21"/><stop offset=".58" stop-color="#6b2600"/><stop offset=".92" stop-color="#ffcf21"/><stop offset="1" stop-color="#fffad2"/></linearGradient>
+<radialGradient id="gem" cx=".46" cy=".36" r=".64"><stop stop-color="#ffcf21"/><stop offset=".76" stop-color="#d36c01"/><stop offset="1" stop-color="#6b2600"/></radialGradient>
+<linearGradient id="enamel" x2=".14" y2="1"><stop stop-color="white"/><stop offset=".48" stop-color="white"/><stop offset=".51" stop-color="#fffad2"/><stop offset="1" stop-color="white"/></linearGradient>
+</defs>
+<circle r="127" fill="url(#rim)"/><circle r="117" fill="url(#gem)" stroke="#6b2600" stroke-width="5"/>
+<path d="M-111-29Q-86-118 11-112Q-66-99-85-32L-108 7ZM-84 68Q-11 138 82 65Q4 159-84 68Z" fill="#fffad2" opacity=".42"/>
+<path d="M-83-64L-42-97L37-106L94-60L62-37L-82-8Z" fill="white" opacity=".13"/>
+<path fill-rule="evenodd" d="M0-114L23-52L75-79L54-25L112 0L51 21L73 76L21 52L0 113L-21 52L-74 76L-51 21L-112 0L-54-25L-75-79L-23-52ZM0-44L-29 0L0 43L29 0Z" fill="#6b2600" stroke="#6b2600" stroke-width="11" transform="translate(0 5)" stroke-linejoin="round"/>
+<path fill-rule="evenodd" d="M0-114L23-52L75-79L54-25L112 0L51 21L73 76L21 52L0 113L-21 52L-74 76L-51 21L-112 0L-54-25L-75-79L-23-52ZM0-44L-29 0L0 43L29 0Z" fill="url(#enamel)" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+</svg>

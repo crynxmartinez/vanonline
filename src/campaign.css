@@ -1,0 +1,109 @@
+.campaignPath,
+.campaignGear {
+  min-width: 0;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.campaignPath {
+  flex: 2.55;
+}
+.campaignPath > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campaignPath > div,
+.campaignGear > div {
+  margin-top: 1cqw;
+  display: grid;
+  gap: 0.62cqw;
+}
+.campaignPath > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.campaignPath .routeFight,
+.campaignGear .routeReward {
+  text-align: left;
+  height: 5.15cqw;
+  padding: 0 1cqw;
+  gap: 0.8cqw;
+  justify-content: start;
+  font-size: 1.75cqw;
+  overflow: hidden;
+}
+.campaignPath .routeFight {
+  padding-left: 0;
+}
+.routeFight .routeArt {
+  flex: 0 0 4.3cqw;
+  height: 100%;
+  background: radial-gradient(circle, #3faae7, #122555);
+}
+.routeArt .artLayer {
+  object-position: center 24%;
+}
+.routeFight > span:last-child,
+.routeReward > span:last-child {
+  font-size: 1.35cqw;
+  margin-left: auto;
+}
+.campaignPath .routeFight:disabled,
+.campaignGear .routeReward:disabled {
+  opacity: 0.78;
+  filter: saturate(0.4);
+}
+.console :is(.routeFight, .routeReward) small {
+  font-size: 1.47cqw;
+  text-transform: none;
+  font-style: normal;
+}
+.console .routeFight.cta small {
+  color: #16335a;
+}
+@media (min-aspect-ratio: 2/1) {
+  .campaignPath > div,
+  .campaignGear > div {
+    margin-top: 0.6cqw;
+    gap: 0.35cqw;
+  }
+  .campaignPath .routeFight,
+  .campaignGear .routeReward {
+    height: 4.65cqw;
+  }
+}
+.reward-sunburst .arena :is(.pile, .damage).side0 .back {
+  background:
+    radial-gradient(circle, #8b2933 28%, #ffe096 29% 32%, transparent 33%),
+    repeating-conic-gradient(#712137 0 10deg, #b54a2e 10deg 20deg);
+  box-shadow: inset 0 0 0 0.18cqw #ffcd70;
+}
+.reward-aurora .arena::before {
+  background:
+    linear-gradient(130deg, #02ffd238, transparent 40%, #803bff38),
+    repeating-linear-gradient(115deg, #84fafa13 0 2px, transparent 2px 3cqw);
+}
+.reward-fox :is(.identity, .profile.side0) .seal > * {
+  display: none;
+}
+.reward-fox :is(.identity, .profile.side0) .seal::after {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  background:
+    radial-gradient(ellipse 9% 7% at 50% 79%, #112745 90%, transparent),
+    radial-gradient(ellipse 6% 9% at 32% 55%, #112745 90%, transparent),
+    radial-gradient(ellipse 6% 9% at 68% 55%, #112745 90%, transparent),
+    conic-gradient(from 45deg at 50% 78%, #fffcf2 75%, #49d5fc 75%);
+  clip-path: polygon(
+    5% 0,
+    35% 23%,
+    65% 23%,
+    95% 0,
+    90% 45%,
+    100% 65%,
+    50% 97%,
+    0 65%,
+    10% 45%
+  );
+}

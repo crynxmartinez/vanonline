@@ -1,0 +1,64 @@
+.arena.moving:not(.openingBoard) > .shade,
+.arena.moving > aside,
+.arena.moving > .mask,
+.inTransit:not(.unit),
+.unit.inTransit > * {
+  visibility: hidden;
+}
+.cardFlight,
+.rideCue {
+  position: absolute;
+  pointer-events: none;
+  z-index: 16;
+  top: 0;
+  left: 0;
+}
+.cardFlight {
+  width: 6cqw;
+  aspect-ratio: 1 / 1.375;
+  transform-style: preserve-3d;
+}
+.cardFlight > .picture,
+.cardFlight > .back {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.3cqw;
+  backface-visibility: hidden;
+  box-shadow:
+    0 0.45cqw 0.85cqw #02061abb,
+    0 0 0.55cqw var(--k);
+}
+.cardFlight > .picture {
+  border-color: var(--k);
+}
+.cardFlight > .back {
+  transform: rotateY(180deg);
+}
+.damageItem.back::after {
+  font-size: 2.1cqw;
+  line-height: 1;
+}
+.cardFlight:is(
+    [data-motion="persona"],
+    [data-motion="ride"],
+    [data-motion="stride"]
+  )
+  > .picture {
+  border-color: var(--gold);
+  box-shadow: 0 0 1.4cqw #ffcb58b5;
+}
+.rideCue {
+  z-index: 17;
+  white-space: nowrap;
+  color: var(--gold);
+  text-transform: uppercase;
+  font: italic 800 1.8cqw/1.4 Bar;
+  padding: 0 2.5cqw;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #061532f5 22% 78%,
+    transparent
+  );
+  text-shadow: 0 1px 0.25cqw #000;
+}

@@ -1,0 +1,598 @@
+.sky {
+  --h: 193;
+}
+.ember {
+  --h: 12;
+}
+.violet {
+  --h: 262;
+}
+.sigil {
+  --glint: hsl(var(--h) 100% 73%);
+  --shade: hsl(calc(var(--h) + 26) 87% 33%);
+  display: grid;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  place-items: center;
+  isolation: isolate;
+  container-type: inline-size;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 52%, var(--shade), transparent 69%),
+    repeating-linear-gradient(127deg, #ffffff08 0 1px, transparent 1px 6%),
+    linear-gradient(135deg, var(--shade), #040824 45%, hsl(var(--h) 80% 19%));
+  color: var(--glint);
+}
+.sigil:before,
+.sigil:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 83%;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.55;
+  box-shadow:
+    inset 0 0 8cqw var(--shade),
+    0 0 7cqw var(--shade);
+}
+.sigil:after {
+  width: 73%;
+  border-radius: 50%;
+  border: 1.6cqw double;
+  transform: none;
+  opacity: 0.65;
+}
+.geo {
+  display: block;
+  width: 60%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 45deg,
+    white,
+    var(--glint) 12%,
+    var(--shade) 12% 21%,
+    var(--glint) 21% 38%,
+    white 38%,
+    var(--shade) 50%,
+    var(--glint) 50%,
+    white 64%,
+    var(--shade) 64% 75%,
+    var(--glint) 75%,
+    white
+  );
+  position: relative;
+}
+.geo:before {
+  content: "";
+  position: absolute;
+  inset: 20%;
+  clip-path: inherit;
+  background: #061736;
+}
+.geo:after {
+  content: "";
+  position: absolute;
+  inset: 34%;
+  clip-path: inherit;
+  background: var(--glint);
+}
+.g0 {
+  border-radius: 50%;
+  clip-path: circle(49%);
+}
+.g1 {
+  clip-path: polygon(50% 0, 100% 93%, 0 93%);
+}
+.g2 {
+  clip-path: polygon(50% 0, 99% 50%, 50% 100%, 1% 50%);
+}
+.g3 {
+  clip-path: polygon(
+    50% 0,
+    65% 31%,
+    96% 19%,
+    82% 55%,
+    99% 67%,
+    64% 74%,
+    50% 100%,
+    36% 74%,
+    1% 67%,
+    18% 55%,
+    4% 19%,
+    35% 31%
+  );
+  width: 74%;
+}
+.variant1:before {
+  transform: rotate(20deg);
+}
+.variant2:before {
+  transform: rotate(72deg);
+}
+.variant3:before {
+  transform: rotate(5deg);
+}
+/* Field frame sockets use the same 5:7 artwork coordinates in every zone. */
+.picture > * {
+  pointer-events: none;
+}
+.unitFrame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.picture .geo {
+  transform: translateY(-18%) scale(0.86);
+}
+.picture .sigil:before,
+.picture .sigil:after {
+  translate: 0 -13%;
+}
+/* Keep the placeholder geometry and serial off illustrated cards. */
+.sigil:has(> .artLayer) {
+  background:
+    radial-gradient(ellipse at 54% 26%, var(--shade), transparent 65%),
+    linear-gradient(140deg, #02081e, #0a1b40 68%, #010617);
+}
+.sigil:has(> .artLayer)::before,
+.sigil:has(> .artLayer)::after,
+.sigil > .artLayer + span {
+  display: none;
+}
+.sigil > .artLayer {
+  position: absolute;
+  inset: 0;
+  object-position: center top;
+}
+/* Keep the wide illustration intact outside the mobile frame. */
+.sigil[data-art-key="33"] > .artLayer {
+  transform-origin: 58% 34%;
+  transform: scale(1.55);
+}
+.sigil > span {
+  position: absolute;
+  top: 12%;
+  font: italic 800 9cqw/1 Bar;
+  letter-spacing: 0.08em;
+}
+.picture > span:not(.sigil) {
+  position: absolute;
+  translate: -50% -50%;
+  font: italic 800 12cqw/1 Bar;
+  text-align: center;
+  color: white;
+  text-shadow: 0 1cqw 2cqw #000;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.picture > span.frameGrade {
+  left: 14%;
+  top: 9.6%;
+  font-size: 21cqw;
+}
+/* 280px medallion centered at (880, 180) in the 1060 × 1484 frame. */
+.picture > .frameTrigger {
+  position: absolute;
+  width: 26.415%;
+  top: 2.695%;
+  right: 3.774%;
+  aspect-ratio: 1;
+}
+small .frameTrigger {
+  width: 1.25em;
+  vertical-align: -0.22em;
+  margin-right: 0.22em;
+}
+.picture > span.frameShield {
+  top: 50%;
+  left: 8.1%;
+  rotate: -90deg;
+  font-size: 10.5cqw;
+}
+.frameName {
+  left: 50%;
+  top: 82.5%;
+}
+.picture > span.framePower {
+  left: 31%;
+  top: 93.4%;
+  color: #ffe08b;
+  font-size: 13.6cqw;
+}
+.frameCrit {
+  left: 72%;
+  top: 93.4%;
+}
+.splash {
+  mask-image: none;
+}
+.showcard {
+  position: absolute;
+  top: 13%;
+  width: 37%;
+  left: 16%;
+  transform: rotate(-13deg);
+  box-shadow: 0 0 2cqw #fe37594f;
+}
+.showcard + .showcard {
+  top: 21%;
+  left: 46%;
+  transform: rotate(12deg);
+  box-shadow: 0 0 2cqw #16dafe60;
+}
+.listBtn {
+  display: block;
+  margin: -0.65cqw 0 0.8cqw auto;
+  font-size: 1.32cqw;
+  color: var(--ice);
+}
+.collection {
+  display: block;
+  padding: 1.5cqw 3cqw;
+}
+.collection header {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  margin-bottom: 1.2cqw;
+}
+.collection header h2 {
+  margin-right: auto;
+  font-size: 2.5cqw;
+}
+.collection:after {
+  display: none;
+}
+.collection section {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.65cqw;
+}
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0.52cqw;
+  background: #081631e8;
+  border: 1px solid #375579;
+  text-align: left;
+  font-size: 1.44cqw;
+  line-height: 1.02;
+}
+.entry .sigil {
+  width: 4.3cqw;
+  height: 5.74cqw;
+  flex: none;
+}
+.entry small {
+  margin-bottom: 0.36cqw;
+  font-size: 1.18cqw;
+}
+.wrap,
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.choose .quiet {
+  min-height: 3.65cqw;
+}
+.handStrip {
+  position: absolute;
+  bottom: 0;
+  left: 25.6%;
+  width: 45.6%;
+  height: 16%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: safe center;
+  gap: 0.36cqw;
+  padding: 0 0.25cqw 0.25cqw;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) #09162f;
+}
+.handStrip .handCard {
+  position: relative;
+  flex: 0 0 7cqw;
+  height: 5.25cqw;
+  overflow: hidden;
+  border-radius: 0.32cqw;
+  border: 1px solid var(--gold);
+  background: #09162f;
+  translate: none;
+}
+.handStrip .picture {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  border: none;
+}
+.handStrip .handCard > span:last-child {
+  inset: 47% 0 0;
+  display: grid;
+  place-items: center;
+  padding: 0.24cqw;
+  background: #051127e8;
+  font-size: 1.09cqw;
+}
+.handStrip .handCard:disabled {
+  filter: grayscale(1);
+  opacity: 0.47;
+}
+.discardHand .chosen {
+  translate: 0 -0.8cqw;
+  box-shadow: 0 0 0.65cqw #ffc948ad;
+  border: 2px solid var(--gold);
+}
+.discardHand .chosen > span:last-child {
+  background: var(--gold);
+  color: #071326;
+}
+.discardHand .chosen:after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  height: 47%;
+  font-size: 1.85cqw;
+  color: var(--gold);
+  text-shadow: 0 0 0.4cqw #000;
+  background: #04142fb5;
+}
+.reveal {
+  position: absolute;
+  width: 5.65%;
+  left: 74.55%;
+  top: 56.6%;
+  transform: translateY(-50%);
+  perspective: 28cqw;
+  z-index: 4;
+  pointer-events: none;
+}
+.reveal.side1 {
+  top: 32.9%;
+}
+.revealCard {
+  position: relative;
+  transform-style: preserve-3d;
+  aspect-ratio: 1/1.375;
+}
+.revealCard .picture,
+.revealCard .back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  border-radius: 0.3cqw;
+}
+.revealCard .back {
+  transform: rotateY(180deg);
+}
+.revealCard .picture {
+  box-shadow: 0 0 1.25cqw color-mix(in srgb, var(--k) 62%, transparent);
+}
+.reveal small {
+  position: absolute;
+  width: 124%;
+  left: -12%;
+  top: 102%;
+  padding: 0.06cqw 0;
+  color: var(--gold);
+  background: linear-gradient(90deg, transparent, #061027 10% 90%, transparent);
+  text-align: center;
+  text-transform: uppercase;
+  font: italic 800 1.36cqw Bar;
+}
+.reveal.side1 small {
+  top: auto;
+  bottom: 102%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reveal.flipping small {
+    animation: showCheck 0.2s ease-out 0.25s backwards;
+  }
+  @keyframes showCheck {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+}
+.turn strong {
+  font-size: 1.86cqw;
+  white-space: nowrap;
+}
+.handCard > span:last-child {
+  font-size: 1.14cqw;
+}
+.actionBox .mini {
+  padding: 0 0.5cqw;
+}
+.opening .thumb {
+  line-height: 1.05;
+}
+.unitName {
+  position: absolute;
+  bottom: 25%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #03081ffa 12% 88%,
+    transparent
+  );
+  color: #fff;
+  font: 700 1.14cqw/1.15 Bar;
+  white-space: nowrap;
+  padding: 0 1cqw;
+  text-shadow: 0 1px 2px #000;
+}
+.handCard .geo {
+  transform: translateY(-52%) scale(0.72);
+}
+.handCard .sigil:after {
+  top: 2%;
+}
+.handCard .sigil > span,
+.unit .sigil > span {
+  display: none;
+}
+.mini:focus-visible,
+.advance:focus-visible {
+  outline-offset: -3px;
+}
+.unit:not(.lead) em {
+  background: var(--k);
+  width: 1.75cqw;
+  top: 6%;
+  font-size: 1.22cqw;
+  left: -8%;
+  border-width: 1px;
+}
+.targetLabel {
+  position: absolute;
+  left: 87%;
+  top: 47%;
+  padding: 0.22cqw 0.48cqw;
+  z-index: 3;
+  white-space: nowrap;
+  font: italic 800 1.36cqw Bar;
+  color: #0b192e;
+  background: #ffe082;
+  box-shadow: 0 0.14cqw 0.55cqw #050b26;
+  border-radius: 0.26cqw;
+}
+.lead .targetLabel {
+  top: 18%;
+  left: 83%;
+}
+.unit.target {
+  outline-color: #ffe082;
+}
+.unit.target.pick {
+  outline-color: #7effce;
+}
+.unit.target.pick .targetLabel {
+  background: #7effce;
+}
+.damageItem.payable {
+  width: 78%;
+  height: 14.2%;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0.5cqw #ffcf5880;
+}
+.payable.paid {
+  border-color: #6afcd8;
+}
+.payable.paid:after {
+  content: "✓";
+  background: #0c294cc9;
+  color: #6afcd8;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  font-size: 1.9cqw;
+}
+.resolving {
+  align-items: center;
+  justify-content: center;
+  gap: 0.14cqw;
+}
+.resolving small {
+  font-size: 1.25cqw;
+  line-height: 1;
+}
+.resolving strong {
+  font-size: 1.55cqw;
+  line-height: 1.1;
+  color: var(--gold);
+}
+.resolving > div {
+  width: 100%;
+}
+.resolving .mini {
+  width: 48%;
+}
+.resolving .confirm {
+  color: #062140;
+  background: var(--ice);
+}
+.resolving .mini:after {
+  inset: -0.2cqw;
+}
+.guardRow {
+  display: flex;
+  gap: 1cqw;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0.6cqw 0;
+}
+.guardRow .thumb {
+  width: 4.1cqw;
+}
+.shieldBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18em;
+  color: var(--gold);
+  font: italic 800 1.54cqw/1.1 Bar;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #020a15;
+}
+.shieldBadge .icon {
+  flex: none;
+  width: 0.88em;
+  height: 0.88em;
+}
+.unit strong:has(.shieldBadge) {
+  background: #081633;
+  border-bottom-color: var(--gold);
+  line-height: 1;
+}
+.guardHand .handCard {
+  height: 5.8cqw;
+  flex: 0 1 8.1cqw;
+  min-width: 7.1cqw;
+}
+.guardHand .shieldBadge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48%;
+  background: #06122ec9;
+}
+.guardHand .handCard:has(.frameTrigger) .shieldBadge {
+  right: 32%;
+}
+.guardHand .handCard > span:last-child {
+  font-size: 1.12cqw;
+}
+.guardHand .handCard:is(:hover, :focus-visible) {
+  border-color: var(--ice);
+}
+.guardRow > div {
+  display: grid;
+  flex: 1;
+  gap: 0.4cqw;
+  justify-items: center;
+}
+.guardRow .mini {
+  min-height: 3.45cqw;
+  width: 9cqw;
+}
+.guardRow .mini {
+  font-size: 1.27cqw;
+}
+.guardRow ~ .quiet {
+  font-size: 1.3cqw;
+  padding: 0.5cqw 0.8cqw;
+  min-height: 2.9cqw;
+}

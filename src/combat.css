@@ -1,0 +1,291 @@
+/* Same viewBox as the upright field slots, independent of card motion. */
+.supportLink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.supportLink path {
+  stroke: #61ffdc;
+  stroke-width: 6;
+}
+.supportLink.forecast path {
+  stroke-dasharray: 13 17;
+}
+.unit.candidate {
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.unit.candidate:after,
+.unit.targeted:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 0.26cqw solid #ffe398;
+  clip-path: polygon(
+    0 0,
+    24% 0,
+    24% 24%,
+    76% 24%,
+    76% 0,
+    100% 0,
+    100% 24%,
+    76% 24%,
+    76% 76%,
+    100% 76%,
+    100% 100%,
+    76% 100%,
+    76% 76%,
+    24% 76%,
+    24% 100%,
+    0 100%,
+    0 76%,
+    24% 76%,
+    24% 24%,
+    0 24%
+  );
+}
+.unit.attacking {
+  --accent: #ffc65d;
+}
+.unit.targeted {
+  --accent: #ff7e93;
+}
+.unit.boosting {
+  --accent: #54ffe1;
+}
+.unit:is(.targeted, .attacking, .boosting) {
+  outline: 0.22cqw solid var(--accent);
+  outline-offset: 0;
+  box-shadow: 0 0 1cqw color-mix(in srgb, var(--accent), transparent 46%);
+}
+.unit.targeted:after {
+  border-color: var(--accent);
+  border-width: 0.36cqw;
+}
+.battleTag {
+  position: absolute;
+  right: 98%;
+  top: 15%;
+  white-space: nowrap;
+  pointer-events: none;
+  color: #090f20;
+  background: var(--accent);
+  font: italic 800 1.25cqw/1.4 Bar;
+  padding: 0 0.55cqw;
+  clip-path: polygon(9% 0, 100% 0, 91% 100%, 0 100%);
+}
+.attacking .battleTag:before {
+  content: "» ";
+  font-style: normal;
+}
+.targeted .battleTag:before {
+  content: "◎ ";
+  font-style: normal;
+}
+.unit.side1 .battleTag {
+  top: 14%;
+}
+.unit.side0 .battleTag {
+  top: 49%;
+}
+.middle:has(.battleScore) {
+  z-index: 3;
+}
+.battleScore {
+  position: absolute;
+  inset: 50% 0 auto;
+  transform: translateY(-50%);
+  height: 3.72cqw;
+  display: grid;
+  grid-template-columns: 15.5% 15.5% 15.5%;
+  gap: 3.25%;
+  justify-content: center;
+  pointer-events: none;
+}
+.battleScore button,
+.attackOptions button {
+  height: 100%;
+  min-width: 0;
+  pointer-events: auto;
+  line-height: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+}
+.battleScore button {
+  background: linear-gradient(100deg, #392238, #131426 85%);
+  color: #ffcf76;
+  border: 1px solid currentColor;
+  border-radius: 0.44cqw;
+  box-shadow: 0 0.18cqw 0.5cqw #020919a6;
+  overflow: hidden;
+}
+.battleScore button:nth-child(3) {
+  color: #6cf0ff;
+  background: linear-gradient(100deg, #0b192e, #113249);
+}
+.battleScore button.forecastText {
+  background: #12132a;
+  color: #eeeaff;
+  border-color: #9088da;
+}
+.battleScore.settled .forecastText {
+  background: #d3cbff;
+  color: #101433;
+}
+.battleScore b,
+.battleScore small {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: italic 800 1.91cqw/1 Bar;
+}
+.battleScore small {
+  font: 700 1.28cqw/1.12 Bar;
+  color: #fff;
+}
+.settled .forecastText small {
+  color: #2a2351;
+}
+.forecastText b {
+  font-size: 1.48cqw;
+}
+.forecastText small {
+  font-size: 1.19cqw;
+}
+.battleScore.guarding button:nth-child(3) {
+  width: 81%;
+}
+.battleScore .shieldTotal {
+  position: absolute;
+  left: 74%;
+  width: 6.7%;
+  background: #102840;
+  color: #80f2d6;
+}
+.battleScore .shieldTotal b {
+  font-size: 1.54cqw;
+}
+.shieldTotal small {
+  font-size: 1.16cqw;
+}
+.attackOptions button {
+  flex: 1;
+  font: italic 800 1.62cqw Bar;
+  white-space: nowrap;
+  padding: 0 0.4cqw;
+}
+.attackOptions small {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+  background: #111c34;
+  padding: 0.12cqw 0.6cqw;
+  font-size: 1.2cqw;
+  color: var(--gold);
+}
+.dismissPower {
+  position: absolute;
+  inset: 0;
+  background: #01041044;
+  z-index: 50;
+}
+.breakdown {
+  position: absolute;
+  z-index: 51;
+  left: 1%;
+  top: 43%;
+  transform: translateY(-50%);
+  width: 30%;
+  background: #08182af7;
+  border: 1px solid var(--ice);
+  border-radius: 0.65cqw;
+  padding: 1cqw;
+  box-shadow: 0 0.5cqw 2cqw #0009;
+  max-height: 78%;
+  overflow: auto;
+  font-size: 1.52cqw;
+}
+.breakdown.atRight {
+  left: auto;
+  right: 1%;
+}
+.breakdown header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ice);
+  font: italic 800 1.8cqw Bar;
+  text-transform: uppercase;
+}
+.breakdown button {
+  background: #1a3754;
+  color: white;
+  font: 700 1.35cqw Bar;
+  padding: 0.6cqw 1cqw;
+}
+.powerRows {
+  font: 700 1.5cqw/1.15 Bar;
+  margin: 0.5cqw 0;
+  text-align: left;
+}
+.powerRows > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0.55cqw 0.18cqw;
+  border-bottom: 1px solid #456487;
+}
+.powerRows > div:last-child {
+  color: var(--gold);
+  font-size: 1.7cqw;
+}
+.powerRows b {
+  white-space: nowrap;
+  color: var(--gold);
+}
+.powerRows small {
+  display: block;
+  font: 700 1.24cqw Bar;
+  color: #aec6e2;
+}
+.battleRecord {
+  background: #0f2842;
+  padding: 0.75cqw;
+  border-left: 0.25cqw solid var(--ice);
+  margin: 0.4cqw 0;
+  font-size: 1.45cqw;
+}
+.battleRecord summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.changeLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  padding: 0.24cqw 0.5cqw;
+  font: italic 800 1.35cqw Bar;
+  color: #fff1a1;
+  border: 1px solid #ffd060;
+  background: #171631fa;
+  box-shadow: 0 0.2cqw 0.6cqw #0009;
+  z-index: 4;
+  white-space: normal;
+  max-width: 18cqw;
+  text-align: center;
+  border-radius: 0.33cqw;
+}
+.reveal:has(.picture) .revealCard {
+  filter: drop-shadow(0 0 0.5cqw #f7cc7588);
+}

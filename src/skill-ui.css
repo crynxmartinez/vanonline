@@ -1,0 +1,205 @@
+.vanSkill {
+  text-align: left;
+  border-top: 1px solid #375270;
+  margin-top: 0.5em;
+  padding-top: 0.6em;
+  font:
+    700 max(14px, 1.69cqw) / 1.36 Bar,
+    sans-serif;
+  color: #eef6ff;
+  text-transform: none;
+}
+.summary.details .vanSkill {
+  margin-top: 0;
+}
+.console .summary.details {
+  gap: 0.62cqw;
+  padding: 0.15cqw 1cqw 0.6cqw 2cqw;
+}
+.ruleMeta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+}
+.ruleMeta .flag {
+  font-size: 1.34cqw;
+}
+.console .bodyGrid:has(.summary.details) {
+  padding-block: 1.35cqw;
+  gap: 1.5cqw;
+}
+.ruleHeader {
+  display: flex;
+  gap: 0.58em;
+  align-items: center;
+  color: #9adcf5;
+  margin-bottom: 0.32em;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  font-size: 0.9em;
+}
+.ruleTiming {
+  display: inline-block;
+  background: #7250b4;
+  font:
+    italic 800 1em/1 Bar,
+    sans-serif;
+  letter-spacing: 0.03em;
+  color: white;
+  text-align: center;
+  padding: 0.23em 0.5em;
+  min-width: 3.4em;
+  border-radius: 0.18em;
+}
+.t-ACT {
+  background: #126cca;
+}
+.t-AUTO {
+  background: #08745e;
+}
+.t-CONT {
+  background: #aa293d;
+}
+.ruleValue {
+  color: #ffcf73;
+  white-space: nowrap;
+}
+.granted {
+  margin: 0.4em 0 0.15em 0.3em;
+  padding-left: 0.65em;
+  border-left: 0.16em solid #33dbb4;
+}
+.ruleHelp {
+  margin: 0.45em 0 0.15em;
+  background: #041426;
+  border-left: 0.2em solid var(--ice);
+  color: #cde9ff;
+  padding: 0.45em 0.65em;
+  font-size: 0.95em;
+}
+.mechanic.m-Flip {
+  --edge: #ff5468;
+  --fill: #411428;
+}
+.mechanic.m-Counter-Flip {
+  --edge: #32e990;
+  --fill: #073533;
+}
+.mechanic.m-Essence {
+  --edge: #bd83ff;
+  --fill: #2b174d;
+}
+.mechanic.m-Vent {
+  --edge: #48bbff;
+  --fill: #0b2857;
+}
+.mechanic.m-Stand {
+  --edge: #41efdc;
+  --fill: #063136;
+}
+.mechanic.m-Rest {
+  --edge: #b7c6db;
+  --fill: #212c40;
+}
+.mechanic[class] {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  vertical-align: middle;
+  gap: 0.32em;
+  isolation: isolate;
+  font:
+    italic 800 1em/1 Bar,
+    sans-serif;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+  padding: 0.22em 0.4em;
+  margin: 0.1em 0.02em;
+  color: white;
+  background: var(--edge);
+  clip-path: polygon(
+    0.34em 0,
+    100% 0,
+    100% calc(100% - 0.34em),
+    calc(100% - 0.34em) 100%,
+    0 100%,
+    0 0.34em
+  );
+}
+.mechanic::before {
+  content: "";
+  position: absolute;
+  inset: max(1px, 0.055em);
+  z-index: -1;
+  background: var(--fill);
+  clip-path: inherit;
+}
+.mechanic img {
+  width: 1.38em;
+  height: 1.38em;
+  pointer-events: none;
+}
+.mechanic .amount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.24em;
+  height: 1.24em;
+  border-radius: 1em;
+  padding: 0 0.2em;
+  background: #f4f9ff;
+  color: #07172c;
+  font-size: 0.95em;
+}
+button.mechanic:is(:focus-visible, [aria-expanded="true"])::before {
+  background: #324d6b;
+}
+.dialog:has(.vanSkill) {
+  max-width: 76%;
+  padding: 1cqw 1.6cqw;
+}
+.dialog:has(.vanSkill) h2,
+.studioDialog:has(.vanSkill) h2 {
+  margin: 0 0 0.55cqw;
+}
+.dialog .inspect:has(.vanSkill) {
+  margin: 0.5cqw auto 0.9cqw;
+  gap: 1.6cqw;
+}
+.dialog .inspect:has(.vanSkill) .picture {
+  width: 17cqw;
+}
+.dialog .inspect:has(.vanSkill) > div {
+  max-width: 53cqw;
+}
+.dialog .inspect:has(.vanSkill) h3,
+.dialog .inspect:has(.vanSkill) p,
+.studioDetail:has(.vanSkill) p {
+  margin: 0.25cqw 0;
+}
+:is(.dialog, .studioDialog) .vanSkill {
+  margin-top: 0.35em;
+  padding-top: 0.35em;
+}
+:is(.dialog, .studioDialog) .ruleHeader {
+  margin-bottom: 0.2em;
+}
+.veil .studioDialog:has(.vanSkill) {
+  width: 72%;
+  padding: 1.2cqw 1.65cqw;
+}
+.studioDialog .studioDetail:has(.vanSkill) {
+  grid-template-columns: 27% 1fr;
+}
+.studioDialog .studioDetail h3 {
+  font-size: 2.2cqw;
+}
+.resolving :is(strong, small):has(.mechanic) {
+  font-size: max(11px, 1.37cqw);
+  white-space: nowrap;
+}
+.pickTop h2:has(.mechanic) {
+  font-size: max(14px, 1.75cqw);
+}

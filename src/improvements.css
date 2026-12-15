@@ -1,0 +1,290 @@
+.console .homePanel > small {
+  color: var(--nation);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 33cqw;
+}
+.console .homePanel .wordmark span {
+  color: var(--nation);
+}
+.console .homePanel {
+  gap: 0.55cqw;
+  top: 48%;
+  max-height: 78%;
+  overflow: auto;
+}
+.fastActions,
+.reviewTools,
+.statLine,
+.momentTabs {
+  display: flex;
+  gap: 0.6cqw;
+  align-items: center;
+}
+.arena .challengeNote,
+.arena .practiceBtn,
+.arena .practiceOpen {
+  position: absolute;
+  z-index: 9;
+  left: 0.4%;
+  top: 10.3%;
+  width: 12.5%;
+  padding: 0.4cqw;
+  font-size: 1.18cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #0d3154;
+  color: #92faff;
+  border: 1px solid #2479ad;
+  line-height: 1.2;
+  min-height: 2.7cqw;
+}
+.arena .practiceOpen {
+  top: 1%;
+  left: 1%;
+  z-index: 15;
+}
+.fastActions .key,
+.locks .key {
+  flex: 1;
+}
+.screenSetup .summary {
+  overflow: auto;
+  gap: 0.55cqw;
+  width: 36%;
+  flex-shrink: 0;
+}
+.screenSetup .summary p {
+  min-height: 2.6em;
+  margin: 0;
+}
+.startActions {
+  display: flex;
+  gap: 1cqw;
+}
+.screenSetup .summary .startActions .key {
+  flex: 1;
+  padding-inline: 0;
+  font-size: 1.78cqw;
+}
+.screenSetup .summary h3 {
+  font-size: 2cqw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.console .homePanel > .key {
+  width: 100%;
+}
+.arena .skillNote .picture {
+  width: 3.3cqw;
+}
+.screenSetup .summary select {
+  max-width: 22cqw;
+  text-overflow: ellipsis;
+}
+.screenSetup .summary .key,
+.prefs .key {
+  flex-shrink: 0;
+}
+.screenSetup .summary h3 {
+  margin: 0;
+}
+.screenSettings .prefs {
+  overflow: auto;
+}
+.screenHistory .entryRow {
+  grid-template-columns: 10% 9% 19% 13% 6% 8% 13% 11% 11%;
+}
+.screenHistory .entryRow .key {
+  font-size: 1.5cqw;
+  padding-inline: 0.4cqw;
+}
+.reviewTools {
+  justify-content: space-between;
+}
+.reviewTools label {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.reviewTools select {
+  width: auto;
+}
+.statLine {
+  overflow: auto;
+  margin: 0.6cqw auto;
+  color: #ffde84;
+}
+.statLine span {
+  white-space: nowrap;
+  background: #10294a;
+  padding: 0.6cqw 1cqw;
+}
+.challengeList {
+  width: 100%;
+  display: grid;
+  gap: 0.45cqw;
+  overflow: auto;
+}
+.challengeList .key {
+  display: grid;
+  grid-template-columns: 30% 60% 10%;
+  text-align: left;
+  align-items: center;
+  font-size: 1.85cqw;
+}
+.challengeList .key span {
+  font-size: 1.5cqw;
+  color: #c7e3ff;
+  text-transform: none;
+}
+.challengeList strong {
+  color: #ffe076;
+}
+.skillNote {
+  position: absolute;
+  z-index: 5;
+  left: 1%;
+  top: 11%;
+  width: 21%;
+  background: #071b35ee;
+  border: 1px solid #56dcff;
+  color: white;
+  font-size: 1.45cqw;
+  padding: 0.65cqw;
+  line-height: 1.14;
+  text-align: left;
+  text-transform: none;
+  clip-path: none;
+  max-height: 28%;
+  overflow: auto;
+}
+.challengeNote b,
+.skillNote b {
+  color: #61eeff;
+}
+.skillNote {
+  top: 70%;
+  width: 17%;
+  left: 8.5%;
+  max-height: 15%;
+  font-size: 1.23cqw;
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  pointer-events: none;
+}
+.skillNote .picture,
+.orderTray .picture {
+  display: block;
+  width: 5cqw;
+  flex-shrink: 0;
+}
+.arena .confirmShade {
+  background: transparent;
+  backdrop-filter: none;
+  place-items: center end;
+}
+.arena .confirmShade .dialog {
+  min-width: 20%;
+  max-width: 28%;
+  margin-right: 1cqw;
+  padding: 1cqw;
+}
+.arena .confirmShade .dialog button {
+  font-size: 1.6cqw;
+  padding: 0.55cqw 1cqw;
+}
+.arena .orderTray {
+  place-items: center start;
+  background: transparent;
+  backdrop-filter: none;
+}
+.arena .orderTray .dialog {
+  width: 28%;
+  min-width: 0;
+  padding: 1cqw;
+  margin-left: 0.5cqw;
+}
+.orderTray .dialog h2 {
+  font-size: 2.2cqw;
+  margin: 0;
+}
+.orderTray .dialog button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75cqw;
+  line-height: 1.1;
+  font-size: 1.65cqw;
+  text-align: left;
+  padding: 0.75cqw;
+}
+.orderTray small {
+  display: block;
+  color: #ffd87e;
+  font-size: 1.42cqw;
+}
+.momentList {
+  display: grid;
+  gap: 0.3cqw;
+  overflow: auto;
+  max-height: 21cqw;
+  margin: 0.6cqw 0;
+}
+.momentTabs {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.arena .momentTabs button,
+.arena .momentList button {
+  font-size: 1.55cqw;
+  min-height: 3.2cqw;
+  margin: 0;
+  padding: 0.5cqw 0.9cqw;
+}
+.arena .momentList button {
+  text-align: left;
+}
+.arena .transport input {
+  width: 23%;
+}
+.arena .transport button {
+  font-size: 1.55cqw;
+  padding: 0.45cqw 0.88cqw;
+}
+.arena .sourceLink {
+  padding: 0;
+  margin: 0;
+  background: none;
+  font: inherit;
+  color: #62e7ff;
+  text-decoration: underline;
+  clip-path: none;
+  min-height: 0;
+  text-transform: none;
+}
+.arena .handCard,
+.arena [data-action^="unit:"] {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.arena .inspect .related {
+  font-size: 1.4cqw;
+}
+.arena .inspect .related button {
+  display: none;
+}
+.screenResult .outcome > div:last-child {
+  max-width: 56%;
+  overflow: auto;
+  max-height: 96%;
+}
+.screenResult .outcome .key {
+  font-size: 1.6cqw;
+  padding-inline: 1.3cqw;
+}
