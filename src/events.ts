@@ -15,6 +15,13 @@ export type PublicEvent = {
   target?: number;
   combat?: Combat;
   origin?: GuardFace["source"];
+  // Public locations only. Never serialize a hidden card's position in its pile.
+  arrival?: "deck" | "ride" | "g" | "hand";
+  transfer?: {
+    from: "hand" | "deck" | "check";
+    to: "hand" | "soul" | "drop";
+    count: number;
+  };
 };
 export type Row = PublicEvent & { seq: number };
 
@@ -116,13 +123,29 @@ export function publicEvents(
       if (n) add(seat, "cost", (up ? "Counter Flip " : "Flip ") + n);
     }
     const discarded = count(a.hand, b.drop);
-    if (discarded) add(seat, "cost", "Discard " + discarded);
+    if (discarded) {
+      add(
+        seat,
+        move.kind === "blitz" ? "move" : "cost",
+        move.kind === "blitz" ? "Blitz → Drop" : "Discard " + discarded,
+      );
+      rows.at(-1)!.transfer = { from: "hand", to: "drop", count: discarded };
+    }
     const vent = count(a.soul, b.drop);
     if (vent) add(seat, "cost", "Vent " + vent);
     const essence = count(a.deck, b.soul);
-    if (essence) add(seat, "move", "Essence " + essence);
-    if (a.hand.length < b.hand.length)
+    if (essence) {
+      add(seat, "move", "Essence " + essence);
+      rows.at(-1)!.transfer = { from: "deck", to: "soul", count: essence };
+    }
+    if (a.hand.length < b.hand.length) {
       add(seat, "move", "Hand +" + (b.hand.length - a.hand.length));
+      const draws = count(a.deck, b.hand);
+      if (draws)
+        rows.at(-1)!.transfer = { from: "deck", to: "hand", count: draws };
+      else if (before.check && b.hand.some((c) => c.id === before.check?.id))
+        rows.at(-1)!.transfer = { from: "check", to: "hand", count: 1 };
+    }
     if (b.damage.length !== a.damage.length)
       add(seat, "status", "Damage " + b.damage.length + "/6");
     for (const [slot, u] of b.field.entries()) {
@@ -141,7 +164,7 @@ export function publicEvents(
       if (!u) continue;
       const prev = a.field.find((v) => v?.id === u.id);
       const name = info(u).name;
-      if (u.id !== old?.id)
+      if (u.id !== old?.id) {
         add(
           seat,
           "move",
@@ -149,6 +172,11 @@ export function publicEvents(
           u.key,
           slot,
         );
+        const origin = (["deck", "ride", "g", "hand"] as const).find((z) =>
+          a[z].some((c) => c.id === u.id),
+        );
+        if (origin) rows.at(-1)!.arrival = origin;
+      }
       if (prev && u.rest !== prev.rest)
         add(
           seat,
@@ -202,15 +230,31 @@ export function publicEvents(
     for (const card of after.attack.guards)
       if (!before.attack?.guards.some((c) => c.id === card.id)) {
         add(who, "guard", "Guard · " + info(card).name, card.key);
-        rows.at(-1)!.origin = move.kind === "intercept" ? move.slot : move.kind === "gGuard" ? "g" : "hand";
+        rows.at(-1)!.origin =
+          move.kind === "intercept"
+            ? move.slot
+            : move.kind === "gGuard"
+              ? "g"
+              : "hand";
       }
   }
   const lock = move.kind === "pass" && before.phase === "guard";
   if (before.attack && lock && after.attack && after.phase !== "damage") {
-    add(before.active, "guard", before.attack.guards.length || before.attack.blitz ? "Guard confirmed" : "No guard");
+    add(
+      before.active,
+      "guard",
+      before.attack.guards.length || before.attack.blitz
+        ? "Guard confirmed"
+        : "No guard",
+    );
     rows.at(-1)!.combat = combatFrame(before, after, true);
   }
-  if (before.attack && before.phase === "damage" && !after.attack && before.attack.guards.length) {
+  if (
+    before.attack &&
+    before.phase === "damage" &&
+    !after.attack &&
+    before.attack.guards.length
+  ) {
     add(before.active, "move", "Guardians leave");
     rows.at(-1)!.combat = combatFrame(before, after, false);
   }
@@ -220,7 +264,8 @@ export function publicEvents(
       "battle",
       b.outcome + " · " + b.attack + "K vs " + b.defense + "K · ★" + b.critical,
     );
-    if (before.attack) rows.at(-1)!.combat = combatFrame(before, after, lock, b);
+    if (before.attack)
+      rows.at(-1)!.combat = combatFrame(before, after, lock, b);
   }
   if (after.turn !== before.turn)
     rows.push({

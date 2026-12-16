@@ -1,4 +1,5 @@
 import type { Card } from "./cards";
+import type {PublicEvent} from "./events";
 import { actor, isPersonaRide, other, type Seat, type State } from "./game";
 
 type Zone =
@@ -125,7 +126,7 @@ function classify(
   return "move";
 }
 
-export function cardMotions(before: State, after: State): CardMotion[] {
+export function cardMotions(before: State, after: State,events:readonly PublicEvent[]=[]): CardMotion[] {
   const origins = positions(before);
   const changes: CardMotion[] = [];
   for (const [id, destination] of positions(after)) {
@@ -137,6 +138,43 @@ export function cardMotions(before: State, after: State): CardMotion[] {
     if (!kind) continue;
     const face = destination.face ?? origin.face;
     changes.push({ id, from, to, kind, face });
+  }
+  // Online projections intentionally replace hidden IDs. Bridge only known
+  // public crossings. A missing receipt leaves the new card stationary.
+  for (const e of events) {
+    if(!e.arrival||e.slot===undefined)continue;
+    const u=after.players[e.seat].field[e.slot];
+    if(!u||u.key!==e.key||origins.has(u.id)||changes.some(m=>m.id===u.id))continue;
+    const from:Position={seat:e.seat,zone:e.arrival,index:0,hidden:true,rest:false};
+    const to:Position={seat:e.seat,zone:"field",index:e.slot,hidden:false,rest:u.rest};
+    const kind=classify(before,after,from,to);
+    if(kind)changes.push({id:u.id,face:{id:u.id,key:u.key},from,to,kind});
+  }
+  for(const seat of [0,1] as const){
+    const a=before.players[seat],b=after.players[seat];
+    if(a.damage.length===b.damage.length)b.damage.forEach((c,index)=>{
+      const old=a.damage[index];
+      if(old.up===c.up||old.id===c.id||(old.key&&c.key))return;
+      const face=old.up?old:c;
+      const at:Position={seat,zone:"damage",index,hidden:!old.up,rest:false};
+      changes.push({id:face.id,face:{key:face.key,id:face.id},kind:"flip",from:at,to:{...at,hidden:!c.up}});
+    });
+    // Only bridge hidden crossings that the server confirmed. Public cards
+    // that already have physical motion must never receive a second flight.
+    for(const e of events){
+      const r=e.transfer;
+      if(!r||e.seat!==seat||!a.deck.some(c=>!c.key))continue;
+      let left=r.count;
+      const from:Position={seat,zone:r.from,index:0,hidden:r.from!=="check",rest:false};
+      for(const [index,c] of b[r.to].entries()){
+        if(left<=0)break;
+        if(origins.has(c.id)||changes.some(m=>m.id===c.id))continue;
+        const hidden=r.to==="hand"&&seat===1;
+        const face=hidden?(r.from==="check"?before.check:undefined):c;
+        changes.push({id:c.id,kind:"move",from,to:{...from,zone:r.to,index,hidden},face});
+        left--;
+      }
+    }
   }
   return changes;
 }

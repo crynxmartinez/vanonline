@@ -83,6 +83,8 @@ const record = z.object({
   slot: z.number().int().optional(),
   target: z.number().int().optional(),
   origin: guardOrigin.optional(),
+  arrival: z.enum(["deck","ride","g","hand"]).optional(),
+  transfer:z.object({from:z.enum(["hand","deck","check"]),to:z.enum(["hand","soul","drop"]),count:z.number().int().min(1).max(80)}).optional(),
   combat: z.object({
     from:circle, to:circle, attack:z.number(), defense:z.number(), shield:z.number(),
     lock:z.boolean(), outcome:z.enum(["Perfect guard","Blocked","Hit","Ally retired"]).optional(),

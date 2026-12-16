@@ -16,6 +16,10 @@ import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
 import { mountGuards, playSteps, preparePresentation, type Played } from "./presentation";
+import {chooseMode,expanded,revealTime,travelRate} from "./cinema";
+import {unitLines} from "./battle";
+import {restrained} from "./expansion-power";
+const presentation=()=>chooseMode(data.prefs,matchMedia("(prefers-reduced-motion: reduce)").matches);
 import { verdict, type Combat } from "./battle-scene";
 import { bindDrags, sameDecision, highlights } from "./interaction";
 import "./interaction.css";
@@ -70,6 +74,7 @@ import {
   dismissMatchSettings,
   endScreen,
   sound,
+  cueSound,silenceScene,
 } from "./hub";
 import "./improvements.css";
 import {
@@ -394,7 +399,7 @@ function recap(frame?:Combat){
   const el=document.createElement("div");
   el.className="beatRecap";
   el.setAttribute("role","status");
-  el.textContent=verdict(frame)[0]+" · "+frame.attack+"K vs "+frame.defense+"K";
+  el.textContent=verdict(frame,presentation())[0]+" · "+frame.attack+"K vs "+frame.defense+"K";
   arena.append(el);
   window.setTimeout(()=>el.remove(),1500);
 }
@@ -412,7 +417,7 @@ function receipt(){
  const unique=[...new Set(notes)];
  node.innerHTML="<strong>"+(unique.length>3?"Fight log · "+unique.length+" changes":"Resolution")+"</strong>"+unique.slice(0,3).map(x=>"<div>"+esc(x)+"</div>").join("");
  arena.append(node);
- if(!data.prefs.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+ if(presentation()!=="Reduced Motion")
  Array.from(node.children).forEach((el,i)=>el.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:145,delay:i*85,fill:"both"}));
  window.setTimeout(()=>node.remove(),2200/data.prefs.speed);
 }
@@ -451,7 +456,7 @@ function findMatch(decks: Deck[], selectedDeck: string) {
       inSettings=false;
     }
     root.className = "";
-    render(state, recover?undefined:previous, !recover&&!!state.check && !previous?.check,recover);
+    render(state, recover?undefined:base, !recover&&!!state.check && !previous?.check,recover);
     if(previous&&sameMatch&&recover)recap(recent.filter(e=>e.combat?.outcome).at(-1)?.combat);
   }, () => {
     online = undefined;
@@ -471,6 +476,7 @@ let options = false,
 let pendingAttack: Extract<Move, { kind: "strike" }> | undefined;
 let resumeZone = "";
 function resetMatch() {
+  silenceScene();
   waitingCheck=undefined;
   cancelScene?.(false);
   cancelScene=sceneFrame=undefined;
@@ -675,6 +681,7 @@ function commit(
     }
   }
   resetUI();
+  const visualBase=guardDraft?.base??s;
   if (
     s.phase === "guard" &&
     !s.steps.length &&
@@ -727,7 +734,7 @@ function commit(
     }
   }
   storeSession();
-  render(game, s, m.kind === "reveal");
+  render(game, guardDraft?s:visualBase, m.kind === "reveal");
 }
 function pending(s: State, presented=false) {
   if (online) return;
@@ -1283,6 +1290,7 @@ function formation(
       );
       return (
         area +
+        (u&&(unitLines(s,id,i).length>1||u.critical>1||u.frozen||restrained(p,i))?action("buff:"+id+":"+i,u.frozen||restrained(p,i)?"⛓":u.critical>1?"★":"Σ","buffInfo",pos(x-94,y+42),"Inspect "+info(u).name+" modifiers"):"")+
         (i === 1
           ? action(
               "zone:Soul",
@@ -2077,12 +2085,11 @@ function dialog(s: State) {
   }
   return "";
 }
-function flipCheck(id: Seat) {
-  if (
-    data.prefs.reduced ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return;
+function flipCheck(id: Seat,s:State) {
+  const mode=presentation();
+  const last=s.phase==="damage"&&s.players[id].damage.length===5;
+  const speed=playback?rate:data.prefs.speed;
+  if(mode==="Reduced Motion"){if(s.check&&info(s.check).trigger)cueSound("trigger");return}
   const pile = root.querySelector<HTMLElement>(
     `.pile.side${id}[data-action="zone:Deck"] .stack`,
   )!;
@@ -2091,7 +2098,7 @@ function flipCheck(id: Seat) {
     dest = card.getBoundingClientRect();
   const x = source.left + source.width / 2 - dest.left - dest.width / 2;
   const y = source.top + source.height / 2 - dest.top - dest.height / 2;
-  return card.animate(
+  const flip=card.animate(
     [
       {
         transform: `translate(${x}px,${y}px) rotateY(180deg) scale(${source.width / dest.width})`,
@@ -2102,10 +2109,13 @@ function flipCheck(id: Seat) {
       },
       { transform: "translate(0,0) rotateY(0deg) scale(1)" },
     ],
-    { duration: 540 / (playback?rate:data.prefs.speed), easing: "cubic-bezier(.25,.65,.35,1)" },
+    { duration: revealTime(mode,last)/speed, easing: last&&expanded(mode)?"ease-in-out":"cubic-bezier(.25,.65,.35,1)" },
   );
+  flip.onfinish=()=>{if(card.isConnected&&game===s&&s.check&&info(s.check).trigger)cueSound("trigger")};
+  return flip;
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
+  silenceScene();
   // One automatic reveal can arrive before the hit has finished playing.
   // Hold only its paint. The online client and clock have already advanced.
   if (
@@ -2132,9 +2142,9 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
   clearTimeout(timer);
   const arena = root.querySelector<HTMLElement>(".arena");
   const frame = burst.find((e) => e.combat)?.combat;
-  const reduced =
-    data.prefs.reduced ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mode=presentation();
+  const reduced=mode==="Reduced Motion";
+  const playbackOptions={mode,offline:!online,manual:data.prefs.stepEffects,sound:cueSound,silence:silenceScene};
   if (
     previous &&
     arena?.querySelector(".middle") &&
@@ -2154,6 +2164,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
       speed,
       reduced,
       tile,
+      mode,
     );
     if (plan.steps.length) {
       const { played } = plan;
@@ -2172,6 +2183,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
           !(
             (played.battle && e.combat) ||
             (played.cost && e.kind === "cost") ||
+            (played.status && e.kind==="status" && e.slot!==undefined) ||
             (played.power && e.kind === "power")
           ),
       );
@@ -2202,14 +2214,14 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
           cancelScene = sceneFrame = undefined;
           if (draw && game === s && version === drawVersion) land?.();
         };
-        const stop = playSteps(arena, plan.steps, clear);
+        const stop = playSteps(arena, plan.steps, clear,playbackOptions);
         cancelScene = (draw) => {
           stop(false);
           clear(draw);
         };
         return;
       }
-      cancelScene = playSteps(arena, plan.steps, finish);
+      cancelScene = playSteps(arena, plan.steps, finish,playbackOptions);
       return;
     }
   }
@@ -2225,6 +2237,7 @@ function drawBoard(
   defer?: (land: () => void) => void,
 ) {
   const version = drawVersion;
+  const mode=presentation();
   const animate =
     previous &&
     !undo &&
@@ -2235,12 +2248,12 @@ function drawBoard(
       previous,
       s,
       played?.owned,
-      playback ? rate : data.prefs.speed,
+      travelRate(mode,playback ? rate : data.prefs.speed),
+      expanded(mode)?95:28,
+      burst,
     );
   const speed = playback ? rate : data.prefs.speed;
-  const reduced =
-    data.prefs.reduced ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced=mode==="Reduced Motion";
   const showSkills =
     !undo &&
     !options &&
@@ -2264,7 +2277,7 @@ function drawBoard(
       if (s.players[seat].field[slot]?.id === node.dataset.unit)
         root.querySelector(".arena")?.append(node);
     }
-    if (previous && !undo && !guardDraft)
+    if (previous && !undo && !guardDraft&&!played?.status)
       showChanges(root, previous, s, speed, reduced, played?.power);
     if (
       previous &&
@@ -2300,12 +2313,11 @@ function drawBoard(
         if (run && !branch && s.phase === "over") {
           if (
             previous &&
-            !data.prefs.reduced &&
-            !matchMedia("(prefers-reduced-motion: reduce)").matches
+            !reduced
           )
             timer = window.setTimeout(() => {
               if (game === s) result(s);
-            }, 320 / data.prefs.speed);
+            }, (expanded(mode)?1250:320) / data.prefs.speed);
           else result(s);
         } else if (playback && playing && !zone && !preview)
           timer = window.setTimeout(
@@ -2330,7 +2342,7 @@ function drawBoard(
     s.phase === "guard"
       ? "Guard"
       : s.phase === "drive" || s.phase === "damage"
-        ? (actor(s) ? names[1] + " · " : "You · ") + s.phase + " check"
+        ? s.phase + " check"
         : s.phase + " phase";
   const values = comparison(s, focus),
     read = score(s, values, focus, !!guardDraft);
@@ -2339,7 +2351,7 @@ function drawBoard(
       ? battleDetail(values, inspectingPower, focus)
       : "";
   const reveal = s.check
-    ? `<div class="reveal side${actor(s)} ${flipped ? "flipping" : ""}" role="status" aria-label="${names[actor(s)]} ${s.phase} check, ${info(s.check).name}"><div class="revealCard"><span class="back"></span>${tile(s.check)}</div><small>${info(s.check).trigger || "Normal"}</small></div>`
+    ? `<div class="reveal side${actor(s)} ${flipped ? "flipping" : ""} ${info(s.check).trigger??""}" style="--flip-ms:${revealTime(mode,s.phase==="damage"&&s.players[actor(s)].damage.length===5)/speed}ms" role="status" aria-label="${names[actor(s)]} ${s.phase} check, ${info(s.check).name}"><div class="revealCard"><span class="back"></span>${tile(s.check)}</div><small>${info(s.check).trigger || "Normal"}<span>${s.phase==="damage"&&s.players[actor(s)].damage.length===5?"Sixth check":Math.max(0,(s.phase==="drive"?s.attack?.drive??1:s.attack?.damage??1)-1)+" left"}</span></small></div>`
     : "";
   const aux = playback
     ? transport(s)
@@ -2379,7 +2391,7 @@ function drawBoard(
         overlay ? ".shade,.coach" : "aside,.edge,.mask",
       );
   const land = () =>
-    resume(flipped && s.check ? flipCheck(actor(s)) : undefined);
+    resume(flipped && s.check ? flipCheck(actor(s),s) : undefined);
   if (defer) defer(land);
   else land();
 }
@@ -2423,12 +2435,17 @@ function interact(key: string, owner?: Seat) {
   if(cancelScene){
     const live=liveLayer;
     cancelScene();
-    if(!live&&!["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log","power:attack","power:defense"].includes(key))return;
+    if(!live&&!/^(effectCard|buff):/.test(key)&&!["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log","power:attack","power:defense"].includes(key))return;
   }
   if (root.hasAttribute("aria-busy")) return;
   const [type, value, index] = key.split(":");
   const s = game;
   if (!s || root.classList.contains("menuRoot")) return;
+  if(type==="buff"||type==="effectCard"){
+    playing=false;
+    preview=type==="buff"?s.players[+value]?.field[+index]??undefined:sample(+value);
+    return render(s);
+  }
   if(key==="options"&&!playback&&!options)return openOptions(s);
   if(zone==="Fight log"&&type==="filterEvents"){turnOnly=!turnOnly;return render(s);}
   if(zone==="Fight log"&&type==="eventCard"){preview=sample(Number(value));return render(s);}
@@ -3256,11 +3273,7 @@ function feedback(old: State, s: State) {
       s.players.some((p, i) => p.damage.length > old.players[i].damage.length))
   )
     sound(s.phase === "over" ? 190 : 320);
-  if (
-    data.prefs.reduced ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return;
+  if(presentation()==="Reduced Motion")return;
   const duration = 360 / (playback ? rate : data.prefs.speed);
   const pulse = (seat: number, slot: number, color: string) => {
     root
@@ -3273,7 +3286,7 @@ function feedback(old: State, s: State) {
         { duration },
       );
   };
-  if (s.attack && !old.attack) {
+  if (s.attack && !old.attack&&!expanded(presentation())) {
     pulse(s.active, s.attack.from, "gold");
     pulse(1 - s.active, s.attack.to, "red");
     if (s.attack.boost) pulse(s.active, s.attack.from + 3, "cyan");

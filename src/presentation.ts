@@ -1,12 +1,23 @@
 import { beats, verdict, type Combat, type GuardFace } from "./battle-scene";
-import { number, type Card } from "./cards";
+import { info, number, type Card } from "./cards";
+import {
+  expanded,
+  accent,
+  signature,
+  rideTime,
+  travelRate,
+  type Presentation,
+} from "./cinema";
+import { compareBattle, support, unitLines } from "./battle";
+import { restrained } from "./expansion-power";
+import "./cinema.css";
 import { anchor, fly } from "./card-motion";
 import { cardMotions } from "./motion";
 import { shieldLines } from "./battle";
 import { guardianCards } from "./match";
 import { powerChanges, slotX, slotY } from "./combat-ui";
 import type { PublicEvent } from "./events";
-import { other, type State, type Seat } from "./game";
+import { actor, other, type State, type Seat } from "./game";
 import { lift } from "./skill-motion";
 import { artwork, short, sample } from "./visuals";
 import "./presentation.css";
@@ -18,6 +29,7 @@ export type Played = {
   power: boolean;
   battle: boolean;
   cost: boolean;
+  status?: boolean;
 };
 
 function tag(parent: Element, cls: string, label = "") {
@@ -52,7 +64,7 @@ function guardian(arena: HTMLElement, g: GuardFace, i: number, n: number) {
 // Keep the actual guards visible across drive checks and interactive windows.
 export function mountGuards(arena: HTMLElement, s: State) {
   const a = s.attack;
-  if (!a || (s.phase === "guard" && !a.pendingPass)) return;
+  if (!a) return;
   const rows = shieldLines(s);
   const faces = guardianCards(s);
   faces.forEach((c, i) => {
@@ -68,6 +80,11 @@ export function mountGuards(arena: HTMLElement, s: State) {
       faces.length,
     );
     node.style.left = "20.8%";
+    if (s.phase === "guard" && !a.pendingPass) {
+      node.classList.add("draftGuard");
+      node.dataset.action = "zone:Guardians";
+      node.title = "Edit guardians";
+    }
   });
 }
 
@@ -79,7 +96,9 @@ export function preparePresentation(
   speed: number,
   reduced: boolean,
   tile: (c: Card) => string,
+  mode: Presentation = "Standard",
 ) {
+  reduced ||= mode === "Reduced Motion";
   const steps: Step[] = [];
   const played: Played = {
     owned: new Set(),
@@ -107,7 +126,11 @@ export function preparePresentation(
       });
   };
   function step(kind: string, ms: number, run: Step["run"]) {
-    steps.push({ kind, ms: reduced ? Math.min(ms, 260) : ms / speed, run });
+    steps.push({
+      kind,
+      ms: reduced ? Math.min(ms, 460) : ms / travelRate(mode, speed),
+      run,
+    });
   }
   function status(text: string) {
     arena.querySelector(".beatBanner")?.remove();
@@ -118,11 +141,69 @@ export function preparePresentation(
   const cues = (after.skillCues ?? []).filter(
     (c) => c.seq > (before.skillCues?.at(-1)?.seq ?? 0),
   );
+  const resolving = before.steps[0];
+  const continuation = resolving?.kind === "effect" ? resolving : undefined;
+  const travel = cardMotions(before, after, events);
+  const long = expanded(mode) && !reduced;
+  const changed = (kind: string) => events.some((e) => e.kind === kind);
+  const subject = (key: number | null) => {
+    arena.dataset.accent =
+      key === null ? "" : (accent[info({ key }).nation] ?? "");
+  };
   let featured = false;
+  let special = false;
   function sources() {
+    if (continuation && long) {
+      const sourceId =
+        continuation.identity?.card.id ??
+        continuation.sequence?.card.id ??
+        continuation.source?.id;
+      const source = before.players[continuation.seat].field.findIndex(
+        (u) => u?.id === sourceId,
+      );
+      const side = continuation.seat;
+      const retired = travel.filter(
+        (m) =>
+          m.from.seat === side &&
+          m.from.zone === "field" &&
+          m.from.index !== 1 &&
+          m.to.zone === "drop",
+      );
+      if (
+        source >= 0 &&
+        continuation.key === 4001 &&
+        retired.length &&
+        continuation.mode === "retire"
+      ) {
+        step("sacrifice", 780, (ms) => {
+          const el = unit(side, source);
+          el?.classList.add("charged");
+          status(short(sample(4001)) + " · Retire " + retired.length);
+          for (const m of retired) {
+            const spark = tag(arena, "signatureStage vortex");
+            at(spark, side, source);
+            spark.dataset.transient = "";
+            motion(
+              spark,
+              [
+                {
+                  translate:
+                    (slotX(m.from.index) - slotX(source)) / 21.6 +
+                    "cqw " +
+                    (slotY(side, m.from.index) - slotY(side, source)) / 21.6 +
+                    "cqw",
+                  opacity: 0.4,
+                },
+                { translate: "0 0", opacity: 1 },
+              ],
+              ms,
+            );
+          }
+        });
+      }
+    }
     for (const c of cues) {
       const prior = before.players[c.seat].field[c.slot];
-      // Newly placed cards are cued by skill-motion once their flight lands.
       if (
         c.slot >= 0 &&
         (!prior ||
@@ -131,18 +212,96 @@ export function preparePresentation(
       )
         continue;
       played.skills.add(c.seq);
-      step("source", 360, (ms) => {
-        const label = c.key === null ? "Hand skill" : short(sample(c.key));
-        const node = unit(c.seat, c.slot)?.querySelector(".physical");
-        motion(node, lift, ms);
+      const label = c.key === null ? "Hand skill" : short(sample(c.key));
+      const effect = signature(
+        c.key,
+        travel.some(
+          (m) =>
+            m.from.zone === "field" &&
+            m.from.seat === c.seat &&
+            m.from.index !== 1 &&
+            m.to.zone === "drop",
+        ),
+        travel.some((m) => m.kind === "stand" && m.from.seat === c.seat),
+      );
+      const hero = !!(long && !featured && effect);
+      if (hero) {
+        featured = true;
+        special = true;
+      }
+      const onSource = () => unit(c.seat, c.slot)?.querySelector(".physical");
+      if (hero) {
+        step("focus", 250, () => {
+          subject(c.key);
+          unit(c.seat, c.slot)?.classList.add("spotlit");
+          arena.dataset.signature = effect;
+        });
+        step("lift", 250, (ms) =>
+          motion(
+            onSource(),
+            [{ translate: "0 0" }, { translate: "0 -10%", scale: "1.09" }],
+            ms,
+            "forwards",
+          ),
+        );
+        step("glow", 250, () => onSource()?.classList.add("charged"));
+      }
+      step("source", hero ? 450 : long ? 750 : 360, (ms) => {
+        subject(c.key);
+        const node = onSource();
+        if (!hero) motion(node, lift, ms);
+        unit(c.seat, c.slot)?.classList.add("spotlit");
         const title = status(c.kind + " · " + label);
-        if (
-          !featured &&
-          c.key !== null &&
-          (changes.length > 1 || c.slot === 1)
-        ) {
-          face(title, c.key);
-          featured = true;
+        const delta = changes[0];
+        if (delta && cues.length === 1) {
+          const amount = delta.end - delta.start;
+          tag(
+            title,
+            "effectSummary",
+            "Power " +
+              (amount > 0 ? "+" : "") +
+              number(amount) +
+              (changes.length > 1
+                ? " · " +
+                  new Set(changes.map((x) => x.seat + "-" + x.slot)).size +
+                  " units"
+                : ""),
+          );
+        } else {
+          const skills =
+            c.key === null
+              ? []
+              : info({ key: c.key }).skills.filter(
+                  (sk) => sk.timing === c.kind,
+                );
+          const summary = skills.length === 1 ? skills[0].target : "";
+          tag(
+            title,
+            "effectSummary",
+            summary && summary !== "none"
+              ? summary
+              : changed("cost")
+                ? "Pay cost"
+                : after.steps.length
+                  ? "Resolve skill"
+                  : "Skill resolved",
+          );
+        }
+        if (c.key !== null) {
+          title.classList.add("inspectSkill");
+          title.dataset.action = "effectCard:" + c.key;
+          title.setAttribute("role", "button");
+          title.tabIndex = 0;
+          title.setAttribute("aria-label", "Read " + label + " skills");
+          if (hero || (!featured && (changes.length > 1 || c.slot === 1))) {
+            face(title, c.key);
+            featured = true;
+            if (hero) {
+              title.classList.add("signatureArt");
+              const stage = tag(arena, "signatureStage " + effect);
+              at(stage, c.seat, c.slot);
+            }
+          }
         }
         if (node) {
           const marker = tag(arena, "beatSource", c.kind);
@@ -152,11 +311,178 @@ export function preparePresentation(
       });
     }
   }
+  function declaration() {
+    if (!long || before.attack || !after.attack || !changed("strike")) return;
+    const a = after.attack,
+      side = after.active;
+    const total = compareBattle(after).attack;
+    const extra = a.boost ? support(after, a.from) + (a.shadeBoost ? 4 : 0) : 0;
+    const rested = travel.filter(
+      (m) =>
+        m.kind === "rest" &&
+        m.to.seat === side &&
+        (m.to.index === a.from || (a.boost && m.to.index === a.from + 3)),
+    );
+    rested.forEach((m) => played.owned.add(m.id));
+    step("declare", a.boost ? 900 : 620, (ms) => {
+      for (const [seat, index, role] of [
+        [side, a.from, "Attack"],
+        [other(side), a.to, "Target"],
+        ...(a.boost ? ([[side, a.from + 3, "Boost"]] as const) : []),
+      ] as const) {
+        const el = unit(seat, index);
+        if (!el) continue;
+        el.classList.add("spotlit");
+        if (!el.querySelector(".battleTag")) {
+          const badge = tag(arena, "beatSource", role);
+          at(badge, seat, index);
+          badge.dataset.transient = "";
+        }
+        if (role === "Target") continue;
+        if (rested.some((m) => m.to.index === index))
+          motion(
+            el.querySelector(".physical"),
+            [
+              { transform: "rotate(0deg)" },
+              { transform: "translateY(-10%) rotate(-42deg) scale(1.08)" },
+              { transform: "rotate(-90deg)" },
+            ],
+            ms * 0.57,
+            "forwards",
+          );
+        if (role === "Boost") {
+          const pulse = tag(el, "boostWave", "❯❯");
+          pulse.dataset.transient = "";
+          motion(
+            pulse,
+            [
+              { translate: "0 30%", opacity: 0 },
+              { opacity: 1 },
+              { translate: "0 -85%", opacity: 0 },
+            ],
+            ms,
+          );
+        }
+      }
+      status(
+        a.boost
+          ? number(total - extra) +
+              " + " +
+              number(extra) +
+              " Boost = " +
+              number(total)
+          : "Attack · " + number(total),
+      );
+    });
+  }
+  function ride() {
+    const m = travel.find((t) =>
+      ["ride", "persona", "stride"].includes(t.kind),
+    );
+    if (!m?.face || !long) return;
+    const who = m.to.seat,
+      card = m.face;
+    const grade = info(card).grade,
+      span = rideTime(grade, m.kind);
+    const old = travel.find(
+      (t) =>
+        t.from.zone === "field" &&
+        t.from.index === 1 &&
+        t.from.seat === who &&
+        ["heart", "soul"].includes(t.to.zone),
+    );
+    played.owned.add(m.id);
+    if (old) played.owned.add(old.id);
+    const label =
+      m.kind === "persona"
+        ? "Persona Ride"
+        : m.kind === "stride"
+          ? "Stride"
+          : "Ride";
+    const full = span >= 2500;
+    step("ride", span, (ms) => {
+      subject(card.key);
+      const origin = anchor(arena, m.from, m.id),
+        end = anchor(arena, m.to, m.id);
+      const focus = unit(who, 1);
+      focus?.classList.add("spotlit");
+      if (old) {
+        const outgoing = fly(
+          arena,
+          old,
+          anchor(arena, old.from, old.id),
+          anchor(arena, old.to, old.id),
+          0,
+          tile,
+        );
+        outgoing.effect?.updateTiming({ duration: ms * 0.25 });
+        focus?.classList.add("spentGuard");
+      }
+      if (m.from.zone === "hand" && !who)
+        origin.node?.classList.add("inTransit");
+      const center = {
+        x: arena.clientWidth * 0.5,
+        y: arena.clientHeight * 0.43,
+        width: arena.clientWidth * (full ? 0.21 : 0.106),
+        angle: 0,
+      };
+      const reveal = tag(arena, "rideArt " + m.kind + " grade" + grade);
+      reveal.style.width = center.width + "px";
+      reveal.innerHTML = artwork("card-" + card.key, tile(card));
+      if (m.kind === "persona" && old?.face) {
+        const echo = tag(reveal, "echo");
+        face(echo, old.face.key);
+        motion(
+          echo,
+          [
+            { opacity: 0.9, translate: "-65% 0" },
+            { opacity: 0, translate: "0 0" },
+          ],
+          ms * 0.65,
+          "forwards",
+        );
+      }
+      tag(reveal, "rideName", short(card));
+      status(
+        label +
+          " · G" +
+          grade +
+          " · " +
+          (m.from.zone === "ride" ? "Ride Deck" : m.from.zone) +
+          (old?.to.zone === "soul" ? " · Previous → Soul" : ""),
+      );
+      const edge = (a: typeof center) => ({
+        translate: a.x - center.x + "px " + (a.y - center.y) + "px",
+        scale: String(a.width / center.width),
+      });
+      motion(
+        reveal,
+        [
+          {
+            ...edge(origin),
+            opacity: 0,
+            rotate: m.from.hidden ? "y 90deg" : "0deg",
+          },
+          {
+            translate: "0 0",
+            scale: "1",
+            opacity: 1,
+            rotate: "0deg",
+            offset: 0.25,
+          },
+          { translate: "0 0", scale: "1.035", offset: 0.76 },
+          { ...edge(end), opacity: 1 },
+        ],
+        ms,
+        "forwards",
+      );
+    });
+  }
   function costs() {
     const paid = events.filter((e) => e.kind === "cost");
     if (!paid.length) return;
     played.cost = true;
-    const motions = cardMotions(before, after).filter(
+    const motions = travel.filter(
       (m) =>
         (m.kind === "flip" && m.from.zone === "damage") ||
         (m.to.zone === "drop" &&
@@ -164,14 +490,17 @@ export function preparePresentation(
     );
     const payment = motions.filter((m) => !played.owned.has(m.id));
     if (!reduced) for (const m of payment) played.owned.add(m.id);
-    step("cost", 250, (ms) => {
+    step("cost", long ? 600 : 250, (ms) => {
       status(paid.map((e) => e.text).join(" · "));
       if (reduced) return;
       for (const m of payment) {
         const from = anchor(arena, m.from, m.id),
           to = anchor(arena, m.to, m.id);
-        const anim = fly(arena, m, from, to, 0, tile);
-        anim.effect?.updateTiming({ duration: ms });
+        const delay = long
+          ? Math.min((payment.indexOf(m) * 90) / speed, ms * 0.45)
+          : 0;
+        const anim = fly(arena, m, from, to, delay, tile);
+        anim.effect?.updateTiming({ duration: ms - delay });
         if (
           m.from.zone === "damage" ||
           (m.from.zone === "hand" && !m.from.seat)
@@ -190,12 +519,44 @@ export function preparePresentation(
       group.push(change);
       groups.set(key, group);
     }
-    for (const group of groups.values())
-      step("power", 520, (ms) => {
+    if (special)
+      step("energy", changed("cost") ? 300 : 900, () => {
+        arena.classList.add("building");
+      });
+    let previousSource = "";
+    for (const group of groups.values()) {
+      const origin = group[0].label;
+      if (long && previousSource && previousSource !== origin)
+        step("focus", 220, () => status(origin));
+      previousSource = origin;
+      step("power", long ? 900 : 520, (ms) => {
         for (const { seat, from, start, end, label, duration } of group) {
           const delta = end - start;
+          if (continuation?.key === 2004 && continuation.mode === "grant") {
+            unit(seat, from)?.classList.add("sunbeam");
+            const owner = unit(continuation.seat, 1);
+            if (before.players[continuation.seat].field[1]?.key === 2004)
+              owner?.classList.add("charged");
+          }
+          unit(seat, from)?.classList.add("spotlit");
+          if (arena.dataset.signature === "sun")
+            unit(seat, from)?.classList.add("sunbeam");
           const el = tag(arena, "powerBeat" + (delta < 0 ? " loss" : ""));
           at(el, seat, from);
+          if (long) {
+            el.classList.add("offsetPower");
+            el.style.marginLeft = (from % 3 === 2 ? -8.95 : 9.25) + "cqw";
+            if (
+              group.some(
+                (other) =>
+                  other.seat === seat &&
+                  Math.floor(other.from / 3) === Math.floor(from / 3) &&
+                  other.from % 3 === 1,
+              ) &&
+              from % 3 === 2
+            )
+              el.style.marginLeft = "8.95cqw";
+          }
           el.setAttribute("role", "status");
           el.dataset.transient = "";
           const arrow = tag(el, "powerDirection", delta > 0 ? "❯❯" : "❮❮");
@@ -236,7 +597,11 @@ export function preparePresentation(
               const f =
                 reduced || !el.isConnected
                   ? 1
-                  : Math.min(1, Math.max(0, t - t0) / (ms * 0.48));
+                  : Math.min(
+                      1,
+                      Math.max(0, (t - t0) / ms - (long ? 0.44 : 0)) /
+                        (long ? 0.32 : 0.48),
+                    );
               value.textContent = number(Math.round(start + delta * f));
               if (f < 1) requestAnimationFrame(roll);
             };
@@ -244,6 +609,7 @@ export function preparePresentation(
           }
         }
       });
+    }
   }
   function battle(c: Combat, seat: Seat) {
     played.battle = true;
@@ -263,7 +629,31 @@ export function preparePresentation(
     // A batch can skip the guard zone altogether in the received snapshots.
     // Claim each public destination once, including multiple identical copies.
     for (const g of guards) {
-      if (g.source === "drop") continue;
+      if (g.source === "drop") {
+        const blitz = travel.find(
+          (m) =>
+            m.to.zone === "drop" &&
+            m.from.zone === "hand" &&
+            m.from.seat === side &&
+            m.face?.key === g.key,
+        );
+        if (blitz) {
+          played.owned.add(blitz.id);
+          step("blitz", long ? 530 : 270, (ms) => {
+            status("Blitz · Shield +" + number(g.shield));
+            if (!reduced)
+              fly(
+                arena,
+                blitz,
+                anchor(arena, blitz.from, blitz.id),
+                anchor(arena, blitz.to, blitz.id),
+                0,
+                tile,
+              ).effect?.updateTiming({ duration: ms });
+          });
+        }
+        continue;
+      }
       const old = before.attack?.guards ?? [];
       const dest =
         g.dest === "hold" ? after.attack?.guards : after.players[side][g.dest];
@@ -339,7 +729,20 @@ export function preparePresentation(
     const offset = Math.sign(slotX(c.to) - slotX(c.from)) * 1.8;
     const lunge = [{ translate: "0 0" }, { translate: offset + "cqw " + path }];
     const hit = c.outcome === "Hit" || c.outcome === "Ally retired";
-    for (const b of beats(c, speed, reduced))
+    const recoil = (ms: number) => {
+      motion(
+        attacker,
+        [lunge[1], { translate: seat ? "0 -6%" : "0 6%" }, lunge[0]],
+        ms,
+        "forwards",
+      );
+      motion(
+        target,
+        [{ filter: "brightness(1.65)" }, { filter: "brightness(1)" }],
+        ms,
+      );
+    };
+    for (const b of beats(c, speed, reduced, mode))
       steps.push({
         ...b,
         run: (ms) => {
@@ -351,7 +754,11 @@ export function preparePresentation(
                 score.children[2].firstElementChild!.textContent =
                   "DEF " + number(c.defense - c.shield);
               cards.forEach((el, i) => {
-                if (!before.attack?.guards.length && origins.length)
+                if (
+                  guards[i].source !== "drop" &&
+                  !before.attack?.guards.length &&
+                  origins.length
+                )
                   flight(el, guards[i].source, false, ms);
                 else
                   motion(
@@ -360,6 +767,22 @@ export function preparePresentation(
                     ms,
                   );
               });
+              break;
+            case "shield":
+              target?.classList.add("shielded");
+              caption("Guard", "Shield forming");
+              break;
+            case "prepare":
+              score.children[2].firstElementChild!.textContent =
+                "DEF " + number(c.defense);
+              caption("Attack", guards.length ? "Guarding" : "No guard");
+              motion(
+                attacker,
+                [{ translate: "0 0" }, { translate: seat ? "0 -8%" : "0 8%" }],
+                ms,
+                "forwards",
+              );
+              lunge[0] = { translate: seat ? "0 -8%" : "0 8%" };
               break;
             case "count": {
               const value = score.children[2].firstElementChild!;
@@ -380,29 +803,46 @@ export function preparePresentation(
                 "DEF " + number(c.defense);
               caption("Attack", guards.length ? "Guarding" : "No guard");
               motion(attacker, lunge, ms, "forwards");
+              lunge[0] = { translate: "0 0" };
               break;
             case "contact":
               caption("Impact", guards.length ? "Guarding" : "No guard");
               target?.classList.add("contact", hit ? "through" : "held");
               break;
-            case "result":
-              caption(...verdict(c));
-              score.classList.add(hit ? "hit" : "stopped");
+            case "reaction": {
+              recoil(ms);
+              const reaction = tag(
+                arena,
+                "reaction " +
+                  (c.outcome === "Perfect guard"
+                    ? "reinforced"
+                    : hit
+                      ? guards.length
+                        ? "broken"
+                        : "direct"
+                      : "ripple"),
+              );
+              at(reaction, side, c.to);
               motion(
-                attacker,
-                [lunge[1], { translate: seat ? "0 -6%" : "0 6%" }, lunge[0]],
-                ms * 0.52,
+                reaction,
+                [
+                  { scale: ".6", opacity: 1 },
+                  { scale: "1.45", opacity: 0 },
+                ],
+                ms,
                 "forwards",
               );
-              motion(
-                target,
-                [{ filter: "brightness(1.65)" }, { filter: "brightness(1)" }],
-                ms * 0.6,
-              );
+              if (hit && guards.length) target?.classList.remove("shielded");
+              break;
+            }
+            case "result":
+              caption(...verdict(c, mode));
+              score.classList.add(hit ? "hit" : "stopped");
+              if (!long) recoil(ms * 0.52);
               break;
             case "cleanup":
               if (!c.outcome) caption("Guardians", "Resolved");
-              target?.classList.remove("contact");
+              target?.classList.remove("contact", "shielded");
               status(
                 [
                   ...new Set(
@@ -418,39 +858,221 @@ export function preparePresentation(
         },
       });
   }
+  function states() {
+    if (mode === "Standard") return;
+    const list: {
+      seat: Seat;
+      from: number;
+      text: string;
+      expire: boolean;
+      stand: boolean;
+    }[] = [];
+    for (const seat of [0, 1] as const) {
+      const p = before.players[seat],
+        next = after.players[seat];
+      for (const [slot, u] of next.field.entries()) {
+        if (!u) continue;
+        const from = p.field.findIndex((x) => x?.id === u.id);
+        if (from < 0) continue;
+        const old = p.field[from]!;
+        const parts: string[] = [];
+        const ended = before.turn !== after.turn,
+          stand = old.rest && !u.rest;
+        if (u.critical > old.critical)
+          parts.push("★ Critical +" + (u.critical - old.critical));
+        if (!old.frozen && u.frozen) parts.push("⛓ Frozen");
+        if (!restrained(p, from) && restrained(next, slot))
+          parts.push("⛓ Restrained");
+        if (!old.noDrive && u.noDrive) parts.push("⛓ No drive");
+        if (stand && !ended) parts.push("↑ Stand");
+        const expired = unitLines(before, seat, from).some(
+          (x) =>
+            (ended && x.duration === "This turn") ||
+            (before.attack && !after.attack && x.duration === "This battle"),
+        );
+        if (expired)
+          parts.push(ended ? "Turn bonus ended" : "Battle bonus ended");
+        if (parts.length)
+          list.push({
+            seat,
+            from,
+            text: parts.join(" · "),
+            expire: expired,
+            stand,
+          });
+      }
+    }
+    const healed =
+      before.check &&
+      before.phase === "damage" &&
+      travel.some((m) => m.from.zone === "damage" && m.to.zone === "drop");
+    if (!list.length && !healed) return;
+    played.status = true;
+    step("status", long ? 760 : 420, (ms) => {
+      if (healed)
+        status(
+          before.players[actor(before)].damage.length === 5 &&
+            after.phase !== "over"
+            ? "Heal · Sixth prevented"
+            : "Heal · Damage −1",
+        );
+      else if (before.check) status(short(before.check));
+      for (const x of list) {
+        const el = tag(
+          arena,
+          "beatSource stateChange" +
+            (x.expire ? " expired" : x.stand ? " stand" : ""),
+          x.text,
+        );
+        el.dataset.transient = "";
+        at(el, x.seat, x.from);
+        if (x.expire) motion(el, [{ opacity: 1 }, { opacity: 0.3 }], ms);
+        const action = before.steps[0];
+        if (x.stand && action?.kind === "effect" && action.key === 8) {
+          const surge = tag(arena, "signatureStage surge");
+          at(surge, x.seat, x.from);
+        }
+      }
+    });
+  }
   // On-hit activations belong after impact. A drive grant belongs before it.
+  declaration();
   if (!frame?.outcome) sources();
   const costIndex = steps.length;
   if (!frame?.outcome || before.check) powers();
+  if (before.check) states();
   if (frame && row) battle(frame, row.seat);
   if (frame?.outcome) {
     sources();
     if (!before.check) powers();
   }
+  if (!before.check) states();
   // Claim guards before cost flights so a simultaneous guard and discard
   // cannot generate two hand-to-Drop flights for the same card.
   const rest = steps.splice(costIndex);
   costs();
+  ride();
   steps.push(...rest);
+  if (after.phase === "over" && before.phase !== "over" && mode !== "Standard")
+    step("final", long ? 920 : 460, () =>
+      status(
+        before.phase === "damage" &&
+          before.check &&
+          after.players[actor(before)].damage.length >= 6
+          ? "Sixth damage confirmed"
+          : "Match decided",
+      ),
+    );
   return { steps, played };
 }
 
+export type PlaybackOptions = {
+  mode?: Presentation;
+  offline?: boolean;
+  manual?: boolean;
+  sound?: (cue: string) => void;
+  silence?: () => void;
+};
+const descriptions: Record<string, string> = {
+  declare: "Attacker rests. Boost adds to attack only.",
+  lock: "Guard confirmed",
+  shield: "Guardians protect the target",
+  count: "Shield adds to defense",
+  prepare: "All checks resolved",
+  strike: "Attack approaches",
+  contact: "Compare final totals",
+  reaction: "Impact",
+  result: "Equal Power hits unless prevented",
+  cleanup: "Move resolved guardians",
+  source: "Skill activated",
+  cost: "Resources changed",
+  power: "Apply Power changes",
+  status: "Update effects",
+  energy: "Resolve skill",
+  ride: "New Persona enters",
+  final: "Match decided",
+};
 export function playSteps(
   arena: HTMLElement,
   steps: Step[],
   finish: () => void,
+  opts: PlaybackOptions = {},
 ) {
   let timer = 0,
     watchdog = 0,
     index = 0,
     deadline = performance.now(),
     done = false;
+  let fast = false,
+    holding = 0;
+  const learning = opts.mode === "Learning",
+    manual = learning && opts.manual && opts.offline;
+  const queue = steps.filter((s) =>
+    ["source", "cost", "power", "ride", "status"].includes(s.kind),
+  );
+  const rail = queue.length > 1 ? tag(arena, "resolutionList") : null;
+  const helper = learning ? tag(arena, "learnBeat") : null;
+  const button = opts.offline ? document.createElement("button") : null;
+  if (button) {
+    button.type = "button";
+    button.className = "sceneNext";
+    button.textContent = manual ? "Next ›" : "Skip · Hold »";
+    arena.append(button);
+    button.onpointerdown = (e) => {
+      e.stopPropagation();
+      button.setPointerCapture?.(e.pointerId);
+      holding = window.setTimeout(() => {
+        fast = true;
+        button.textContent = "Fast »";
+        for (const a of arena.getAnimations({ subtree: true }))
+          if (a.playState === "running") a.playbackRate = 4;
+        clearTimeout(timer);
+        deadline = performance.now();
+        timer = window.setTimeout(advance, 80);
+      }, 265);
+    };
+    button.onpointerup = () => {
+      clearTimeout(holding);
+    };
+    button.onpointercancel = () => {
+      clearTimeout(holding);
+      fast = false;
+    };
+    button.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (fast) {
+        fast = false;
+        button.textContent = manual ? "Next ›" : "Skip · Hold »";
+        return;
+      }
+      if (!manual) return stop();
+      clearTimeout(timer);
+      deadline = performance.now();
+      // Snap the current pose to its endpoint before stepping forward.
+      for (const animation of arena.getAnimations({ subtree: true })) {
+        if (
+          animation.playState === "running" &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime)
+        )
+          animation.finish();
+      }
+      advance();
+    };
+  }
   function stop(draw = true) {
     if (done) return;
     done = true;
     clearTimeout(timer);
     clearTimeout(watchdog);
     document.removeEventListener("visibilitychange", hidden);
+    clearTimeout(holding);
+    button?.remove();
+    rail?.remove();
+    helper?.remove();
+    opts.silence?.();
+    if (arena.isConnected)
+      arena.getAnimations?.({ subtree: true }).forEach((a) => a.cancel());
     if (draw) finish();
   }
   function hidden() {
@@ -465,14 +1087,60 @@ export function playSteps(
         .querySelectorAll("[data-transient],.beatBanner")
         .forEach((n) => n.remove());
       arena.dataset.beat = step.kind;
-      step.run(step.ms);
-      // A late animation frame may shorten travel, never the verdict.
-      if (step.kind === "result") deadline = performance.now();
-      deadline += step.ms;
-      timer = window.setTimeout(
-        advance,
-        Math.max(0, deadline - performance.now()),
-      );
+      const duration = fast
+        ? Math.max(step.kind === "result" ? 350 : 55, step.ms / 4)
+        : step.ms;
+      step.run(duration);
+      if (helper)
+        helper.textContent =
+          descriptions[step.kind] ?? "Watch the highlighted card";
+      if (rail) {
+        rail.replaceChildren();
+        const first = queue.findIndex((x) => steps.indexOf(x) >= index - 1);
+        const start = Math.max(0, (first < 0 ? queue.length : first) - 1);
+        for (const item of queue.slice(start, start + 3)) {
+          const now = item === step,
+            past = steps.indexOf(item) < index - 1;
+          tag(
+            rail,
+            now ? "current" : past ? "past" : "pending",
+            (now ? "▶ " : past ? "✓ " : "○ ") +
+              (descriptions[item.kind] ?? item.kind),
+          );
+        }
+        rail.hidden = first < 0;
+      }
+      if (!fast)
+        opts.sound?.(
+          step.kind === "reaction" ||
+            (step.kind === "result" &&
+              !steps.some((x) => x.kind === "reaction"))
+            ? arena.querySelector(".through")
+              ? arena.querySelector(".guardFace")
+                ? "break"
+                : "hit"
+              : "block"
+            : step.kind,
+        );
+      if (step.kind === "result" || fast || manual)
+        deadline = performance.now();
+      if (step.kind === "result" && !manual) {
+        clearTimeout(watchdog);
+        watchdog = window.setTimeout(
+          () => stop(),
+          steps.slice(index).reduce((sum, x) => sum + x.ms, 1600 + duration),
+        );
+      }
+      deadline += duration;
+      if (!manual || fast)
+        timer = window.setTimeout(
+          advance,
+          Math.max(0, deadline - performance.now()),
+        );
+      if (manual) {
+        clearTimeout(watchdog);
+        watchdog = window.setTimeout(() => stop(), 90000);
+      }
     } catch (e) {
       console.error("Presentation interrupted", e);
       stop();

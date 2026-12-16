@@ -94,11 +94,13 @@ export function save() {
   }
 }
 if (readFailed) save();
+import { chooseMode, presentations } from "./cinema";
 export function motionPrefs() {
-  document.documentElement.classList.toggle("still", data.prefs.reduced);
+  const still=chooseMode(data.prefs,matchMedia("(prefers-reduced-motion: reduce)").matches)==="Reduced Motion";
+  document.documentElement.classList.toggle("still", still);
   document.documentElement.classList.toggle(
     "shake",
-    data.prefs.shake && !data.prefs.reduced,
+    data.prefs.shake && !still,
   );
   document.documentElement.classList.toggle("brief", !data.prefs.hints);
   document.documentElement.style.setProperty(
@@ -108,6 +110,34 @@ export function motionPrefs() {
 }
 motionPrefs();
 let audio: AudioContext | undefined;
+const tones:Record<string,[number,number,OscillatorType]>={
+  source:[370,880,"sine"],cost:[540,265,"triangle"],trigger:[620,1240,"sine"],
+  block:[790,395,"sine"],break:[255,45,"sawtooth"],hit:[138,33,"triangle"],
+  ride:[150,640,"triangle"],power:[420,660,"sine"]
+};
+let playingTone:OscillatorNode|undefined;
+export function silenceScene(){
+  playingTone?.disconnect();
+  playingTone=undefined;
+}
+export function cueSound(key:string){
+  const tone=tones[key];
+  if(!tone||data.prefs.mute||!data.prefs.volume||!window.AudioContext||document.hidden)return;
+  try{
+    silenceScene();
+    audio??=new AudioContext();
+    if(audio.state!=="running"){void audio.resume().catch(()=>{});return}
+    const t=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
+    playingTone=osc;
+    osc.type=tone[2];osc.frequency.setValueAtTime(tone[0],t);
+    osc.frequency.exponentialRampToValueAtTime(tone[1],t+.14);
+    gain.gain.setValueAtTime(.0001,t);
+    gain.gain.linearRampToValueAtTime(data.prefs.volume*(key==="break"?.00022:.0006),t+.012);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+.19);
+    osc.connect(gain).connect(audio.destination);osc.start();osc.stop(t+.2);
+  }catch{silenceScene()}
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)silenceScene()});
 export function sound(frequency = 650) {
   if (data.prefs.mute || !data.prefs.volume || !window.AudioContext) return;
   try {
@@ -580,6 +610,7 @@ function settings() {
   const toggle = (
     k:
       | "mute"
+      | "stepEffects"
       | "reduced"
       | "shake"
       | "hints"
@@ -601,6 +632,8 @@ function settings() {
     "Saved on device",
     `<div class="summary prefs"><h3>Audio</h3>${toggle("mute", "Mute all")}<label>Sound effects <output>${p.volume}%</output><input id="volume" type="range" min="0" max="100" value="${p.volume}"></label><small>Music · Disabled &nbsp; / &nbsp; Voice · Disabled</small>${btn("defaults", "Restore defaults")}<h3>Warn before</h3>${toggle("warnRide", "Skipping a ride") + toggle("warnAttack", "Leaving attacks unused") + toggle("warnReplace", "Replacing an Ally") + toggle("warnDiscard", "Discarding a Sentinel") + toggle("warnLethal", "Risking lethal damage")}</div>
  <div class="summary prefs"><h3>Gameplay</h3>
+ ${select("Presentation","presentation",[...presentations],chooseMode({...p,reduced:false}))}
+ ${p.presentation==="Learning"?toggle("stepEffects","Step through effects · offline"):""}
  ${select("Animation speed", "speed", ["0.5", "1", "1.5", "2"], String(p.speed))}
  ${toggle("reduced", "Reduced motion") + toggle("hints", "Skill explanations") + toggle("confirm", "Confirm attacks") + toggle("shake", "Screen shake")}</div>`,
     settingsBack ? "" : "Settings",
@@ -951,6 +984,7 @@ function handle(id: string) {
     case "toggle": {
       const k = v as
         | "mute"
+        | "stepEffects"
         | "reduced"
         | "shake"
         | "hints"
@@ -1161,6 +1195,11 @@ export function mount(h: Hooks) {
     if (k === "history") {
       filterHistory = el.value;
       historyScroll = 0;
+    } else if(k==="presentation"){
+      data.prefs.presentation=chooseMode({presentation:el.value,reduced:false});
+      data.prefs.reduced=false;
+      motionPrefs();
+      save();
     } else if (k === "speed") {
       data.prefs.speed = +el.value;
       motionPrefs();

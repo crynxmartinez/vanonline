@@ -1,0 +1,426 @@
+const { chromium } = require(
+  process.env.PLAYWRIGHT_PATH ||
+    process.env.USERPROFILE +
+      "/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright",
+);
+const fs = require("node:fs"),
+  assert = require("node:assert/strict");
+const dir = "qa-temp/cinema/screens";
+fs.mkdirSync(dir, { recursive: true });
+const extra = `
+import {ready as qaReady} from "./game";import {duel,play as testPlay,pass as testPass,strike as testStrike,scene as qaScene} from "./test-support/battle-scene";
+import {publicEvents as qaEvents} from "./events";
+import {beginRun as qaRun} from "./records";
+import {builtins as qaLists} from "./workshop";
+import {practice as qaPractice} from "./game";
+window.qaMode=(mode,manual=false)=>{data.prefs.presentation=mode;data.prefs.stepEffects=manual;data.prefs.mute=true;data.prefs.shake=false};window.qaIgnite=()=>{
+ resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
+ const s=qaPractice(4,8);game=s;render(s);
+ commit(s,legal(s).find(m=>m.kind==="skill"&&m.effect==="ignite"),true);
+};
+window.qaLesson=()=>{root.className="";data.prefs.speed=2;data.prefs.reduced=false;trainAt(3,true,0,554)};
+window.qaReplay=()=>{
+ const r=qaRun(qaLists[0],qaLists[1],1,116);
+ let s=reconstruct(r,0);
+ for(let i=0;i<160 && s.phase!=="over";i++){
+   const m=s.phase==="opening"?legal(s)[0]:policy(s,1);
+   record(r,s,m);
+   s=apply(s,m);
+   if(s.battles?.length)break;
+ }
+ if(!s.battles?.length)throw Error("no battles");
+ replay(r);seek(r.events.length-1);
+};
+window.qaState=()=>[game.phase,!!cancelScene,!!train?.done,frame,playing];
+window.qaJump=()=>{playing=false;seek(playback.events.length)};
+window.qaStart=(name,speed=1,reduced=false)=>{
+ resetMatch(); root.className="";data.prefs.speed=speed;data.prefs.reduced=reduced;
+ document.documentElement.style.setProperty("--speed",String(speed));
+ let [a,b]=qaScene(name), m={kind:name==="block"?"pass":"main"};
+ if(name==="paid"){
+  a=qaPractice(4,8);m=legal(a).find(m=>m.kind==="skill"&&m.effect==="ignite");b=apply(a,m);
+ }
+ if(name==="ride"){
+  a=duel();a.active=0;a.phase="ride";a.players[0].field[1]=qaReady({id:"g2",key:2});a.players[0].hand.push({id:"rider",key:1});
+  m={kind:"handRide",id:"rider"};b=apply(a,m);
+ }
+ if(name==="finish"){
+  const s=duel();s.players[0].damage=Array.from({length:5},(_,i)=>({key:42,id:"old-"+i,up:true}));s.players[0].deck.push({key:42,id:"last"});
+  a=testPlay(s,testStrike(),testPass);m={kind:"reveal"};b=apply(a,m);
+ }
+ data.prefs.mute=true; data.prefs.shake=false;
+ if(name==="crowd") for(let i=0;i<16;i++)a.players[0].hand.push({key:47,id:"crowd"+i});game=a;render(a);clearTimeout(timer);
+ window.qaPlay=()=>{burst=qaEvents(a,b,m).map((e,i)=>({...e,seq:i+1}));game=b;render(b,a,m.kind==="reveal")};
+};
+`;
+(async () => {
+  const { createServer } = await import("vite");
+  const server = await createServer({
+    envFile:false,
+    server: { port: 5237, host: "127.0.0.1", strictPort: true },
+    plugins: [
+      {
+        name: "only-in-test",
+        enforce: "pre",
+        transform(code, id) {
+          if (id.endsWith("/src/main.ts")) return code + extra;
+        },
+      },
+    ],
+  });
+  await server.listen();
+  let b;
+  try {
+    b = await chromium.launch({
+      executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
+      headless: true,
+      timeout: 35000,
+    });
+    const p = await b.newPage({
+      viewport: { width: 844, height: 390 },
+      hasTouch: true,
+    });
+    await p.route("**/api/**", (r) => r.abort());
+    const errors = [];
+    p.on("pageerror", (e) => {
+      console.error(e.message);
+      errors.push(e.message);
+    });
+    p.on("console", (m) => {
+      if (m.type() === "error") console.log(m.text().slice(0, 240));
+    });
+    await p.goto("http://127.0.0.1:5237");
+    await p.waitForFunction(() => !!window.qaStart);
+    const before = process.argv.includes("before");
+    if(before)throw Error("The archived baseline belongs to the pre-change checkout. Run approval for current evidence.");
+    if (process.argv.includes("approval")) {
+      const start = new Date("2026-12-16T09:00:00Z");
+      await p.clock.install({ time: start });
+      await p.clock.pauseAt(new Date(+start + 10000));
+      const shots = before
+        ? {
+            block: [1050],
+            tie: [1070],
+            buff: [690],
+            paid: [660],
+            ride: [370],
+            finish: [540],
+          }
+        : {
+            block: [750, 2250, 3010],
+            tie: [450, 3200],
+            buff: [2300],
+            paid: [980, 1480, 2730],
+            ride: [1560],
+            finish: [1720],
+          };
+      for (const [name, samples] of Object.entries(shots)) {
+        await p.evaluate((n) => qaStart(n), name);
+        await p.clock.runFor(360);
+        await p.waitForTimeout(200);
+        await p.evaluate(() => window.qaPlay());
+        let last = 0;
+        for (const ms of samples) {
+          await p.clock.runFor(ms - last);
+          last = ms;
+          await p.evaluate((ms) => {
+            for (const a of document.getAnimations())
+              if (a.effect?.target.matches(".revealCard")) {
+                a.currentTime = ms;
+                a.pause();
+              }
+          }, ms);
+          const phase = await p.evaluate(
+            () => document.querySelector("[data-beat]")?.dataset.beat,
+          );
+          if(name==="tie"&&ms===3200){
+            assert.equal(phase,"result");
+            assert.match(await p.locator(".middle").innerText(),/Equal Power/i);
+          }
+          if(name==="buff")assert.equal(await p.locator(".powerBeat").count(),3);
+          if(name==="paid"&&ms===1480)assert.equal(await p.locator('.cardFlight[data-motion="flip"]').count(),3);
+          if(name==="block"&&ms===3010)assert.equal(phase,"result");
+
+          await p.screenshot({
+            path:
+              dir +
+              (before ? "/before-" : "/after-") +
+              name +
+              "-" +
+              ms +
+              "ms.png",
+          });
+          console.log(name, ms, phase);
+        }
+      }
+      assert.deepEqual(errors, []);
+      return;
+    }
+    if (process.argv.includes("modes")) {
+      p.setDefaultTimeout(13000);
+      const start = async (mode, manual = false, n = "block") =>
+        p.evaluate(
+          ([m, t, n]) => {
+            qaMode(m, t);
+            qaStart(n);
+            window.trace = [];
+            window.ob?.disconnect();
+            window.ob = new MutationObserver(() => {
+              const beat = document.querySelector("[data-beat]")?.dataset.beat;
+              if (beat && trace.at(-1) !== beat) trace.push(beat);
+            });
+            ob.observe(document.querySelector("#app"), {
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["data-beat"],
+            });
+            qaPlay();
+          },
+          [mode, manual, n],
+        );
+      for (const [width, height] of [
+        [667, 375],
+        [844, 390],
+        [1366, 768],
+      ]) {
+        await p.setViewportSize({ width, height });
+        await p.evaluate(() => {
+          qaMode("Cinematic");
+          qaStart("crowd");
+        });
+        const hands = p.locator(".handStrip .handCard");
+        assert.ok((await hands.count()) >= 16);
+        await hands.last().scrollIntoViewIfNeeded();
+        await p.locator(".matchGear").tap();
+        await p.waitForSelector("text=Match Options");
+        await p.keyboard.press("Escape");
+        await start("Learning", true);
+        await p.waitForSelector('[data-beat="lock"]');
+        await p.locator(".sceneNext").tap();
+        await p.waitForSelector('[data-beat="shield"]');
+        await p.waitForTimeout(510);
+        assert.equal(await p.locator('[data-beat="shield"]').count(), 1);
+        await p.screenshot({ path: dir + "/learning-" + width + ".png" });
+        console.log("Crowded hand, settings and Learning step", width);
+        await start("Quick");
+        await p.waitForFunction(() => trace.includes("result"));
+        await p.waitForSelector("[data-beat]", { state: "detached" });
+        assert.equal(await p.locator("[data-beat]").count(), 0);
+      }
+      await start("Standard");
+      await p.waitForFunction(() => trace.includes("result"));
+      assert.deepEqual(await p.evaluate(() => trace.slice(0, 5)), [
+        "lock",
+        "count",
+        "strike",
+        "contact",
+        "result",
+      ]);
+      console.log("Standard passed");
+      await start("Cinematic");
+      await p.waitForSelector('[data-beat="lock"]');
+      const box = await p.locator(".sceneNext").boundingBox();
+      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await p.mouse.down();
+      await p.waitForFunction(() =>
+        document.querySelector(".sceneNext")?.textContent.includes("Fast"),
+      );
+      await p.waitForSelector("[data-beat]", {
+        state: "detached",
+        timeout: 2800,
+      });
+      await p.mouse.up();
+      console.log("Hold and release");
+      await p.emulateMedia({ reducedMotion: "reduce" });
+      await start("Cinematic");
+      await p.waitForFunction(() => trace.includes("result"));
+      assert.equal(await p.locator(".reaction").count(), 0);
+      await p.screenshot({ path: dir + "/os-reduced.png" });
+      await p.emulateMedia({ reducedMotion: "no-preference" });
+      await start("Learning", true, "paid");
+      await p.waitForSelector('[data-beat="focus"]');
+      for (let i = 0; i < 3; i++) await p.locator(".sceneNext").tap();
+      await p.locator(".inspectSkill").tap();
+      await p.waitForSelector(".dialog .inspect");
+      console.log("OS motion override and source inspection");
+      await start("Cinematic", false, "finish");
+      await p.waitForSelector(".reveal");
+      const t = await p.evaluate(() => performance.now());
+      await p.waitForTimeout(1700);
+      const dt = await p.evaluate(
+        (start) => Math.round(performance.now() - start),
+        t,
+      );
+      await p.screenshot({ path: dir + "/actual-sixth-" + dt + "ms.png" });
+      console.log("Sixth reveal", dt, await p.locator(".reveal").innerText());
+      assert.deepEqual(errors, []);
+      return;
+    }
+    if (process.argv.includes("flows")) {
+      p.setDefaultTimeout(14000);
+      const act = (k) =>
+        p
+          .locator('[data-action="' + k + '"]:visible')
+          .first()
+          .tap();
+      await p.evaluate(() => qaLesson());
+      await act("hand:lessonShield");
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      await act("zone:Guardians");
+      await act("removeGuard:0");
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      await act("hand:lessonShield");
+      await act("advance");
+      await p.waitForFunction(() => qaState()[2] && !qaState()[1]);
+      console.log(
+        "Training edits, AI auto checks, lesson complete",
+        await p.evaluate(() => qaState()),
+      );
+      await p.evaluate(() => qaReplay());
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      await act("player");
+      await p.waitForSelector('[data-beat="result"]');
+      await p.evaluate(() => qaJump());
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      console.log(
+        "Replay finished and manual seek silent",
+        await p.evaluate(() => qaState()),
+      );
+      await p.evaluate(() => {
+        qaStart("block");
+        qaPlay();
+      });
+      await p.waitForSelector('[data-beat="result"]');
+      await act("finishScene");
+      assert.equal((await p.evaluate(() => qaState()))[1], false);
+      await p.waitForSelector('.turn:has-text("Guard")');
+      console.log(
+        "Verdict skip, AI resumed",
+        await p.evaluate(() => qaState()),
+      );
+      await p.evaluate(() => {
+        qaStart("block");
+        qaPlay();
+      });
+      await p.waitForSelector("[data-beat]");
+      await p.keyboard.press("Escape");
+      await p.waitForSelector("text=Match Options");
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      console.log("Escape during animation passed");
+      await p.evaluate(() => qaIgnite());
+      await p.waitForSelector('[data-beat="source"]');
+      await p.waitForSelector('[data-beat="cost"]');
+      assert.equal(
+        await p.locator('.cardFlight[data-motion="flip"]').count(),
+        3,
+      );
+      await p.waitForSelector('[data-beat="power"]');
+      assert.equal(await p.locator(".powerBeat").count(), 1);
+      await p.waitForSelector("[data-beat]", { state: "detached" });
+      assert.equal(
+        await p.locator('.cardFlight[data-motion="flip"]').count(),
+        0,
+      );
+      console.log("ACT, 3 flips, Power and no duplicate cost flights passed");
+      await p.evaluate(() => {
+        qaStart("block", 0.5);
+        qaPlay();
+      });
+      await p.waitForSelector('[data-beat="lock"]');
+      await p.evaluate(() => {
+        Object.defineProperty(document, "hidden", {
+          value: true,
+          configurable: true,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden;
+      });
+      assert.equal(await p.locator("[data-beat]").count(), 0);
+      console.log("Simulated hidden tab released");
+      await p.evaluate(() => {
+        qaStart("buff", 1.5);
+        qaPlay();
+      });
+      await p.waitForSelector('[data-beat="power"]');
+      assert.equal(await p.locator(".powerBeat").count(), 3);
+      console.log("1.5x grouped recipients passed");
+      assert.deepEqual(errors, []);
+      return;
+    }
+    for (const [width, height, speed, reduced] of before
+      ? [[844, 390, 1, false]]
+      : [
+          [844, 390, 1, false],
+          [667, 375, 2, false],
+          [1366, 768, 1, true],
+        ]) {
+      await p.setViewportSize({ width, height });
+      for (const name of ["block", "paid", "ride"]) {
+        const tag = (before ? "before" : "final") + "-" + width + "-" + name;
+        await p.evaluate(
+          ([n, s, r]) => window.qaStart(n, s, r),
+          [name, speed, reduced],
+        );
+        await p.waitForTimeout(350);
+        await p.evaluate(async () => {
+          await document.fonts.ready;
+          window.trace = [];
+          window.t0 = performance.now();
+          let last;
+          window.mo = new MutationObserver(() => {
+            const beat =
+              document.querySelector("[data-beat]")?.dataset.beat ?? "idle";
+            if (beat !== last) {
+              last = beat;
+              trace.push([beat, Math.round(performance.now() - t0)]);
+            }
+          });
+          mo.observe(document.querySelector("#app"), {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ["data-beat"],
+          });
+          window.qaPlay();
+        });
+        const target = before
+          ? 250
+          : name === "paid"
+            ? 2650
+            : name === "ride"
+              ? 1400
+              : 2900;
+        await p.waitForTimeout(
+          reduced
+            ? name === "buff"
+              ? 285
+              : name === "tie"
+                ? 315
+                : 150
+            : target / speed,
+        );
+        const time = await p.evaluate(() => Math.round(performance.now() - t0));
+        await p.screenshot({ path: dir + "/" + tag + "-" + time + "ms.png" });
+        await p.waitForTimeout(
+          before ? 150 : Math.max(1250, (5450 - target) / speed),
+        );
+        const res = await p.evaluate(() => {
+          mo.disconnect();
+          return trace;
+        });
+        console.log(tag, JSON.stringify(res));
+        if(name==="block"){
+          assert.ok(res.some(([beat])=>beat==="result"));
+          if(!reduced)assert.ok(res.some(([beat])=>beat==="reaction"));
+        }
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await b?.close();
+    await server.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

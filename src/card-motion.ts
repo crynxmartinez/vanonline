@@ -1,5 +1,6 @@
 import type { Card } from "./cards";
 import type { State } from "./game";
+import type {PublicEvent} from "./events";
 import { cardMotions, type CardMotion, type Position } from "./motion";
 
 const edges = {
@@ -229,8 +230,10 @@ export function prepareMovement(
   after: State,
   owned: ReadonlySet<string> = new Set(),
   playbackSpeed?:number,
+  stagger=28,
+  events:readonly PublicEvent[]=[],
 ) {
-  const motions = cardMotions(before, after).filter(m => !owned.has(m.id));
+  const motions = cardMotions(before, after,events).filter(m => !owned.has(m.id));
   const reduced =
     document.documentElement.classList.contains("still") ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -295,7 +298,7 @@ export function prepareMovement(
             ? 335
             : ride
               ? 65
-              : Math.min(flightIndex++, 4) * 28;
+              : Math.min(flightIndex++, 4) * stagger;
         if (m.to.zone === "field") hide(node?.closest<HTMLElement>(".unit"));
         if (m.to.zone === "damage" || (m.to.zone === "hand" && !m.to.seat))
           hide(node);
@@ -312,7 +315,7 @@ export function prepareMovement(
       await Promise.race([
         Promise.allSettled(animations.map((a) => a.finished)),
         new Promise<void>((resolve) => {
-          timeout = window.setTimeout(resolve, 1100 / speed);
+          timeout = window.setTimeout(resolve, Math.max(1100, Number(check?.effect?.getComputedTiming().endTime??0)*speed+150) / speed);
         }),
       ]);
     } finally {

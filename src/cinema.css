@@ -1,0 +1,512 @@
+.arena {
+  --aura: #81f7ff;
+}
+.arena[data-accent="radiance"] {
+  --aura: #fff2b0;
+  --pattern: repeating-radial-gradient(
+    circle,
+    #fffffd66 0 1px,
+    transparent 2px 13%
+  );
+}
+.arena[data-accent="ember"] {
+  --aura: #ff9e54;
+  --pattern: repeating-conic-gradient(
+    from 10deg,
+    #ffa33588 0 2deg,
+    transparent 5deg 20deg
+  );
+}
+.arena[data-accent="shadow"] {
+  --aura: #ff6886;
+  --pattern: radial-gradient(ellipse at 40% 30%, #b1245080, #10072690);
+}
+.arena[data-accent="grid"] {
+  --aura: #72ceff;
+  --pattern:
+    repeating-linear-gradient(90deg, #4aeaff77 0 1px, transparent 1px 0.72cqw),
+    repeating-linear-gradient(#4aeaff77 0 1px, transparent 1px 0.72cqw);
+}
+.arena[data-accent="tide"] {
+  --aura: #70ffbf;
+  --pattern: repeating-radial-gradient(
+    ellipse at bottom,
+    #46ffd688 0 1px,
+    transparent 2px 9%
+  );
+}
+.arena[data-accent="stage"] {
+  --aura: #ffa5ed;
+  --pattern: repeating-conic-gradient(
+    from 10deg at 50% 0%,
+    #ffbeef66 0 4deg,
+    transparent 10deg 26deg
+  );
+}
+.arena .buffInfo,
+.sceneNext,
+.learnBeat,
+.resolutionList {
+  position: absolute;
+  z-index: 74;
+  color: #ccfaff;
+  background: linear-gradient(120deg, #0f2846f7, #040e26f7);
+  border: 1px solid #439abf;
+  border-radius: 0.42cqw;
+  font: 700 1.4cqw/1.12 Bar;
+  padding: 0.46cqw;
+  text-align: center;
+}
+.arena .buffInfo {
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  font-size: 1.55cqw;
+  width: 3.25cqw;
+  height: 3.25cqw;
+  min-height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  color: #8effd7;
+}
+.arena[data-beat] .buffInfo {
+  visibility: hidden;
+}
+.sceneNext {
+  right: 1.6%;
+  bottom: 1.3%;
+  height: 9%;
+  min-height: 28px;
+  width: 13%;
+  text-transform: uppercase;
+  touch-action: none;
+  user-select: none;
+}
+.learnBeat {
+  bottom: 1.3%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.7cqw 1.2cqw;
+  color: white;
+  pointer-events: none;
+}
+.resolutionList {
+  pointer-events: none;
+  right: 0.5%;
+  bottom: 14.5%;
+  text-align: left;
+  max-width: 12.4cqw;
+  line-height: 1.22;
+  border-color: #445d81;
+}
+.arena .draftGuard {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.arena .offsetPower {
+  width: 10.25cqw;
+  margin-top: 0;
+  padding: 0.32cqw 0.12cqw;
+}
+.arena .offsetPower .powerOrigin {
+  white-space: normal;
+  text-wrap: balance;
+}
+.arena .offsetPower .powerDirection {
+  left: 0.18cqw;
+  font-size: 1.18cqw;
+}
+.arena .offsetPower .powerDelta {
+  padding-left: 0.8cqw;
+  font-size: 1.92cqw;
+}
+.arena .offsetPower .powerRange {
+  font-size: 1.28cqw;
+}
+.arena .beatBanner.signatureArt {
+  top: 46%;
+  left: 16.8%;
+}
+.arena .beatBanner.signatureArt .beatArt {
+  height: 6cqw;
+}
+.arena .turn strong {
+  font-size: 1.64cqw;
+}
+.arena .reaction.reinforced::after {
+  content: "⬡";
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font: 800 7cqw/1 Bar;
+  color: #edfaff;
+}
+.arena .unit:not(.spotlit) .physical.rest:not(.charged) {
+  filter: saturate(0.8);
+}
+.arena .reveal.Critical::after {
+  text-shadow:
+    0 0 1cqw orange,
+    0 0 0.5cqw white;
+}
+.arena .reveal.Draw::after {
+  text-shadow:
+    0.5cqw -0.5cqw #147bed,
+    1cqw -1cqw #51bfff;
+}
+.arena .reveal.Heal::after {
+  text-shadow:
+    1.4cqw -1.9cqw #42ef8a,
+    -1.6cqw 1.6cqw #a9f9b3,
+    1.2cqw 1.6cqw #1bc67f;
+}
+.arena .reveal.Stand::after {
+  text-shadow:
+    0 1.4cqw #28bdff,
+    0 -0.7cqw #a0ffff;
+}
+.arena .reveal.Front::after {
+  text-shadow:
+    2.6cqw 0 #fc8ac8,
+    -2.6cqw 0 #fc8ac8;
+}
+.arena:has(.reveal) .shieldTotal {
+  z-index: 6;
+}
+.arena .reveal.side1 {
+  top: 26.8%;
+}
+.arena .reveal.side0 {
+  top: 60.8%;
+}
+.resolutionList .current {
+  color: var(--aura);
+}
+.resolutionList .past {
+  color: #89b1ca;
+}
+.resolutionList .pending {
+  color: #d4ddef;
+}
+.arena.liveScene
+  > :is(.resolutionList, .learnBeat, .rideArt, .reaction, .signatureStage) {
+  visibility: visible;
+}
+.arena .beatBanner.inspectSkill {
+  color: var(--aura);
+  border-color: currentColor;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.effectSummary {
+  font-size: 1.35cqw;
+  color: white;
+  text-transform: none;
+  margin-top: 0.38cqw;
+}
+.arena .signatureArt {
+  box-shadow: 0 0 1.1cqw color-mix(in srgb, var(--aura) 40%, transparent);
+}
+.signatureArt .beatArt {
+  height: 8cqw;
+  border: 1px solid var(--aura);
+}
+.arena[data-beat]:is(
+    [data-beat="focus"],
+    [data-beat="lift"],
+    [data-beat="glow"],
+    [data-beat="source"],
+    [data-beat="declare"],
+    [data-beat="ride"]
+  )
+  .unit:not(.spotlit, .targeted, .attacking, .boosting) {
+  opacity: 0.62;
+}
+.arena .spotlit,
+.arena .charged {
+  box-shadow: 0 0 1.3cqw var(--aura);
+  border-color: var(--aura);
+}
+.arena .charged {
+  filter: brightness(1.25);
+}
+.arena .powerBeat:not(.loss) {
+  color: #77ffd0;
+}
+.arena .powerBeat {
+  margin-top: 1cqw;
+  max-height: 6.85cqw;
+}
+.powerOrigin {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.arena .stateChange {
+  color: #211734;
+  background: #ffda8b;
+  max-width: 14cqw;
+  margin-top: 1cqw;
+}
+.arena .stateChange.stand {
+  background: #90d8ff;
+}
+.arena .stateChange.expired {
+  color: #deebfa;
+  background: #243752;
+}
+.boostWave {
+  position: absolute;
+  inset: 12% 0;
+  rotate: -90deg;
+  color: #8effed;
+  font-size: 4cqw;
+  text-shadow: 0 0 0.7cqw #02ddff;
+  pointer-events: none;
+}
+.arena .unit.shielded {
+  outline: 0.25cqw solid #83ffff;
+  outline-offset: 0.2cqw;
+  box-shadow:
+    0 0 1.5cqw #1095bf,
+    inset 0 0 0.55cqw cyan;
+}
+.reaction,
+.signatureStage {
+  position: absolute;
+  pointer-events: none;
+  z-index: 60;
+  width: 10cqw;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.reaction {
+  border: 0.46cqw double #99faff;
+  box-shadow:
+    0 0 1.2cqw #2bd8ff,
+    inset 0 0 1.2cqw #2bd8ff;
+}
+.reaction.reinforced {
+  border: 0.8cqw double white;
+  clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%);
+  background: #aee7ff88;
+  border-radius: 0;
+}
+.reaction.broken,
+.reaction.direct {
+  border-color: #ffda86;
+  background: repeating-conic-gradient(#fff3b7 0 4deg, transparent 4deg 29deg);
+  box-shadow: 0 0 1cqw #ff4c09;
+}
+.reaction.broken {
+  clip-path: polygon(
+    0 0,
+    46% 0,
+    30% 44%,
+    58% 37%,
+    37% 100%,
+    100% 100%,
+    100% 0,
+    55% 0,
+    42% 30%,
+    69% 22%,
+    48% 100%,
+    0 100%
+  );
+}
+.signatureStage {
+  background: var(--pattern);
+  mask-image: radial-gradient(transparent 36%, black 55%, transparent 72%);
+  width: 14cqw;
+}
+.signatureStage.flame {
+  background: repeating-conic-gradient(
+    #ff641998 0 4deg,
+    #ffcc3980 5deg,
+    transparent 10deg 19deg
+  );
+}
+.signatureStage.surge {
+  border: 1cqw dashed #98efff;
+  background: repeating-conic-gradient(
+    #80ddff99 0 8deg,
+    transparent 8deg 23deg
+  );
+}
+.signatureStage.vortex {
+  background: repeating-conic-gradient(#ad79ff 0 2deg, transparent 6deg 24deg);
+}
+.rideArt {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 5/7;
+  z-index: 68;
+  border: 0.2cqw solid var(--aura);
+  box-shadow: 0 0 2.3cqw var(--aura);
+  pointer-events: none;
+  background: #092139;
+  border-radius: 5%;
+}
+.rideArt::before {
+  content: "";
+  position: absolute;
+  inset: -16%;
+  background: var(--pattern);
+  z-index: -1;
+  border-radius: 50%;
+  mask-image: radial-gradient(black 50%, transparent 72%);
+}
+.rideArt.stride::before {
+  border-radius: 0;
+  transform: rotate(45deg);
+  border: double 0.5cqw var(--aura);
+}
+.rideArt .echo {
+  position: absolute;
+  inset: 0;
+}
+.arena .rideArt > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4%;
+}
+.rideName {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: linear-gradient(transparent, #021328 48%);
+  text-align: center;
+  padding: 1.8cqw 0.2cqw 0.5cqw;
+  font: italic 800 2cqw Bar;
+  color: white;
+  text-transform: uppercase;
+}
+.arena[data-beat]:is(
+    [data-beat="power"],
+    [data-beat="status"],
+    [data-beat="source"]
+  )
+  .reveal {
+  visibility: visible;
+}
+.arena .reveal small span {
+  display: block;
+  color: white;
+  font-size: 1.22cqw;
+}
+.reveal.Critical {
+  --burst: #ffe580;
+  --glyph: "✦";
+}
+.reveal.Draw {
+  --burst: #8dbcff;
+  --glyph: "▥";
+}
+.reveal.Stand {
+  --burst: #66f9ff;
+  --glyph: "↑";
+}
+.reveal.Heal {
+  --burst: #68ffbf;
+  --glyph: "✚";
+}
+.reveal.Front {
+  --burst: #ff9cba;
+  --glyph: "≋";
+}
+.reveal::after {
+  content: var(--glyph);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--burst);
+  font: 800 3.2cqw Bar;
+  text-shadow: 0 0 0.5cqw #032344;
+  opacity: 0;
+}
+.reveal .picture {
+  outline: 0.15cqw solid var(--burst);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .reveal.flipping small {
+    animation-delay: calc(var(--flip-ms) * 0.67);
+  }
+  html:not(.still) .reveal.flipping::after {
+    animation: checkFlash 0.55s ease-out calc(var(--flip-ms) * 0.8) both;
+  }
+  html:not(.still) .signatureStage {
+    animation: sparkFocus 1s ease-out both;
+  }
+  html:not(.still) .signatureStage.vortex {
+    animation-direction: reverse;
+  }
+  html:not(.still) .signatureStage.flame {
+    animation: emberLift 1.2s ease-in-out both;
+  }
+  html:not(.still) .building .signatureStage {
+    box-shadow: inset 0 0 3cqw var(--aura);
+  }
+  html:not(.still) .sunbeam {
+    animation: descendingLight 0.68s ease-out;
+  }
+  html:not(.still) .arena[data-beat="shield"] .shielded {
+    animation: shieldForm calc(0.4s / var(--speed)) ease-out;
+  }
+}
+@keyframes descendingLight {
+  from {
+    box-shadow: 0 -7cqw 2cqw #ffdf6f90;
+  }
+  to {
+    box-shadow: 0 0 1.2cqw white;
+  }
+}
+@keyframes emberLift {
+  from {
+    opacity: 0;
+    translate: 0 22%;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    translate: 0 -24%;
+    opacity: 0;
+  }
+}
+@keyframes sparkFocus {
+  from {
+    scale: 0.7;
+    rotate: -35deg;
+  }
+  to {
+    scale: 1.3;
+    rotate: 0deg;
+    opacity: 0;
+  }
+}
+@keyframes shieldForm {
+  from {
+    outline-offset: 2.4cqw;
+    outline-color: transparent;
+  }
+}
+@keyframes checkFlash {
+  0% {
+    opacity: 0;
+    scale: 0.7;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    scale: 1.6;
+    opacity: 0;
+  }
+}

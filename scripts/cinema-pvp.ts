@@ -1,0 +1,181 @@
+import { createTransport } from "../server/transport";
+import { handle } from "../server/store";
+import { isolated } from "../server/isolated";
+import { duel, strike, play } from "../src/test-support/battle-scene";
+import { createServer } from "vite";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)(
+  process.env.PLAYWRIGHT_PATH ||
+    process.env.USERPROFILE +
+      "/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright",
+);
+const db = await isolated();
+const { server } = createTransport((input) => handle(input, db));
+await new Promise((resolve) => server.listen(5218, "127.0.0.1", resolve));
+const web = await createServer({
+  envFile:false,
+  configFile: false,
+  server: {
+    host: "127.0.0.1",
+    port: 5219,
+    strictPort: true,
+    proxy: { "/api/": { target: "http://127.0.0.1:5218", ws: true } },
+  },
+});
+await web.listen();
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.LOCALAPPDATA + "/Programs/Opera GX/opera.exe",
+    headless: true,
+    timeout: 35000,
+  });
+  const errors = [];
+  const pages = await Promise.all(
+    [0, 1].map(async (i) => {
+      const p = await browser.newPage({
+        viewport: { width: 844, height: 390 },
+        hasTouch: true,
+      });
+      p.setDefaultTimeout(25000);
+      p.on("pageerror", (e) => {
+        errors.push(e.message);
+        console.log(e.message);
+      });
+      p.n = (k) =>
+        p
+          .locator('[data-net="' + k + '"]')
+          .first()
+          .tap();
+      p.ui = (k) =>
+        p
+          .locator('[data-ui="' + k + '"]')
+          .first()
+          .tap();
+      p.act = (k) =>
+        p
+          .locator('[data-action="' + k + '"]:visible')
+          .first()
+          .tap();
+      await p.goto("http://127.0.0.1:5219");
+      await p.ui("Home");
+      await p.ui("Settings");
+      await p
+        .locator('select[data-filter="speed"]')
+        .selectOption(i ? "2" : "1");
+      await p.ui("Home");
+      await p.ui("Player");
+      await p.ui("profile");
+      await p.fill("#name", i ? "Mika" : "Oli");
+      await p.ui("profileSave");
+      await p.ui("Fight");
+      await p.ui("online");
+      return p;
+    }),
+  );
+  const both = async (fn) => Promise.all(pages.map(fn));
+  try {
+    await both((p) => p.n("find"));
+    await both((p) => p.n("accept"));
+    await both((p) => p.waitForSelector(".arena"));
+    const id = await pages[0].evaluate(() =>
+      localStorage.getItem("vanonline.browser.match.v1"),
+    );
+    const t = await db.read(id);
+    t.state = play(duel(), strike());
+    t.revision++;
+    t.at = Date.now();
+    await db.replace(id, t);
+    await both((p) =>
+      p.getByText("ATK 18K", { exact: true }).first().waitFor(),
+    );
+    const defender = (await pages[0]
+      .locator('[data-action="hand:private-0"]')
+      .count())
+      ? pages[0]
+      : pages[1];
+    await defender.reload();
+    await defender.ui("Home");
+    await defender.ui("online");
+    await defender.waitForSelector('[data-action="hand:private-0"]');
+    assert.equal(await defender.locator("[data-beat]").count(), 0);
+    await both((p) =>
+      p.evaluate(() => {
+        window.beats = [];
+        window.clock = performance.now();
+        new MutationObserver(() => {
+          const el = document.querySelector("[data-beat]");
+          if (el && el.dataset.beat !== window.beats.at(-1)?.[0])
+            window.beats.push([
+              el.dataset.beat,
+              el.querySelector(".middle").innerText,
+              el.querySelectorAll(".guardFace").length,
+              Math.round(performance.now() - window.clock),
+            ]);
+        }).observe(document.querySelector("#app"), {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          attributeFilter: ["data-beat"],
+        });
+      }),
+    );
+    await defender.act("hand:private-0");
+    await defender
+      .getByText(/Confirm guard/i)
+      .first()
+      .waitFor();
+    await defender.act("advance");
+    await both((p) =>
+      p.waitForFunction(() => window.beats.some((b) => b[0] === "cleanup")),
+    );
+    await defender.waitForTimeout(1200);
+    const traces = await both((p) => p.evaluate(() => window.beats));
+    console.log(JSON.stringify(traces));
+    for (const events of traces) {
+      assert.deepEqual(
+        events.map((x) => x[0]),
+        [
+          "lock",
+          "shield",
+          "count",
+          "prepare",
+          "strike",
+          "contact",
+          "reaction",
+          "result",
+          "cleanup",
+        ],
+      );
+      assert.equal(events[7][2], 1);
+      assert.match(events[7][1], /BLOCKED/i);
+      assert.match(events[7][1], /5,000 SHORT/i);
+      assert.ok(events[8][3]-events[7][3]>=350);
+    }
+    assert.ok(traces[0][8][3]-traces[0][0][3]>traces[1][8][3]-traces[1][0][3]);
+    const u = await db.read(id);
+    assert.equal(u.revision, t.revision + 1);
+    assert.equal(
+      u.state.players[0].drop.filter((c) => c.id === "private-0").length,
+      1,
+    );
+    assert.deepEqual(errors, []);
+    console.log("TWO CLIENTS PASSED");
+  } catch (e) {
+    console.log(
+      await both((p) =>
+        p
+          .locator("body")
+          .innerText()
+          .then((x) => x.slice(-360)),
+      ),
+    );
+    throw e;
+  }
+} finally {
+  await browser?.close();
+  await web.close();
+  server.close();
+  await db.close();
+}

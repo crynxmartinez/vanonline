@@ -1,0 +1,7 @@
+Training edits, AI auto checks, lesson complete [ 'battle', false, true, 0, false ]
+Replay finished and manual seek silent [ 'damage', false, false, 16, false ]
+Verdict skip, AI resumed [ 'guard', false, false, 16, false ]
+Escape during animation passed
+ACT, 3 flips, Power and no duplicate cost flights passed
+Simulated hidden tab released
+1.5x grouped recipients passed

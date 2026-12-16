@@ -27,6 +27,8 @@ export const opponents = [
   },
 ];
 export const defaults = {
+  presentation: "Cinematic",
+  stepEffects: false,
   mute: false,
   volume: 65,
   speed: 1,
