@@ -40,6 +40,7 @@
     .unit,
     .middle,
     .guardFace,
+    .guardBarrier,
     .beatBanner,
     .powerBeat,
     .beatSource,
@@ -133,6 +134,168 @@
   background: #052039ed;
   color: #b4ffff;
   font-size: 1.45cqw;
+}
+/* Leave the actual cards in their slots. Only the visual attack travels. */
+.arena.clash .unit:not(.striker, .defender, .boosting, .charged),
+.arena.clash .soul {
+  opacity: 0.38;
+}
+.arena.clash .unit.striker {
+  z-index: 48;
+  box-shadow:
+    0 0 1.15cqw #ff9834,
+    inset 0 0 0.7cqw #ff9834;
+}
+.arena.clash .unit.defender {
+  z-index: 44;
+}
+.arena.clash .defender .battleTag {
+  right: calc(50% + 6.3cqw);
+}
+.arena.clash .guardFace {
+  width: 5.25cqw;
+  height: 6.85cqw;
+  border: 0.18cqw solid #aaffff;
+  box-shadow:
+    0 0 0.9cqw #07e4fd99,
+    0 0.3cqw 0.45cqw #020b1e;
+}
+.clash .guardValue {
+  background: #04364f;
+  color: white;
+  font-size: 1.78cqw;
+}
+.guardBarrier {
+  pointer-events: none;
+  position: absolute;
+  width: 12.9cqw;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  z-index: 46;
+  color: #70fff4;
+  opacity: 0;
+}
+.guardBarrier.formed {
+  opacity: 1;
+}
+.guardBarrier svg {
+  width: 100%;
+  height: 100%;
+  stroke-linejoin: round;
+  stroke: currentColor;
+  filter: drop-shadow(0 0 0.42cqw #00d9ff);
+}
+.guardBarrier.upper svg {
+  transform: scaleY(-1);
+}
+.guardBarrier .plate {
+  fill: #26dbff10;
+  stroke-width: 2;
+}
+.guardBarrier .rim {
+  stroke-width: 1;
+}
+.guardBarrier .brace {
+  stroke-width: 4;
+  stroke: white;
+}
+.guardBarrier .fracture {
+  display: none;
+}
+.guardBarrier.perfect .plate {
+  stroke-width: 5;
+  stroke: white;
+}
+.guardBarrier.perfect .rim {
+  stroke: gold;
+  stroke-width: 3;
+}
+.guardBarrier.pierced {
+  color: #ff8142;
+}
+.guardBarrier.pierced svg {
+  filter: drop-shadow(0 0 0.35cqw #ff4c12);
+}
+.guardBarrier.pierced .fracture {
+  display: block;
+  stroke: #ffe692;
+  stroke-width: 3;
+}
+.guardBarrier.pierced .plate {
+  stroke-dasharray: 18 7;
+}
+.movingClash[data-beat="reaction"] .guardBarrier.pierced,
+.movingClash[data-beat="result"] .guardBarrier.pierced {
+  opacity: 0.35;
+}
+.arena[data-beat="contact"] .guardBarrier svg {
+  filter: drop-shadow(0 0 0.65cqw currentColor) brightness(1.7);
+}
+.clashSpark {
+  pointer-events: none;
+  position: absolute;
+  top: -9%;
+  left: 50%;
+  width: 14cqw;
+  height: 6cqw;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse,
+    white 0 12%,
+    #8affff 25%,
+    #0accff 50%,
+    transparent 71%
+  );
+  clip-path: polygon(
+    0 50%,
+    35% 43%,
+    19% 10%,
+    45% 36%,
+    50% 0,
+    55% 36%,
+    77% 11%,
+    65% 43%,
+    100% 50%,
+    65% 57%,
+    81% 90%,
+    55% 64%,
+    50% 100%,
+    45% 64%,
+    22% 88%,
+    35% 57%
+  );
+}
+.side1 .clashSpark {
+  top: 109%;
+}
+.clashSpark.pierced {
+  background: radial-gradient(
+    ellipse,
+    white 12%,
+    #ffe36d 25%,
+    #ff573e 51%,
+    transparent 71%
+  );
+}
+/* Make room for physical contact without hiding the totals. */
+.clash .sceneScore.clashTop {
+  translate: 0 -15.6cqw;
+}
+.clash .sceneScore.clashBottom {
+  translate: 0 15.6cqw;
+}
+.arena.movingClash[data-beat="prepare"] .sceneScore {
+  transition: translate calc(0.17s / var(--speed, 1)) ease-out;
+}
+.clash .sceneScore:is(.stopped, .hit) .forecastText {
+  scale: 1.15;
+  box-shadow: 0 0 1.2cqw #25ede866;
+}
+.clash .sceneScore.hit .forecastText {
+  box-shadow: 0 0 1.2cqw #ff7c1766;
+}
+.clash .sceneScore:is(.stopped, .hit) .forecastText small {
+  font-size: 1.4cqw;
 }
 .beatBanner {
   left: 16%;

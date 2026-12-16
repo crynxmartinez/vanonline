@@ -16,6 +16,7 @@ await new Promise((resolve) => server.listen(5218, "127.0.0.1", resolve));
 const web = await createServer({
   envFile:false,
   configFile: false,
+  cacheDir: "qa-temp/cinema/vite-pvp",
   server: {
     host: "127.0.0.1",
     port: 5219,
@@ -59,6 +60,7 @@ try {
           .first()
           .tap();
       await p.goto("http://127.0.0.1:5219");
+      await p.waitForSelector('[data-ui="Home"]',{timeout:60000});
       await p.ui("Home");
       await p.ui("Settings");
       await p
@@ -112,6 +114,7 @@ try {
               el.querySelector(".middle").innerText,
               el.querySelectorAll(".guardFace").length,
               Math.round(performance.now() - window.clock),
+              el.querySelector(".guardBarrier.formed")?.checkVisibility({visibilityProperty:true,opacityProperty:true}) ?? false,
             ]);
         }).observe(document.querySelector("#app"), {
           subtree: true,
@@ -149,6 +152,8 @@ try {
         ],
       );
       assert.equal(events[7][2], 1);
+      for(const beat of events.slice(1,8)) assert.equal(beat[4],true,beat[0]+" shield hidden");
+      assert.equal(events[8][4],false);
       assert.match(events[7][1], /BLOCKED/i);
       assert.match(events[7][1], /5,000 SHORT/i);
       assert.ok(events[8][3]-events[7][3]>=350);

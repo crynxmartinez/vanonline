@@ -2434,8 +2434,13 @@ function beginSkill(s: State, options: SkillMove[]) {
 function interact(key: string, owner?: Seat) {
   if(cancelScene){
     const live=liveLayer;
+    // The pre-resolution board is still mounted. Its stale buttons must
+    // neither submit again nor dismiss a block on a second tap.
+    const allowed = live || /^(effectCard|buff|power):/.test(key) ||
+      ["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log"].includes(key);
+    if (sceneFrame && !allowed && key !== "finishScene") return;
     cancelScene();
-    if(!live&&!/^(effectCard|buff):/.test(key)&&!["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log","power:attack","power:defense"].includes(key))return;
+    if (!allowed) return;
   }
   if (root.hasAttribute("aria-busy")) return;
   const [type, value, index] = key.split(":");

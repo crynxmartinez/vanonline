@@ -123,7 +123,7 @@ export function beats(
       );
     steps.push({
       kind: "result",
-      ms: reduced ? 450 : Math.max(350, 700 / speed),
+      ms: reduced ? 1100 : Math.max(350, 700 / speed),
     });
   }
   if (frame.guards.some((g) => g.dest !== "hold"))

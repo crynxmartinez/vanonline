@@ -33,6 +33,11 @@ window.qaReplay=()=>{
 };
 window.qaState=()=>[game.phase,!!cancelScene,!!train?.done,frame,playing];
 window.qaJump=()=>{playing=false;seek(playback.events.length)};
+window.qaGuard=(from=0,bonus=10)=>{
+ resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
+ const s=duel();s.players[1].field[from].bonus=bonus;
+ game=testPlay(s,testStrike(from));render(game);
+};
 window.qaStart=(name,speed=1,reduced=false)=>{
  resetMatch(); root.className="";data.prefs.speed=speed;data.prefs.reduced=reduced;
  document.documentElement.style.setProperty("--speed",String(speed));
@@ -93,6 +98,48 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     await p.waitForFunction(() => !!window.qaStart);
     const before = process.argv.includes("before");
     if(before)throw Error("The archived baseline belongs to the pre-change checkout. Run approval for current evidence.");
+    if (process.argv.includes("guard")) {
+      p.setDefaultTimeout(8500);
+      const tap = (key) => p.locator('[data-action="' + key + '"]:visible').first().tap();
+      for (const [width,height,mode] of [[844,390,"Cinematic"],[667,375,"Cinematic"],[1366,768,"Standard"],[667,375,"Reduced Motion"]]) {
+        await p.setViewportSize({width,height});
+        await p.evaluate(mode=>{qaMode(mode);qaGuard()},mode);
+        await tap("hand:private-0");
+        assert.equal(await p.locator(".draftGuard").count(),1);
+        await p.evaluate(()=>{
+          const arena=document.querySelector(".arena");
+          window.contact=null;
+          const trace=new MutationObserver(()=>{
+            if(arena.dataset.beat!=="contact")return;
+            const a=arena.querySelector(".attacking").getBoundingClientRect();
+            const t=arena.querySelector(".targeted").getBoundingClientRect();
+            window.contact={dx:Math.abs(a.x+a.width/2-t.x-t.width/2),gap:t.top-a.bottom,shield:!!arena.querySelector(".guardBarrier"),cards:arena.querySelectorAll(".guardFace").length};
+            trace.disconnect();
+          });
+          trace.observe(arena,{attributes:true,attributeFilter:["data-beat"]});
+        });
+        await tap("advance");
+        if(mode!=="Reduced Motion"){
+          await p.waitForFunction(()=>document.querySelector('[data-beat="lock"]'));
+          // An accidental second tap on Confirm must not dismiss the block.
+          await p.locator('[data-action="advance"]').first().dispatchEvent("click");
+          assert.ok(await p.evaluate(()=>qaState()[1]),"Confirm guard was able to skip its own animation");
+          await p.waitForFunction(()=>window.contact);
+          const clash=await p.evaluate(()=>window.contact);
+          assert.ok(clash.shield && clash.cards===1 && clash.dx<4 && clash.gap<width*.035,JSON.stringify(clash));
+        }
+        await p.waitForFunction(()=>document.querySelector('[data-beat="result"] .guardFace'));
+        const score=await p.locator(".sceneScore").innerText();
+        assert.match(score,/BLOCKED/i);
+        assert.match(score,/5,000 SHORT/i);
+        assert.equal(await p.locator(".guardBarrier").count(),1);
+        await p.screenshot({path:dir+"/guard-"+width+"-"+mode+".png"});
+        await p.waitForSelector(".guardFace",{state:"detached"});
+        console.log(width,mode,"guard confirmed, verdict, departure",await p.evaluate(()=>window.contact));
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("approval")) {
       const start = new Date("2026-12-16T09:00:00Z");
       await p.clock.install({ time: start });
@@ -107,7 +154,7 @@ window.qaStart=(name,speed=1,reduced=false)=>{
             finish: [540],
           }
         : {
-            block: [750, 2250, 3010],
+            block: [750, 2030, 2250, 3010],
             tie: [450, 3200],
             buff: [2300],
             paid: [980, 1480, 2730],

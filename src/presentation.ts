@@ -61,12 +61,49 @@ function guardian(arena: HTMLElement, g: GuardFace, i: number, n: number) {
   return el;
 }
 
+function formGuard(
+  el: HTMLElement,
+  side: Seat,
+  slot: number,
+  i: number,
+  count: number,
+) {
+  // Stack toward the back row, leaving the center score and Drop clear.
+  const row = i % 3,
+    column = Math.floor(i / 3);
+  const right = slot % 3 === 2;
+  const sign = right && column > 0 ? -1 : 1;
+  const space = slot % 3 === 0 ? 34 : 16;
+  const step = Math.min(5.7, space / Math.max(1, Math.ceil(count / 3) - 1));
+  const offset = sign * (9.8 + (sign < 0 ? column - 1 : column) * step);
+  el.style.left = slotX(slot) / 21.6 + offset + "%";
+  el.style.top = slotY(side, slot % 3) / 10 + (side ? -1 : 1) * row * 9.6 + "%";
+}
+
+function formShield(arena: HTMLElement, side: Seat, slot: number) {
+  const barrier = tag(arena, "guardBarrier");
+  at(barrier, side, slot);
+  barrier.setAttribute("aria-hidden", "true");
+  barrier.innerHTML = `<svg viewBox="0 0 120 120" fill="none">
+    <path class="plate" d="M60 4 109 18V57Q109 94 60 116Q11 94 11 57V18Z"/>
+    <path class="rim" d="M60 10 103 23V57Q103 89 60 109Q17 89 17 57V23Z"/>
+    <path class="brace" d="M5 29v32l6 13M115 29v32l-6 13M32 18 60 10 88 18M38 96l22 13 22-13"/>
+    <path class="fracture" d="M60 4 51 31l15-6-9 23 16-5-4 18M59 37l-27-3-21 17M72 45l21 12 15-2"/>
+  </svg>`;
+  if (side) barrier.classList.add("upper");
+  return barrier;
+}
+
 // Keep the actual guards visible across drive checks and interactive windows.
 export function mountGuards(arena: HTMLElement, s: State) {
   const a = s.attack;
   if (!a) return;
   const rows = shieldLines(s);
   const faces = guardianCards(s);
+  // During targeting, leave the neighboring units fully tappable.
+  const checking = s.phase === "drive" && faces.length > 0;
+  if (checking)
+    formShield(arena, other(s.active), a.to).classList.add("formed");
   faces.forEach((c, i) => {
     const node = guardian(
       arena,
@@ -80,6 +117,8 @@ export function mountGuards(arena: HTMLElement, s: State) {
       faces.length,
     );
     node.style.left = "20.8%";
+    if (checking && !s.check && !s.steps.length)
+      formGuard(node, other(s.active), a.to, i, faces.length);
     if (s.phase === "guard" && !a.pendingPass) {
       node.classList.add("draftGuard");
       node.dataset.action = "zone:Guardians";
@@ -617,6 +656,10 @@ export function preparePresentation(
     const target = unit(side, c.to),
       attacker = unit(seat, c.from);
     const cards: HTMLElement[] = [];
+    const guarded = c.guards.length > 0;
+    const perfect = c.outcome === "Perfect guard";
+    let barrier: HTMLElement | undefined;
+    let staged: DOMRect[] = [];
     const origins = events.filter(
       (e) => e.origin !== undefined && e.seat === side,
     );
@@ -673,6 +716,7 @@ export function preparePresentation(
       zone: GuardFace["source"] | GuardFace["dest"],
       out: boolean,
       ms: number,
+      start?: DOMRect,
     ) {
       if (zone === "hold") return;
       const pos = anchor(
@@ -686,24 +730,38 @@ export function preparePresentation(
         },
         "",
       );
-      if (typeof zone === "number" && !out)
+      if (typeof zone === "number" && !out && !start)
         pos.node?.closest(".unit")?.classList.add("spentGuard");
       const box = arena.getBoundingClientRect(),
         rect = el.getBoundingClientRect();
       const edge = {
-        translate: `${box.left + pos.x - rect.left - rect.width / 2}px ${box.top + pos.y - rect.top - rect.height / 2}px`,
-        scale: ".65",
-        opacity: 0.2,
+        translate: `${(start ? start.left + start.width / 2 : box.left + pos.x) - rect.left - rect.width / 2}px ${(start ? start.top + start.height / 2 : box.top + pos.y) - rect.top - rect.height / 2}px`,
+        scale: start ? ".9" : ".65",
+        opacity: start ? 1 : 0.2,
       };
       const center = { translate: "0 0", scale: "1", opacity: 1 };
       motion(el, out ? [center, edge] : [edge, center], ms, "forwards");
     }
     let score: HTMLElement;
     function setup() {
-      arena.querySelectorAll(".guardFace").forEach((n) => n.remove());
-      guards.forEach((g, i) =>
-        cards.push(guardian(arena, g, i, guards.length)),
-      );
+      const draft = Array.from(arena.querySelectorAll(".guardFace"));
+      staged = draft.map((n) => n.getBoundingClientRect());
+      draft.forEach((n) => n.remove());
+      arena.classList.add("clash");
+      if (!reduced) arena.classList.add("movingClash");
+      attacker?.classList.add("striker");
+      target?.classList.add("defender");
+      guards.forEach((g, i) => {
+        const el = guardian(arena, g, i, guards.length);
+        formGuard(el, side, c.to, i, guards.length);
+        cards.push(el);
+      });
+      if (guarded && (c.lock || c.outcome)) {
+        barrier =
+          arena.querySelector<HTMLElement>(".guardBarrier") ??
+          formShield(arena, side, c.to);
+        if (!c.lock || reduced || !long) barrier.classList.add("formed");
+      }
       const middle = arena.querySelector<HTMLElement>(".middle")!;
       middle.inert = false;
       middle.innerHTML =
@@ -725,14 +783,22 @@ export function preparePresentation(
       score.children[1].firstElementChild!.textContent = label;
       score.children[1].lastElementChild!.textContent = note;
     }
-    const path = seat ? "26%" : "-26%";
-    const offset = Math.sign(slotX(c.to) - slotX(c.from)) * 1.8;
-    const lunge = [{ translate: "0 0" }, { translate: offset + "cqw " + path }];
+    // Both seats use the same 2160 × 1000 field. Meet the shield on
+    // the target's column, including diagonal and back-row attacks.
+    const direction = seat ? 1 : -1;
+    const dx = (slotX(c.to) - slotX(c.from)) / 21.6;
+    const dy =
+      (slotY(side, c.to) - slotY(seat, c.from)) / 21.6 - direction * 9.4;
+    const lunge = [
+      { translate: "0 0" },
+      { translate: dx + "cqw " + dy + "cqw" },
+    ];
     const hit = c.outcome === "Hit" || c.outcome === "Ally retired";
     const recoil = (ms: number) => {
+      if (reduced) return;
       motion(
         attacker,
-        [lunge[1], { translate: seat ? "0 -6%" : "0 6%" }, lunge[0]],
+        [lunge[1], { translate: seat ? "0 -16%" : "0 16%" }, lunge[0]],
         ms,
         "forwards",
       );
@@ -754,7 +820,9 @@ export function preparePresentation(
                 score.children[2].firstElementChild!.textContent =
                   "DEF " + number(c.defense - c.shield);
               cards.forEach((el, i) => {
-                if (
+                if (staged[i])
+                  flight(el, guards[i].source, false, ms, staged[i]);
+                else if (
                   guards[i].source !== "drop" &&
                   !before.attack?.guards.length &&
                   origins.length
@@ -770,19 +838,33 @@ export function preparePresentation(
               break;
             case "shield":
               target?.classList.add("shielded");
+              barrier?.classList.add("formed");
+              motion(
+                barrier,
+                [
+                  { scale: ".72", opacity: .45 },
+                  { scale: "1.1", opacity: 1 },
+                  { scale: "1" },
+                ],
+                ms,
+              );
               caption("Guard", "Shield forming");
               break;
             case "prepare":
+              score.classList.add(seat ? "clashTop" : "clashBottom");
               score.children[2].firstElementChild!.textContent =
                 "DEF " + number(c.defense);
               caption("Attack", guards.length ? "Guarding" : "No guard");
               motion(
                 attacker,
-                [{ translate: "0 0" }, { translate: seat ? "0 -8%" : "0 8%" }],
+                [
+                  { translate: "0 0" },
+                  { translate: seat ? "0 -18%" : "0 18%" },
+                ],
                 ms,
                 "forwards",
               );
-              lunge[0] = { translate: seat ? "0 -8%" : "0 8%" };
+              lunge[0] = { translate: seat ? "0 -18%" : "0 18%" };
               break;
             case "count": {
               const value = score.children[2].firstElementChild!;
@@ -799,6 +881,7 @@ export function preparePresentation(
               break;
             }
             case "strike":
+              score.classList.add(seat ? "clashTop" : "clashBottom");
               score.children[2].firstElementChild!.textContent =
                 "DEF " + number(c.defense);
               caption("Attack", guards.length ? "Guarding" : "No guard");
@@ -807,7 +890,29 @@ export function preparePresentation(
               break;
             case "contact":
               caption("Impact", guards.length ? "Guarding" : "No guard");
+              // Freeze exactly on the barrier, even if a slow frame left the
+              // travel animation a few pixels short of its final position.
+              motion(attacker, [lunge[1], lunge[1]], ms, "forwards");
               target?.classList.add("contact", hit ? "through" : "held");
+              barrier?.classList.add(
+                hit ? "pierced" : perfect ? "perfect" : "resisted",
+              );
+              if (target) {
+                const flash = tag(
+                  target,
+                  "clashSpark" + (hit ? " pierced" : ""),
+                );
+                flash.dataset.transient = "";
+                motion(
+                  flash,
+                  [
+                    { scale: ".55" },
+                    { scale: "1.2", offset: 0.3 },
+                    { scale: "1" },
+                  ],
+                  ms,
+                );
+              }
               break;
             case "reaction": {
               recoil(ms);
@@ -836,11 +941,16 @@ export function preparePresentation(
               break;
             }
             case "result":
+              score.classList.remove("clashTop", "clashBottom");
+              barrier?.classList.add(
+                hit ? "pierced" : perfect ? "perfect" : "resisted",
+              );
               caption(...verdict(c, mode));
               score.classList.add(hit ? "hit" : "stopped");
               if (!long) recoil(ms * 0.52);
               break;
             case "cleanup":
+              barrier?.remove();
               if (!c.outcome) caption("Guardians", "Resolved");
               target?.classList.remove("contact", "shielded");
               status(
@@ -1013,6 +1123,10 @@ export function playSteps(
   const rail = queue.length > 1 ? tag(arena, "resolutionList") : null;
   const helper = learning ? tag(arena, "learnBeat") : null;
   const button = opts.offline ? document.createElement("button") : null;
+  // Confirm and Skip share the same corner on phones.
+  const skipAfter = steps.some((s) => s.kind === "lock")
+    ? performance.now() + 380
+    : 0;
   if (button) {
     button.type = "button";
     button.className = "sceneNext";
@@ -1046,7 +1160,10 @@ export function playSteps(
         button.textContent = manual ? "Next ›" : "Skip · Hold »";
         return;
       }
-      if (!manual) return stop();
+      if (!manual) {
+        if (performance.now() < skipAfter) return;
+        return stop();
+      }
       clearTimeout(timer);
       deadline = performance.now();
       // Snap the current pose to its endpoint before stepping forward.
@@ -1122,9 +1239,10 @@ export function playSteps(
               : "block"
             : step.kind,
         );
-      if (step.kind === "result" || fast || manual)
-        deadline = performance.now();
-      if (step.kind === "result" && !manual) {
+      // A slow paint must not eat the following shield, strike or impact.
+      const clash = arena.classList.contains("clash");
+      if (clash || fast || manual) deadline = performance.now();
+      if (clash && !manual) {
         clearTimeout(watchdog);
         watchdog = window.setTimeout(
           () => stop(),

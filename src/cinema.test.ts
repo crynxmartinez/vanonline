@@ -102,6 +102,32 @@ it.each(presentations)(
     expect(b).toEqual(apply(a, pass));
   },
 );
+it("holds a stationary block for at least one second before Drop with reduced motion", () => {
+  const steps = beats(block(), 2, true, "Cinematic");
+  expect(steps.map(s => s.kind)).toEqual(["lock", "result", "cleanup"]);
+  expect(steps[1].ms).toBeGreaterThanOrEqual(1000);
+});
+
+it("keeps a confirmed batch of identical guardians until after the block", () => {
+  const a = play(duel(), strike());
+  const second = { kind: "guard", id: "private-1" } as const;
+  const first = apply(a, guard), both = apply(first, second), end = apply(both, pass);
+  const events = [
+    ...publicEvents(a, first, guard),
+    ...publicEvents(first, both, second),
+    ...publicEvents(both, end, pass),
+  ];
+  const p = plan(a, end, pass, "Cinematic", events);
+  expect(p.steps.map(s => s.kind)).toEqual([
+    "lock","shield","count","prepare","strike","contact","reaction","result","cleanup",
+  ]);
+  expect([...p.played.owned]).toEqual(["private-0","private-1"]);
+  expect(events.find(e=>e.combat)?.combat).toMatchObject({
+    attack: 18, defense: 33, outcome: "Blocked",
+    guards: [{ key:47, dest:"drop" },{ key:47, dest:"drop" }],
+  });
+});
+
 it("limits the boss cue to evidence of retirement and stand", () => {
   expect([
     signature(4001, false, false),
