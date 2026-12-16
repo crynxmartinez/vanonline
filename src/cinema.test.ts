@@ -230,7 +230,7 @@ it("never anticipates a winning hit when the sixth check heals", () => {
         b = apply(a, m);
       expect(b.players[0].damage).toHaveLength(5);
       expect(b.winner).toBeUndefined();
-      expect(kinds(a, b, m)).toContain("status");
+      expect(kinds(a, b, m)).toEqual(["repair"]);
       expect(kinds(a, b, m)).not.toContain("final");
     } else {
       const b = apply(revealed, { kind: "collect" });

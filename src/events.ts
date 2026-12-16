@@ -15,6 +15,8 @@ export type PublicEvent = {
   target?: number;
   combat?: Combat;
   origin?: GuardFace["source"];
+  // Public damage position only. Its face becomes public in Drop.
+  healSlot?: number;
   // Public locations only. Never serialize a hidden card's position in its pile.
   arrival?: "deck" | "ride" | "g" | "hand";
   transfer?: {
@@ -53,6 +55,13 @@ export function publicEvents(
     });
   };
   const who = actor(before);
+  if(move.kind==="heal"){
+    const paid=before.players[who].damage[move.slot];
+    if(paid && after.players[who].drop.some(c=>c.id===paid.id)){
+      add(who,"move","Heal · Damage → Drop");
+      rows.at(-1)!.healSlot=move.slot;
+    }
+  }
   const cues =
     after.skillCues?.filter(
       (c) => c.seq > (before.skillCues?.at(-1)?.seq ?? 0),

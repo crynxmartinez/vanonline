@@ -83,6 +83,7 @@ const record = z.object({
   slot: z.number().int().optional(),
   target: z.number().int().optional(),
   origin: guardOrigin.optional(),
+  healSlot: z.number().int().min(0).max(5).optional(),
   arrival: z.enum(["deck","ride","g","hand"]).optional(),
   transfer:z.object({from:z.enum(["hand","deck","check"]),to:z.enum(["hand","soul","drop"]),count:z.number().int().min(1).max(80)}).optional(),
   combat: z.object({

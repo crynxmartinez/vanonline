@@ -32,6 +32,7 @@ window.qaReplay=()=>{
  replay(r);seek(r.events.length-1);
 };
 window.qaState=()=>[game.phase,!!cancelScene,!!train?.done,frame,playing];
+window.qaEnableCues=()=>{data.prefs.mute=false;data.prefs.volume=50};
 window.qaJump=()=>{playing=false;seek(playback.events.length)};
 window.qaGuard=(from=0,bonus=10)=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
@@ -42,6 +43,27 @@ window.qaStart=(name,speed=1,reduced=false)=>{
  resetMatch(); root.className="";data.prefs.speed=speed;data.prefs.reduced=reduced;
  document.documentElement.style.setProperty("--speed",String(speed));
  let [a,b]=qaScene(name), m={kind:name==="block"?"pass":"main"};
+ if(["miracle","final","critical","danger","denied"].includes(name)){
+   const s=duel();
+   const fill=(p,count)=>{p.damage=p.deck.splice(0,count).map(c=>({...c,up:true}))};
+   fill(s.players[0],name==="denied"?4:5);
+   if(["danger","denied"].includes(name))fill(s.players[1],5);
+   if(name==="critical")s.players[1].field[0].critical=2;
+   s.players[0].deck.push({id:"last",key:name==="final"?42:53});
+   a=testPlay(s,testStrike());m=testPass;
+   if(["miracle","final","denied"].includes(name)){
+     a=testPlay(a,testPass,{kind:"reveal"});
+     m={kind:"collect"};
+     if(name!=="final")a=apply(a,{kind:"power",slot:1});
+     if(name==="miracle")m={kind:"heal",slot:0};
+   }
+   b=apply(a,m);
+ }
+ if(name==="perfect"){
+   const s=duel(true);s.players[1].field[1].bonus=21;
+   a=testPlay(s,testStrike(1),{kind:"sentinel",id:"private-2",discard:"private-4"},testPass,{kind:"reveal"},{kind:"power",slot:1});
+   m={kind:"critical",slot:0};b=apply(a,m);
+ }
  if(name==="paid"){
   a=qaPractice(4,8);m=legal(a).find(m=>m.kind==="skill"&&m.effect==="ignite");b=apply(a,m);
  }
@@ -102,6 +124,11 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
     const before = process.argv.includes("before");
     if(before)throw Error("The archived baseline belongs to the pre-change checkout. Run approval for current evidence.");
+    if(process.argv.includes("persona")){
+      await require("./persona-qa.cjs")(p,dir,assert);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("glass")) {
       p.setDefaultTimeout(8500);
       const open = (name,mode="Cinematic")=>p.evaluate(([n,m])=>{

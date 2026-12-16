@@ -21,6 +21,13 @@ import { actor, other, type State, type Seat } from "./game";
 import { lift } from "./skill-motion";
 import { artwork, short, sample } from "./visuals";
 import "./presentation.css";
+import "./persona-feedback.css";
+import {
+  fractureVisible,
+  lastStandSeats,
+  personaFeedback,
+  strainedGuard,
+} from "./persona-feedback";
 
 type Step = { kind: string; ms: number; run: (ms: number) => void };
 export type Played = {
@@ -30,6 +37,7 @@ export type Played = {
   battle: boolean;
   cost: boolean;
   status?: boolean;
+  shattered?: boolean;
 };
 
 function tag(parent: Element, cls: string, label = "") {
@@ -114,27 +122,220 @@ function crackPersona(target: HTMLElement, spread: number) {
   </svg>`;
   face.append(glass);
   if (spread) {
-    glass.querySelector(".glassMain")?.animate(
-      [{strokeDasharray:"0 1"},{strokeDasharray:"1 0"}],
-      {duration:spread, easing:"ease-out"},
+    glass
+      .querySelector(".glassMain")
+      ?.animate([{ strokeDasharray: "0 1" }, { strokeDasharray: "1 0" }], {
+        duration: spread,
+        easing: "ease-out",
+      });
+    glass.animate(
+      [{ filter: "brightness(2.5)" }, { filter: "brightness(1)" }],
+      { duration: spread },
     );
-    glass.animate([{filter:"brightness(2.5)"},{filter:"brightness(1)"}], {duration:spread});
   }
 }
 
-function scatterGlass(target: HTMLElement, ms: number) {
+function scatterGlass(target: HTMLElement, ms: number, reverse = false) {
   const pieces = tag(target, "glassSpray");
   pieces.setAttribute("aria-hidden", "true");
   // Unequal slivers fan out from the same impact point as the fracture.
-  for (const [x,y,turn] of [[-6,-3,-96],[5,-4,140],[3,5,72],[-5,2,202],
-    [-1,-5,36],[6,1,-48],[-3,5,-154],[4,-2,261],[-4,-1,135]]) {
+  for (const [x, y, turn] of [
+    [-6, -3, -96],
+    [5, -4, 140],
+    [3, 5, 72],
+    [-5, 2, 202],
+    [-1, -5, 36],
+    [6, 1, -48],
+    [-3, 5, -154],
+    [4, -2, 261],
+    [-4, -1, 135],
+  ]) {
     const chip = document.createElement("i");
     pieces.append(chip);
-    chip.animate([
-      {transform:"scale(.25)",opacity:1},
-      {transform:`translate(${x*.64}cqw,${y*.58}cqw) rotate(${turn*.5}deg)`,opacity:1,offset:.42},
-      {transform:`translate(${x}cqw,${y+.65}cqw) rotate(${turn}deg) scale(.45)`,opacity:0},
-    ], {duration:ms, easing:"ease-out",fill:"forwards"});
+    chip.animate(
+      [
+        { transform: "scale(.25)", opacity: 1 },
+        {
+          transform: `translate(${x * 0.64}cqw,${y * 0.58}cqw) rotate(${turn * 0.5}deg)`,
+          opacity: 1,
+          offset: 0.42,
+        },
+        {
+          transform: `translate(${x}cqw,${y + 0.65}cqw) rotate(${turn}deg) scale(.45)`,
+          opacity: 0,
+        },
+      ],
+      {
+        duration: ms,
+        easing: "ease-out",
+        direction: reverse ? "reverse" : "normal",
+        fill: "both",
+      },
+    );
+  }
+}
+
+function reinforce(barrier: HTMLElement) {
+  barrier.classList.add("perfect");
+  barrier.classList.remove("strained");
+  if (barrier.querySelector(".aegis")) return;
+  barrier.querySelector("svg")?.insertAdjacentHTML(
+    "beforeend",
+    `
+    <g class="aegis">
+      <path d="M60 17 96 28V54Q96 83 60 101Q24 83 24 54V28Z"/>
+      <path d="M11 57 24 54 17 39M109 57 96 54 103 39M60 4V17M60 101V116"/>
+      <path d="M5 46 0 50V73L20 95M115 46 120 50V73L100 95"/>
+    </g>`,
+  );
+}
+function disperse(barrier: HTMLElement, ms: number) {
+  const ripple = tag(barrier, "guardRipple");
+  ripple.animate(
+    [
+      { scale: ".3", opacity: 1 },
+      { scale: "1.55", opacity: 0 },
+    ],
+    { duration: ms, fill: "both" },
+  );
+  barrier
+    .querySelector("svg")
+    ?.animate(
+      [
+        { scale: ".94" },
+        { scale: "1.12", filter: "brightness(3)", offset: 0.34 },
+        { scale: "1.35", opacity: 0 },
+      ],
+      { duration: ms, fill: "both" },
+    );
+}
+
+function finishGlass(target: HTMLElement, ms: number) {
+  target.classList.add("finishing", "spotlit");
+  const card = target.querySelector<HTMLElement>(".physical");
+  if (!card) return;
+  crackPersona(target, 0);
+  if (!ms) return;
+  // Adjacent facets meet at the same point as the original fracture.
+  const edges = [
+    [0, 0],
+    [39, 0],
+    [79, 0],
+    [100, 0],
+    [100, 21],
+    [100, 54],
+    [100, 100],
+    [67, 100],
+    [21, 100],
+    [0, 100],
+    [0, 64],
+    [0, 35],
+    [0, 0],
+  ];
+  const parts = tag(card, "finalPieces");
+  parts.setAttribute("aria-hidden", "true");
+  const face = card.querySelector<HTMLElement>(".picture");
+  const glass = card.querySelector<HTMLElement>(".fracturedGlass");
+  if (!face || !glass) return;
+  glass
+    .querySelector(".glassFine")
+    ?.animate([{ strokeDasharray: "0 120" }, { strokeDasharray: "120 0" }], {
+      duration: ms * 0.2,
+      easing: "ease-out",
+    });
+  for (const [i, [x, y]] of edges.slice(1).entries()) {
+    const [u, v] = edges[i];
+    const shard = tag(parts, "glassFacet");
+    shard.style.clipPath =
+      "polygon(46% 43%, " + u + "% " + v + "%, " + x + "% " + y + "%)";
+    shard.append(face.cloneNode(true), glass.cloneNode(true));
+    shard.animate(
+      [
+        { opacity: 0 },
+        { opacity: 0, offset: 0.19 },
+        { opacity: 1, offset: 0.2, transform: "none" },
+        {
+          opacity: 0.95,
+          offset: 0.6,
+          transform:
+            "translate(" +
+            (x + u - 92) * 0.35 +
+            "%," +
+            (y + v - 86) * 0.3 +
+            "%)",
+        },
+        {
+          opacity: 0,
+          transform:
+            "translate(" +
+            (x + u - 92) +
+            "%," +
+            (y + v - 46) +
+            "%) rotate(" +
+            (i % 2 ? 38 : -34) +
+            "deg)",
+        },
+      ],
+      { duration: ms, fill: "both" },
+    );
+  }
+  for (const layer of [face, glass])
+    layer.animate(
+      [
+        { opacity: layer === glass ? 0.45 : 1 },
+        { opacity: 1, filter: "brightness(2.6)", offset: 0.19 },
+        { opacity: 0, offset: 0.2 },
+        { opacity: 0 },
+      ],
+      { duration: ms, fill: "both" },
+    );
+}
+
+export function mountPersona(
+  arena: HTMLElement,
+  s: State,
+  previous: State | undefined,
+  rate: number,
+  reduced: boolean,
+) {
+  const persona = (seat: Seat) =>
+    arena.querySelector<HTMLElement>('[data-action="unit:' + seat + ':1"]');
+  for (const seat of lastStandSeats(s)) {
+    const target = persona(seat);
+    target?.classList.add("lastStand");
+    arena.querySelector(".damage.side" + seat)?.classList.add("lastStand");
+    if (
+      previous &&
+      !reduced &&
+      previous.players[seat].damage.length < 5 &&
+      !(
+        previous.check &&
+        previous.effectDone &&
+        info(previous.check).trigger === "Heal"
+      )
+    )
+      target?.animate(
+        [
+          { outlineColor: "transparent" },
+          { outlineColor: "#ff6776", outlineOffset: ".45cqw" },
+          { outlineColor: "transparent" },
+        ],
+        { iterations: 2, duration: 490 / rate },
+      );
+  }
+  const seat = other(s.active),
+    target = persona(seat);
+  if (
+    target &&
+    fractureVisible(s) &&
+    (s.players[seat].damage.length === 5 ||
+      (s.check &&
+        s.effectDone &&
+        info(s.check).trigger === "Heal" &&
+        s.players[seat].damage.length === 4))
+  ) {
+    crackPersona(target, 0);
+    target.classList.add("faintGlass");
   }
 }
 
@@ -146,8 +347,19 @@ export function mountGuards(arena: HTMLElement, s: State) {
   const faces = guardianCards(s);
   // During targeting, leave the neighboring units fully tappable.
   const checking = s.phase === "drive" && faces.length > 0;
-  if (checking)
-    formShield(arena, other(s.active), a.to).classList.add("formed");
+  if (checking) {
+    const barrier = formShield(arena, other(s.active), a.to);
+    barrier.classList.add("formed");
+    if (a.blocked && a.perfectId) reinforce(barrier);
+    else if (strainedGuard(s)) {
+      barrier.classList.add("strained");
+      const c = compareBattle(s);
+      const label = arena.querySelector(".forecastText b");
+      if (label)
+        label.textContent =
+          c.attack === c.defense ? "Equal Power" : "Power ahead";
+    }
+  }
   faces.forEach((c, i) => {
     const node = guardian(
       arena,
@@ -160,7 +372,7 @@ export function mountGuards(arena: HTMLElement, s: State) {
       i,
       faces.length,
     );
-    node.style.left = "20.8%";
+    node.style.left = checking ? "24%" : "20.8%";
     if (checking && !s.check && !s.steps.length)
       formGuard(node, other(s.active), a.to, i, faces.length);
     if (s.phase === "guard" && !a.pendingPass) {
@@ -221,12 +433,22 @@ export function preparePresentation(
     banner.setAttribute("role", "status");
     return banner;
   }
+  function outcome(label: string, note: string, style: string) {
+    const center = arena.querySelector<HTMLElement>(".forecastText");
+    if (!center) return status(label + " · " + note);
+    center.classList.add(style);
+    center.querySelector("b")!.textContent = label;
+    center.querySelector("small")!.textContent = note;
+    center.setAttribute("aria-live", "polite");
+    return center;
+  }
   const cues = (after.skillCues ?? []).filter(
     (c) => c.seq > (before.skillCues?.at(-1)?.seq ?? 0),
   );
   const resolving = before.steps[0];
   const continuation = resolving?.kind === "effect" ? resolving : undefined;
   const travel = cardMotions(before, after, events);
+  const feedback = personaFeedback(before, after, travel);
   const long = expanded(mode) && !reduced;
   const changed = (kind: string) => events.some((e) => e.kind === kind);
   const subject = (key: number | null) => {
@@ -613,6 +835,39 @@ export function preparePresentation(
         step("focus", 220, () => status(origin));
       previousSource = origin;
       step("power", long ? 900 : 520, (ms) => {
+        const reversal = feedback.reversal;
+        if (
+          reversal &&
+          group.some(
+            (g) =>
+              g.seat === before.active &&
+              (g.from === before.attack?.from ||
+                (before.attack?.boost && g.from === before.attack.from + 3)),
+          )
+        ) {
+          const score = arena.querySelector(".battleScore");
+          const total = score?.querySelector('[data-action="power:attack"] b');
+          const defense = score?.querySelector(
+            '[data-action="power:defense"] b',
+          );
+          if (total) total.textContent = "ATK " + number(reversal.attack);
+          if (defense) defense.textContent = "DEF " + number(reversal.defense);
+          const shield = arena.querySelector(".guardBarrier");
+          shield?.classList.add("strained");
+          motion(
+            shield,
+            [{ scale: "1" }, { scale: "1.12" }, { scale: "1" }],
+            ms * 0.55,
+          );
+          const remaining = Math.max(0, (before.attack?.drive ?? 1) - 1);
+          outcome(
+            reversal.attack === reversal.defense
+              ? "Equal Power"
+              : "Power ahead",
+            short(sample(reversal.source)) + " · " + remaining + " drive left",
+            "reversalNote",
+          );
+        }
         for (const { seat, from, start, end, label, duration } of group) {
           const delta = end - start;
           if (continuation?.key === 2004 && continuation.mode === "grant") {
@@ -701,7 +956,12 @@ export function preparePresentation(
       attacker = unit(seat, c.from);
     const cards: HTMLElement[] = [];
     const guarded = c.guards.length > 0;
-    const perfect = c.outcome === "Perfect guard";
+    const perfect =
+      c.outcome === "Perfect guard" || (c.lock && feedback.perfect);
+    const damage =
+      c.outcome === "Hit" && after.phase === "damage"
+        ? (after.attack?.damage ?? 0)
+        : 0;
     let barrier: HTMLElement | undefined;
     let staged: DOMRect[] = [];
     const origins = events.filter(
@@ -805,6 +1065,7 @@ export function preparePresentation(
           arena.querySelector<HTMLElement>(".guardBarrier") ??
           formShield(arena, side, c.to);
         if (!c.lock || reduced || !long) barrier.classList.add("formed");
+        if (perfect) reinforce(barrier);
       }
       const middle = arena.querySelector<HTMLElement>(".middle")!;
       middle.inert = false;
@@ -887,13 +1148,13 @@ export function preparePresentation(
               motion(
                 barrier,
                 [
-                  { scale: ".72", opacity: .45 },
+                  { scale: ".72", opacity: 0.45 },
                   { scale: "1.1", opacity: 1 },
                   { scale: "1" },
                 ],
                 ms,
               );
-              caption("Guard", "Shield forming");
+              caption(perfect ? "Perfect Guard" : "Guard", "Shield forming");
               break;
             case "prepare":
               score.classList.add(seat ? "clashTop" : "clashBottom");
@@ -942,8 +1203,15 @@ export function preparePresentation(
               barrier?.classList.add(
                 hit ? "pierced" : perfect ? "perfect" : "resisted",
               );
-              if (target && personaHit) {
-                crackPersona(target,ms);
+              if (perfect && barrier) {
+                motion(
+                  barrier,
+                  [{ scale: "1" }, { scale: ".78" }, { scale: ".94" }],
+                  ms,
+                );
+              } else if (target && personaHit) {
+                crackPersona(target, ms);
+                if (damage > 1) target.classList.add("criticalImpact");
               } else if (target) {
                 const flash = tag(
                   target,
@@ -963,9 +1231,13 @@ export function preparePresentation(
               break;
             case "reaction": {
               recoil(ms);
+              if (perfect && barrier) {
+                disperse(barrier, ms);
+                break;
+              }
               if (personaHit && target) {
                 target.classList.remove("shielded");
-                scatterGlass(target,ms);
+                scatterGlass(target, ms);
                 break;
               }
               const reaction = tag(
@@ -994,14 +1266,23 @@ export function preparePresentation(
             }
             case "result":
               score.classList.remove("clashTop", "clashBottom");
+              if (perfect && barrier && !reduced && !long)
+                disperse(barrier, ms * 0.7);
               if (personaHit && target) {
-                if (reduced) crackPersona(target,0);
-                else if (!long) scatterGlass(target,ms*.65);
+                if (reduced) crackPersona(target, 0);
+                else if (!long) scatterGlass(target, ms * 0.65);
               }
               barrier?.classList.add(
                 hit ? "pierced" : perfect ? "perfect" : "resisted",
               );
-              caption(...verdict(c, mode));
+              caption(...verdict(c, mode === "Standard" ? "Cinematic" : mode));
+              if (damage > 1) {
+                score.children[1].firstElementChild!.textContent +=
+                  " · ★" + damage;
+                score.children[1].classList.add("criticalNote");
+                const note = score.children[1].lastElementChild!;
+                note.textContent += " · " + damage + " left";
+              }
               score.classList.add(hit ? "hit" : "stopped");
               if (!long) recoil(ms * 0.52);
               break;
@@ -1071,17 +1352,12 @@ export function preparePresentation(
     const healed =
       before.check &&
       before.phase === "damage" &&
+      info(before.check).trigger === "Heal" &&
       travel.some((m) => m.from.zone === "damage" && m.to.zone === "drop");
-    if (!list.length && !healed) return;
+    if (!list.length && (!healed || feedback.repair)) return;
     played.status = true;
     step("status", long ? 760 : 420, (ms) => {
-      if (healed)
-        status(
-          before.players[actor(before)].damage.length === 5 &&
-            after.phase !== "over"
-            ? "Heal · Sixth prevented"
-            : "Heal · Damage −1",
-        );
+      if (healed && !feedback.repair) status("Heal · Damage −1");
       else if (before.check) status(short(before.check));
       for (const x of list) {
         const el = tag(
@@ -1119,16 +1395,87 @@ export function preparePresentation(
   costs();
   ride();
   steps.push(...rest);
-  if (after.phase === "over" && before.phase !== "over" && mode !== "Standard")
-    step("final", long ? 920 : 460, () =>
-      status(
-        before.phase === "damage" &&
-          before.check &&
-          after.players[actor(before)].damage.length >= 6
-          ? "Sixth damage confirmed"
-          : "Match decided",
-      ),
+  const { repair, landing, defeated } = feedback;
+  if (repair) {
+    played.status = true;
+    const remaining = repair.remaining
+      ? repair.remaining + " damage left"
+      : "Damage removed";
+    step("repair", long ? 1400 : 690, (ms) => {
+      const target = unit(repair.seat, 1);
+      outcome("Miracle Heal · " + repair.count + "/6", remaining, "healNote");
+      if (!target) return;
+      target.classList.add("restoring", "spotlit");
+      if (reduced) target.querySelector(".fracturedGlass")?.remove();
+      else {
+        scatterGlass(target, (ms * 4) / 14, true);
+        motion(
+          target.querySelector(".fracturedGlass"),
+          [
+            { opacity: 0.5 },
+            { opacity: 1, offset: 4 / 14 },
+            { opacity: 0, offset: 0.5 },
+            { opacity: 0 },
+          ],
+          ms,
+          "forwards",
+        );
+        const sweep = tag(target, "mintSweep");
+        motion(
+          sweep,
+          [
+            { translate: "0 110%", opacity: 0 },
+            { translate: "0 110%", opacity: 1, offset: 4 / 14 },
+            { translate: "0 -110%", opacity: 1, offset: 0.5 },
+            { translate: "0 -110%", opacity: 0 },
+          ],
+          ms,
+        );
+      }
+    });
+  }
+  if (defeated !== undefined && landing) {
+    played.shattered = true;
+    played.owned.add(landing.id);
+    step("sixth", long ? 420 : 210, (ms) => {
+      const source = anchor(arena, landing.from, landing.id);
+      const dest = anchor(arena, landing.to, landing.id);
+      if (!reduced)
+        fly(arena, landing, source, dest, 0, tile).effect?.updateTiming({
+          duration: ms * 0.78,
+        });
+      else if (dest.node && landing.face)
+        dest.node.innerHTML = tile(landing.face);
+      const heading = arena.querySelector(
+        ".damage.side" + defeated + " strong",
+      );
+      if (heading) heading.textContent = "DMG  6/6";
+      arena
+        .querySelector(".damage.side" + defeated)
+        ?.classList.remove("lastStand");
+      outcome("Sixth damage", "6/6", "defeatNote");
+    });
+    step("final", long ? 1050 : 700, (ms) => {
+      outcome(
+        defeated === 0 ? "6/6 · Defeat" : "6/6 · Victory",
+        "Sixth damage confirmed",
+        defeated === 0 ? "defeatNote" : "victoryNote",
+      );
+      const target = unit(defeated, 1);
+      if (target) finishGlass(target, reduced ? 0 : ms);
+    });
+  } else if (
+    after.phase === "over" &&
+    before.phase !== "over" &&
+    mode !== "Standard"
+  ) {
+    step("final", long ? 920 : 700, () =>
+      status(after.reason || "Match decided"),
     );
+  }
+  for (const beat of steps)
+    if (["repair", "final"].includes(beat.kind))
+      beat.ms = Math.max(350, beat.ms);
   return { steps, played };
 }
 
@@ -1157,6 +1504,8 @@ const descriptions: Record<string, string> = {
   energy: "Resolve skill",
   ride: "New Persona enters",
   final: "Match decided",
+  sixth: "Sixth damage lands",
+  repair: "Heal prevented sixth damage",
 };
 export function playSteps(
   arena: HTMLElement,
@@ -1261,7 +1610,10 @@ export function playSteps(
         .forEach((n) => n.remove());
       arena.dataset.beat = step.kind;
       const duration = fast
-        ? Math.max(step.kind === "result" ? 350 : 55, step.ms / 4)
+        ? Math.max(
+            ["result", "repair", "final"].includes(step.kind) ? 350 : 55,
+            step.ms / 4,
+          )
         : step.ms;
       step.run(duration);
       if (helper)
@@ -1297,7 +1649,13 @@ export function playSteps(
         );
       // A slow paint must not eat the following shield, strike or impact.
       const clash = arena.classList.contains("clash");
-      if (clash || fast || manual) deadline = performance.now();
+      if (
+        clash ||
+        fast ||
+        manual ||
+        ["sixth", "repair", "final"].includes(step.kind)
+      )
+        deadline = performance.now();
       if (clash && !manual) {
         clearTimeout(watchdog);
         watchdog = window.setTimeout(

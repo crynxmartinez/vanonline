@@ -389,7 +389,7 @@
 .arena[data-beat]:is(
     [data-beat="power"],
     [data-beat="status"],
-    [data-beat="final"],
+    [data-beat="repair"],
     [data-beat="source"]
   )
   .reveal {

@@ -1,0 +1,121 @@
+.arena:not([data-beat]) .unit.lastStand:not(.spotlit, .target) {
+  outline: 0.16cqw solid #fc6175;
+  outline-offset: 0.19cqw;
+}
+.damage.lastStand strong {
+  border-color: #ff7a82;
+  box-shadow: inset 0.28cqw 0 #ff4354;
+}
+.damage .damageItem.nextDamage {
+  border: 0.15cqw dashed #ffb4af;
+  box-shadow: 0 0 0.55cqw #ee4354;
+}
+.arena .faintGlass:not(.finishing, .restoring) .fracturedGlass {
+  opacity: 0.28;
+}
+.arena .unit.criticalImpact {
+  box-shadow:
+    0 0 1.45cqw white,
+    0 0 2.5cqw #689cff;
+}
+.arena .unit.restoring {
+  box-shadow:
+    0 0 1.6cqw #45ffc8,
+    inset 0 0 1cqw #5cfdd1;
+}
+.mintSweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    transparent 20%,
+    #83ffe661 42%,
+    #e4fffb 50%,
+    #43ffd647 60%,
+    transparent 80%
+  );
+  pointer-events: none;
+  border-radius: 50%;
+}
+.restoring .glassSpray i {
+  background: linear-gradient(120deg, #fff, #3bffd1 40%, #edfffb);
+}
+.arena .unit.finishing {
+  box-shadow: 0 0 1.55cqw #ff637e;
+}
+.spentGlass {
+  visibility: hidden;
+}
+.finalPieces,
+.glassFacet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.glassFacet .picture {
+  width: 100%;
+  height: 100%;
+}
+.glassFacet .fracturedGlass {
+  opacity: 0.75;
+}
+.arena
+  .battleScore
+  .forecastText:is(.healNote, .defeatNote, .reversalNote, .victoryNote) {
+  border-color: currentColor;
+  color: #a2ffe2;
+  background: linear-gradient(115deg, #0d514a, #0c283b);
+  box-shadow: 0 0 0.85cqw #48fed663;
+}
+.arena .battleScore .forecastText.defeatNote {
+  background: linear-gradient(110deg, #752336, #28152c);
+  color: #ffdbd6;
+  box-shadow: 0 0 0.85cqw #ff627c70;
+}
+.arena
+  .battleScore
+  .forecastText:is(.defeatNote, .healNote, .victoryNote)
+  small {
+  color: white;
+}
+.arena:not(.clash) .guardBarrier.formed {
+  width: 11.3cqw;
+}
+.arena .battleScore .forecastText.criticalNote small {
+  font-size: 1.2cqw;
+}
+.arena .guardBarrier.perfect .rim {
+  stroke: #87fffd;
+}
+.guardBarrier .aegis {
+  stroke: white;
+  stroke-width: 2.4;
+  fill: #84ffff0c;
+}
+.guardBarrier .aegis path:nth-child(2) {
+  stroke: #58f7ff;
+  stroke-width: 4;
+}
+.guardBarrier .aegis path:last-child {
+  stroke: #a6ffff;
+  stroke-width: 3;
+}
+.guardBarrier.strained:not(.perfect, .pierced) .fracture {
+  display: block;
+  stroke: #fffbd7;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 0 3px #fd932a);
+}
+.guardRipple {
+  position: absolute;
+  inset: 0;
+  border: 0.36cqw solid #eeffff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 1cqw #6cf9ff,
+    inset 0 0 0.75cqw #5efbff;
+  pointer-events: none;
+}
+.arena[data-beat="sixth"] .reveal,
+.arena[data-beat="final"] .reveal {
+  visibility: hidden;
+}

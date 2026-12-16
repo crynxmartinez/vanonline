@@ -14,7 +14,7 @@ const db = await isolated();
 const { server } = createTransport((input) => handle(input, db));
 await new Promise((resolve) => server.listen(5218, "127.0.0.1", resolve));
 const web = await createServer({
-  envFile:false,
+  envFile: false,
   configFile: false,
   cacheDir: "qa-temp/cinema/vite-pvp",
   server: {
@@ -60,7 +60,7 @@ try {
           .first()
           .tap();
       await p.goto("http://127.0.0.1:5219");
-      await p.waitForSelector('[data-ui="Home"]',{timeout:60000});
+      await p.waitForSelector('[data-ui="Home"]', { timeout: 60000 });
       await p.ui("Home");
       await p.ui("Settings");
       await p
@@ -114,7 +114,12 @@ try {
               el.querySelector(".middle").innerText,
               el.querySelectorAll(".guardFace").length,
               Math.round(performance.now() - window.clock),
-              el.querySelector(".guardBarrier.formed")?.checkVisibility({visibilityProperty:true,opacityProperty:true}) ?? false,
+              el
+                .querySelector(".guardBarrier.formed")
+                ?.checkVisibility({
+                  visibilityProperty: true,
+                  opacityProperty: true,
+                }) ?? false,
             ]);
         }).observe(document.querySelector("#app"), {
           subtree: true,
@@ -152,46 +157,146 @@ try {
         ],
       );
       assert.equal(events[7][2], 1);
-      for(const beat of events.slice(1,8)) assert.equal(beat[4],true,beat[0]+" shield hidden");
-      assert.equal(events[8][4],false);
+      for (const beat of events.slice(1, 8))
+        assert.equal(beat[4], true, beat[0] + " shield hidden");
+      assert.equal(events[8][4], false);
       assert.match(events[7][1], /BLOCKED/i);
       assert.match(events[7][1], /5,000 SHORT/i);
-      assert.ok(events[8][3]-events[7][3]>=350);
+      assert.ok(events[8][3] - events[7][3] >= 350);
     }
-    assert.ok(traces[0][8][3]-traces[0][0][3]>traces[1][8][3]-traces[1][0][3]);
-    const u = await db.read(id);
+    assert.ok(
+      traces[0][8][3] - traces[0][0][3] > traces[1][8][3] - traces[1][0][3],
+    );
+    let u = await db.read(id);
     assert.equal(u.revision, t.revision + 1);
     assert.equal(
       u.state.players[0].drop.filter((c) => c.id === "private-0").length,
       1,
     );
+    // Resume a real decision with a face-down cost on the defender's side.
+    // Both profiles must see the single confirmed Heal, even with masked ids.
+    const saving = duel();
+    const player = saving.players[0];
+    player.damage = player.deck
+      .splice(0, 5)
+      .map((c, i) => ({ ...c, up: i !== 0 }));
+    player.deck.push({ id: "saving", key: 53 });
+    u.state = play(
+      saving,
+      strike(),
+      { kind: "pass" },
+      { kind: "reveal" },
+      { kind: "power", slot: 1 },
+    );
+    u.revision++;
+    u.at = Date.now();
+    await db.replace(id, u);
+    await defender.waitForSelector('[data-action="heal:0"]');
+    await defender.reload();
+    await defender.ui("Home");
+    await defender.ui("online");
+    await defender.waitForSelector('[data-action="heal:0"]');
+    await both((p) =>
+      p.waitForSelector(".arena:not(.moving):not([data-beat]) .reveal.Heal"),
+    );
+    await both((p) =>
+      p.evaluate(() => {
+        window.repairs = [];
+        const seen = new Set();
+        new MutationObserver(() => {
+          for (const note of document.querySelectorAll(".healNote")) {
+            if (!seen.has(note))
+              window.repairs.push(note.querySelector("b").innerText);
+            seen.add(note);
+          }
+        }).observe(document.querySelector("#app"), {
+          subtree: true,
+          childList: true,
+        });
+      }),
+    );
+    await defender.act("heal:0");
+    await both((p) =>
+      p.waitForFunction(
+        () =>
+          window.repairs.length && !document.querySelector(".healNote,.moving"),
+      ),
+    );
+    for (const trace of await both((p) => p.evaluate(() => window.repairs))) {
+      console.log("Heal after reconnect", trace);
+      assert.equal(trace.length, 1);
+      assert.match(trace[0], /miracle heal.*5\/6/i);
+    }
+    u = await db.read(id);
+    assert.equal(u.state.players[0].damage.length, 5);
+    assert.equal(
+      u.state.players[0].drop.filter((c) => c.id === player.damage[0].id)
+        .length,
+      1,
+    );
+    assert.equal(
+      u.state.players[0].damage.filter((c) => c.id === "saving").length,
+      1,
+    );
     // Server collection occurs 1250 ms after a reveal. At 1× it can
     // overtake the hit, one-second pause and flip on the connected client.
     const last = duel();
-    last.players[0].damage = last.players[0].deck.splice(0,5).map(card=>({...card,up:true}));
-    last.players[0].deck.push({id:"last",key:42});
-    u.state = play(last,strike());
+    last.players[0].damage = last.players[0].deck
+      .splice(0, 5)
+      .map((card) => ({ ...card, up: true }));
+    last.players[0].deck.push({ id: "last", key: 42 });
+    u.state = play(last, strike());
     u.revision++;
-    u.at=Date.now();
-    await db.replace(id,u);
+    u.at = Date.now();
+    await db.replace(id, u);
+    await both((p) =>
+      p.getByText("ATK 18K", { exact: true }).first().waitFor(),
+    );
     await defender.waitForSelector('[data-action="hand:private-0"]');
-    await both(p=>p.evaluate(()=>{
-      window.finalSequence=[];
-      new MutationObserver(()=>{
-        const stage = document.querySelector(".arena.sixthPending") ? "hold"
-          : document.querySelector(".arena.moving .revealCard") ? "flip"
-          : document.querySelector('[data-beat="final"]') ? "final"
-          : document.querySelector(".fracturedGlass") ? "glass" : "";
-        if(stage && window.finalSequence.at(-1)!==stage)window.finalSequence.push(stage);
-      }).observe(document.querySelector("#app"),{subtree:true,attributes:true,childList:true});
-    }));
+    await both((p) =>
+      p.evaluate(() => {
+        window.finalSequence = [];
+        new MutationObserver(() => {
+          const verdict = document.querySelector(
+            '[data-beat="final"] .forecastText b',
+          );
+          if (verdict) window.verdict = verdict.innerText;
+          const stage = document.querySelector(".arena.sixthPending")
+            ? "hold"
+            : document.querySelector(".arena.moving .revealCard")
+              ? "flip"
+              : document.querySelector('[data-beat="final"]')
+                ? "final"
+                : document.querySelector('[data-beat="sixth"]')
+                  ? "collected"
+                  : document.querySelector(".unit.contact .fracturedGlass")
+                    ? "glass"
+                    : "";
+          if (stage && window.finalSequence.at(-1) !== stage)
+            window.finalSequence.push(stage);
+        }).observe(document.querySelector("#app"), {
+          subtree: true,
+          attributes: true,
+          childList: true,
+        });
+      }),
+    );
     await defender.act("advance");
-    const confirm = defender.locator(".dialog button").filter({hasText:/^confirm$/i});
-    if(await confirm.count())await confirm.first().tap();
-    await both(p=>p.waitForSelector('[data-action="onlineHome"]'));
-    for(const trace of await both(p=>p.evaluate(()=>window.finalSequence))){
-      console.log("Sixth damage",trace);
-      assert.deepEqual(trace,["glass","hold","flip","final"]);
+    const confirm = defender
+      .locator(".dialog button")
+      .filter({ hasText: /^confirm$/i });
+    if (await confirm.count()) await confirm.first().tap();
+    await both((p) => p.waitForSelector('[data-action="onlineHome"]'));
+    for (const page of pages) {
+      const message = await page.evaluate(() => window.verdict);
+      console.log("Final score", message);
+      assert.match(message, page === defender ? /defeat/i : /victory/i);
+    }
+    for (const trace of await both((p) =>
+      p.evaluate(() => window.finalSequence),
+    )) {
+      console.log("Sixth damage", trace);
+      assert.deepEqual(trace, ["glass", "hold", "flip", "collected", "final"]);
     }
     assert.deepEqual(errors, []);
     console.log("TWO CLIENTS PASSED");

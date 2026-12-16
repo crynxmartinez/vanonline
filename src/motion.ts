@@ -152,7 +152,17 @@ export function cardMotions(before: State, after: State,events:readonly PublicEv
   }
   for(const seat of [0,1] as const){
     const a=before.players[seat],b=after.players[seat];
-    if(a.damage.length===b.damage.length)b.damage.forEach((c,index)=>{
+    const slot=events.find(e=>e.seat===seat && e.healSlot!==undefined)?.healSlot;
+    if(slot!==undefined && a.damage[slot]?.key===0){
+      // The healed card enters Drop before cleanup of any guardians.
+      const card=b.drop[a.drop.length];
+      if(card && !changes.some(m=>m.id===card.id)){
+        changes.push({id:card.id,face:card,kind:"move",
+          from:{seat,zone:"damage",index:slot,hidden:true,rest:false},
+          to:{seat,zone:"drop",index:a.drop.length,hidden:false,rest:false}});
+      }
+    }
+    if(slot===undefined && a.damage.length===b.damage.length)b.damage.forEach((c,index)=>{
       const old=a.damage[index];
       if(old.up===c.up||old.id===c.id||(old.key&&c.key))return;
       const face=old.up?old:c;

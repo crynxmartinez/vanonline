@@ -15,7 +15,8 @@ import { payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
-import { mountGuards, playSteps, preparePresentation, type Played } from "./presentation";
+import { mountGuards, mountPersona, playSteps, preparePresentation, type Played } from "./presentation";
+import { damagePulse } from "./persona-feedback";
 import {chooseMode,expanded,checkTiming,travelRate} from "./cinema";
 import {unitLines} from "./battle";
 import {restrained} from "./expansion-power";
@@ -2114,6 +2115,14 @@ function flipCheck(id: Seat, s: State, timing: ReturnType<typeof checkTiming>) {
     ],
     { delay, duration, fill: "backwards", easing: "cubic-bezier(.25,.65,.35,1)" },
   );
+  let announced = false;
+  const announce = () => {
+    if (!announced && card.isConnected && (game===s || waitingResult?.check===s) &&
+        s.check && info(s.check).trigger) {
+      announced = true;
+      cueSound("trigger");
+    }
+  };
   if (delay) {
     const arena = card.closest<HTMLElement>(".arena")!;
     const reveal = card.parentElement!;
@@ -2123,7 +2132,11 @@ function flipCheck(id: Seat, s: State, timing: ReturnType<typeof checkTiming>) {
     arena.classList.add("sixthPending");
     deck.classList.add("lastDeck");
     reveal.setAttribute("aria-hidden", "true");
+    const choices=arena.querySelectorAll<HTMLElement>(":is(.unit.target,.damageItem.payable,.actionBox,.targetLabel,.coach):not([inert])");
+    choices.forEach(node=>{node.inert=true});
+    cueSound("heartbeat");
     const release = () => {
+      choices.forEach(node=>{node.inert=false});
       arena.classList.remove("sixthPending");
       deck.classList.remove("lastDeck");
       reveal.removeAttribute("aria-hidden");
@@ -2132,14 +2145,28 @@ function flipCheck(id: Seat, s: State, timing: ReturnType<typeof checkTiming>) {
     const read = () => {
       if (!card.isConnected) return;
       if (Number(flip.currentTime) >= delay) deck.classList.remove("lastDeck");
-      if ((flip.effect?.getComputedTiming().progress ?? 0) >= .5) release();
+      if ((flip.effect?.getComputedTiming().progress ?? 0) >= .5) {
+        release();
+        announce();
+      }
       else raf = requestAnimationFrame(read);
     };
     raf = requestAnimationFrame(read);
-    const clear = () => { cancelAnimationFrame(raf); release(); };
+    const pauseHidden = () => { if(document.hidden) { announced=true; flip.cancel(); } };
+    document.addEventListener("visibilitychange",pauseHidden);
+    const clear = () => {
+      document.removeEventListener("visibilitychange",pauseHidden);
+      cancelAnimationFrame(raf);
+      release();
+    };
     void flip.finished.then(clear, clear);
   }
-  flip.onfinish=()=>{if(card.isConnected&&game===s&&s.check&&info(s.check).trigger)cueSound("trigger")};
+  // The movement watchdog can end a slow first paint by cancelling the
+  // animation. Its card still becomes visible. Superseded or hidden boards
+  // must stay silent.
+  void flip.finished.then(announce, () => {
+    if (!document.hidden && !card.closest(".moving")) announce();
+  });
   return flip;
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
@@ -2382,7 +2409,7 @@ function drawBoard(
         else pending(s, !!played);
       }
     };
-    if (previous && !undo && !guardDraft) feedback(previous, s);
+    if (previous && !undo && !guardDraft && !played?.shattered) feedback(previous, s);
     if (!animate) return after();
     void animate(tile, check)
       .catch((error) => console.error("Card animation failed", error))
@@ -2432,7 +2459,20 @@ function drawBoard(
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}
  ${!overlay ? panel(s) : ""}${zoneButtons(s)}${overlay}${aux}${powerPanel}${challenge !== undefined && !overlay && !zone ? challengeNotice() : ""}${abilityNotice(s, overlay)}</div>`;
-  mountGuards(root.querySelector(".arena")!, s);
+  const board=root.querySelector<HTMLElement>(".arena")!;
+  mountGuards(board, s);
+  mountPersona(board,s,undo?undefined:previous,speed,reduced);
+  if(played?.shattered && !reduced && s.winner!==undefined)
+    board.querySelector('[data-action="unit:'+(1-s.winner)+':1"] .physical')?.classList.add("spentGlass");
+  if(flipped && previous && !undo){
+    const pulse=damagePulse(previous,s);
+    if(pulse){
+      const slot=board.querySelectorAll<HTMLElement>(".damage.side"+pulse.seat+" .damageItem")[pulse.index];
+      slot?.classList.add("nextDamage");
+      if(!reduced)slot?.animate([{scale:"1"},{scale:"1.23",backgroundColor:"#ed5060aa"},{scale:"1"}],
+        {duration:440/speed,delay:timing.delay});
+    }
+  }
   picker?.restore(root);
   const strip = root.querySelector(".handStrip");
   if (strip) strip.scrollLeft = handScroll;
