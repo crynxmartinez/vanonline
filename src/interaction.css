@@ -1,9 +1,11 @@
 .arena .matchGear {
   position: absolute;
-  left: 7.65%;
-  top: 18.8%;
-  width: max(44px, 4.9cqw);
-  height: max(44px, 4.9cqw);
+  /* Center under Bind, in the gap above the player's portrait. */
+  left: 3.9%;
+  top: 78.75%;
+  translate: -50% -50%;
+  width: clamp(4.9cqw, 44px, 6.8cqw);
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
   border: 1px solid #63e6ff99;
@@ -131,11 +133,6 @@
   color: #ffd588;
 }
 @media (max-width: 960px) {
-  .arena .matchGear {
-    left: 7.3%;
-    width: 5.4cqw;
-    height: 5.4cqw;
-  }
   .arena .dialog button:not(.thumb):not(.pickCard) {
     min-height: 4.6cqw;
   }
