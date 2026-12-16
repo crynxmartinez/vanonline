@@ -51,6 +51,7 @@ import { info, number, serial, rules, type Card } from "./cards";
 import {
   actor,
   apply,
+  applyRecorded,
   legal,
   names,
   other,
@@ -806,7 +807,7 @@ function replay(r: Run, moments = false) {
   replayPoints.set(0, state);
   for (const [i, e] of r.events.entries()) {
     if (actor(state) !== e.seat) throw Error("Invalid recorded turn");
-    state = apply(state, e.move);
+    state = applyRecorded(state, e.move);
     if ((i + 1) % 16 === 0) replayPoints.set(i + 1, state);
   }
   playback = r;
@@ -829,7 +830,7 @@ function seek(next: number, autoplay=false) {
     state = game;
     start = frame;
   }
-  for (const e of playback.events.slice(start, n)) state = apply(state, e.move);
+  for (const e of playback.events.slice(start, n)) state = applyRecorded(state, e.move);
   const previous = autoplay && n === frame + 1 ? game : undefined;
   burst = previous ? publicEvents(previous,state,playback.events[n-1].move).map((e,i)=>({...e,seq:i+1})) : [];
   game = state;
@@ -2243,10 +2244,16 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
     );
     if (plan.steps.length) {
       const { played } = plan;
+      const arriving = plan.steps.some(step => step.kind === "ride" || step.kind === "call");
       const decision =
         online && s.phase !== "over" && !actor(s) && !automaticCheck(s);
+      // A placement decision belongs to the new board. Keep it out of the DOM
+      // until the card lands, and keep the live response window short.
+      if (decision && arriving && s.steps.length)
+        for (const step of plan.steps) step.ms = Math.min(step.ms, 680);
       if (
         decision &&
+        !arriving &&
         (s.steps.length || s.check || (frame && !frame.outcome))
       ) {
         drawBoard(s, previous, flipped, undo);
@@ -2273,7 +2280,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
         } else if (game === s || waitingResult?.check === s)
           drawBoard(s, previous, flipped, undo, played);
       };
-      if (decision) {
+      if (decision && !(arriving && s.steps.length)) {
         // The attacker's next battle controls are live beneath a disposable,
         // inert copy of the previous exchange. Any input dismisses the copy.
         let land: (() => void) | undefined;

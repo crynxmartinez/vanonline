@@ -247,6 +247,23 @@ it("groups one public grant then separates the next and ignores a replacement", 
   b.players[0].field[1]!.id = "replacement";
   expect(kinds(a, b)).not.toContain("source");
 });
+it("lands the summoned card once before presenting its on-place decision", () => {
+  const a = duel();
+  a.active = 0;
+  a.phase = "main";
+  const p = a.players[0];
+  p.damage = p.deck.splice(0, 2).map(c => ({ ...c, up: true }));
+  p.hand.push({ id: "new-ally", key: 2 });
+  const move = { kind: "deploy", id: "new-ally", slot: 2 } as const;
+  const b = apply(a, move);
+  expect(b.steps[0]?.kind).toBe("retire");
+  for (const mode of presentations) {
+    const result = plan(a, b, move, mode);
+    expect(result.steps.map(s => s.kind)).toContain("call");
+    expect(result.played.owned.has(move.id)).toBe(true);
+    expect(plan(b, b, move, mode, []).steps.map(s => s.kind)).not.toContain("call");
+  }
+});
 it("distinguishes a public hand ride without transmitting the hidden index or identity", () => {
   const a = duel();
   a.active = 0;

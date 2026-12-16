@@ -1,5 +1,7 @@
 import "./test-support/mechanics";
 import { it, expect } from "vitest";
+import { cards } from "./cards";
+import { automaticCheck } from "./match";
 import {
   duel,
   guard,
@@ -8,7 +10,7 @@ import {
   play,
   scene,
 } from "./test-support/battle-scene";
-import { apply, legal, type State } from "./game";
+import { apply, applyRecorded, legal, type State } from "./game";
 import { project } from "../server/projection";
 import { publicEvents } from "./events";
 import { presentations } from "./cinema";
@@ -36,6 +38,27 @@ const check = (key = 53, n = 5, critical = 1, opponent = 0) => {
   return play(s, strike(), pass, reveal);
 };
 const facts = (a: State, b: State) => personaFeedback(a, b, cardMotions(a, b));
+
+it.each(["Critical", "Stand", "Draw"])("collects lethal %s without resolving bonuses", (kind) => {
+  const key = Number(Object.keys(cards).find(k => cards[+k].trigger === kind));
+  const s = check(key, 5, 2);
+  expect(legal(s)).toEqual([collect]);
+  expect(automaticCheck(s)).toEqual(collect);
+  expect(() => apply(s, power)).toThrow("Illegal move");
+  const end = apply(s, collect);
+  expect(end.players[0].field).toEqual(s.players[0].field);
+  expect(end.players[0].hand).toEqual(s.players[0].hand);
+  expect(end.players[0].damage.at(-1)?.id).toBe("sixth");
+  expect(end.reason).toBe("Six damage.");
+  expect(end.winner).toBe(1);
+  expect(legal(check(key, 4, 2))).toContainEqual(power);
+  const recorded = applyRecorded(s, power);
+  const effect = kind === "Draw" ? { kind: "drawTrigger" } as const
+    : kind === "Stand" ? { kind: "stand", slot: 1 } as const
+    : { kind: "critical", slot: 1 } as const;
+  expect(applyRecorded(recorded, effect).winner).toBe(1);
+  expect(applyRecorded(s, collect)).toEqual(end);
+});
 
 it("repairs exactly once on a real sixth Heal for both seats and collects once", () => {
   const a = apply(check(), power),

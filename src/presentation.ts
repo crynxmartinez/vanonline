@@ -17,7 +17,7 @@ import { shieldLines } from "./battle";
 import { guardianCards } from "./match";
 import { powerChanges, slotX, slotY } from "./combat-ui";
 import type { PublicEvent } from "./events";
-import { actor, other, type State, type Seat } from "./game";
+import { actor, other, power, type State, type Seat } from "./game";
 import { lift } from "./skill-motion";
 import { artwork, short, sample } from "./visuals";
 import "./presentation.css";
@@ -390,7 +390,7 @@ export function preparePresentation(
   events: PublicEvent[],
   speed: number,
   reduced: boolean,
-  tile: (c: Card) => string,
+  tile: (c: Card, view?: "field") => string,
   mode: Presentation = "Standard",
 ) {
   reduced ||= mode === "Reduced Motion";
@@ -680,15 +680,66 @@ export function preparePresentation(
       );
     });
   }
+  // Stage the committed card inside the same circle as the final board. Measuring
+  // its field tile also works for empty circles, which have no previous anchor.
+  function stageUnit(seat: Seat, slot: number, delay: number) {
+    const circle = unit(seat, slot);
+    const card = after.players[seat].field[slot];
+    if (!circle || !card) return;
+    circle.classList.add("spotlit");
+    circle.replaceChildren();
+    const physical = tag(circle, card.rest ? "physical rest" : "physical");
+    physical.innerHTML = tile(card, "field");
+    tag(circle, "unitName", short(card));
+    const total = document.createElement("strong");
+    total.textContent = number(power(after, seat, slot));
+    const role = document.createElement("em");
+    role.textContent = slot === 1 ? "P" : "A";
+    circle.append(total, role);
+    if (!reduced) {
+      for (const child of circle.children)
+        child.animate([{ opacity: 0 }, { opacity: 1 }], {
+          delay, duration: 65 / speed, fill: "backwards",
+        });
+    }
+  }
+  function calls() {
+    const arrivals = travel.filter(m => m.kind === "call" && m.face && !played.owned.has(m.id));
+    if (!arrivals.length) return;
+    for (const m of arrivals) played.owned.add(m.id);
+    step("call", (long ? 780 : 510) + 90 * (arrivals.length - 1), ms => {
+      const stagger = ms * 90 / ((long ? 780 : 510) + 90 * (arrivals.length - 1));
+      const flight = (ms - stagger * (arrivals.length - 1)) * .68;
+      status("Call · " + arrivals.map(m => short(m.face!)).join(" · "));
+      arrivals.forEach((m, i) => {
+        const from = anchor(arena, m.from, m.id);
+        if (m.from.zone === "hand" && !m.from.seat)
+          from.node?.classList.add("inTransit");
+        const delay = stagger * i;
+        stageUnit(m.to.seat, m.to.index, delay + flight * .89);
+        if (reduced) return;
+        const dest = anchor(arena, m.to, m.id);
+        const animation = fly(arena, m, from, dest, delay, tile);
+        animation.effect?.updateTiming({ duration: flight });
+        const card = (animation.effect as KeyframeEffect).target;
+        card?.animate([{ opacity: 1 }, { opacity: 0 }], {
+          delay: delay + flight * .93, duration: flight * .07, fill: "forwards",
+        });
+        dest.node?.animate([{ filter: "brightness(1.65)" }, { filter: "none" }], {
+          delay: delay + flight, duration: ms - delay - flight,
+        });
+      });
+    });
+  }
   function ride() {
     const m = travel.find((t) =>
       ["ride", "persona", "stride"].includes(t.kind),
     );
-    if (!m?.face || !long) return;
+    if (!m?.face) return;
     const who = m.to.seat,
       card = m.face;
     const grade = info(card).grade,
-      span = rideTime(grade, m.kind);
+      span = long ? rideTime(grade, m.kind) : 610;
     const old = travel.find(
       (t) =>
         t.from.zone === "field" &&
@@ -707,11 +758,8 @@ export function preparePresentation(
     const full = span >= 2500;
     step("ride", span, (ms) => {
       subject(card.key);
-      const origin = anchor(arena, m.from, m.id),
-        end = anchor(arena, m.to, m.id);
-      const focus = unit(who, 1);
-      focus?.classList.add("spotlit");
-      if (old) {
+      const origin = anchor(arena, m.from, m.id);
+      if (old && !reduced) {
         const outgoing = fly(
           arena,
           old,
@@ -721,18 +769,20 @@ export function preparePresentation(
           tile,
         );
         outgoing.effect?.updateTiming({ duration: ms * 0.25 });
-        focus?.classList.add("spentGuard");
       }
       if (m.from.zone === "hand" && !who)
         origin.node?.classList.add("inTransit");
-      const center = {
-        x: arena.clientWidth * 0.5,
-        y: arena.clientHeight * 0.43,
-        width: arena.clientWidth * (full ? 0.21 : 0.106),
-        angle: 0,
-      };
+      stageUnit(who, 1, ms * .8);
+      status(label + " · G" + grade + " · " + (m.from.zone === "ride" ? "Ride Deck" : m.from.zone) +
+        (old?.to.zone === "soul" ? " · Previous → Soul" : ""));
+      if (reduced) return;
+      const end = anchor(arena, m.to, m.id);
+      const width = Math.min(arena.clientWidth * (full ? .19 : .106),
+        Math.min(end.y, arena.clientHeight - end.y) * 1.28);
       const reveal = tag(arena, "rideArt " + m.kind + " grade" + grade);
-      reveal.style.width = center.width + "px";
+      reveal.style.left = end.x + "px";
+      reveal.style.top = end.y + "px";
+      reveal.style.width = width + "px";
       reveal.innerHTML = artwork("card-" + card.key, tile(card));
       if (m.kind === "persona" && old?.face) {
         const echo = tag(reveal, "echo");
@@ -748,39 +798,18 @@ export function preparePresentation(
         );
       }
       tag(reveal, "rideName", short(card));
-      status(
-        label +
-          " · G" +
-          grade +
-          " · " +
-          (m.from.zone === "ride" ? "Ride Deck" : m.from.zone) +
-          (old?.to.zone === "soul" ? " · Previous → Soul" : ""),
-      );
-      const edge = (a: typeof center) => ({
-        translate: a.x - center.x + "px " + (a.y - center.y) + "px",
-        scale: String(a.width / center.width),
-      });
-      motion(
-        reveal,
-        [
-          {
-            ...edge(origin),
-            opacity: 0,
-            rotate: m.from.hidden ? "y 90deg" : "0deg",
-          },
-          {
-            translate: "0 0",
-            scale: "1",
-            opacity: 1,
-            rotate: "0deg",
-            offset: 0.25,
-          },
-          { translate: "0 0", scale: "1.035", offset: 0.76 },
-          { ...edge(end), opacity: 1 },
-        ],
-        ms,
-        "forwards",
-      );
+      const landed = `scale(${end.width / width}) rotate(${end.angle}deg)`;
+      // Keep centering outside scale/rotation, and leave time at the exact
+      // destination before the old arena is replaced by the interactive one.
+      reveal.animate([
+        { transform: `translate(${origin.x-end.x}px,${origin.y-end.y}px) scale(${origin.width/width}) rotateY(${m.from.hidden ? 90 : 0}deg)`,
+          opacity: 0, easing: "ease-out" },
+        { transform: "scale(1)", opacity: 1, offset: .30 },
+        { transform: "scale(1.025)", opacity: 1, offset: .60, easing: "ease-in-out" },
+        { transform: landed, opacity: 1, offset: .81 },
+        { transform: landed, opacity: 0, offset: .89 },
+        { transform: landed, opacity: 0 },
+      ], { duration: ms, fill: "forwards" });
     });
   }
   function costs() {
@@ -1394,6 +1423,7 @@ export function preparePresentation(
   const rest = steps.splice(costIndex);
   costs();
   ride();
+  calls();
   steps.push(...rest);
   const { repair, landing, defeated } = feedback;
   if (repair) {
@@ -1503,6 +1533,7 @@ const descriptions: Record<string, string> = {
   status: "Update effects",
   energy: "Resolve skill",
   ride: "New Persona enters",
+  call: "Ally enters the field",
   final: "Match decided",
   sixth: "Sixth damage lands",
   repair: "Heal prevented sixth damage",
@@ -1523,7 +1554,7 @@ export function playSteps(
   const learning = opts.mode === "Learning",
     manual = learning && opts.manual && opts.offline;
   const queue = steps.filter((s) =>
-    ["source", "cost", "power", "ride", "status"].includes(s.kind),
+    ["source", "cost", "power", "ride", "call", "status"].includes(s.kind),
   );
   const rail = queue.length > 1 ? tag(arena, "resolutionList") : null;
   const helper = learning ? tag(arena, "learnBeat") : null;
@@ -1653,7 +1684,7 @@ export function playSteps(
         clash ||
         fast ||
         manual ||
-        ["sixth", "repair", "final"].includes(step.kind)
+        ["sixth", "repair", "final", "ride", "call"].includes(step.kind)
       )
         deadline = performance.now();
       if (clash && !manual) {

@@ -67,6 +67,18 @@ window.qaStart=(name,speed=1,reduced=false)=>{
  if(name==="paid"){
   a=qaPractice(4,8);m=legal(a).find(m=>m.kind==="skill"&&m.effect==="ignite");b=apply(a,m);
  }
+ if(name==="summon"||name==="peekCall"){
+  a=duel();a.active=0;a.phase="main";
+  const owner=a.players[0];
+  owner.damage=owner.deck.splice(0,2).map(c=>({...c,up:true}));
+  owner.hand.push({id:"caller",key:name==="peekCall"?7:2});
+  m={kind:"deploy",id:"caller",slot:2};b=apply(a,m);
+ }
+ if(name==="deckRide"){
+  a=duel();a.active=0;a.phase="ride";
+  a.players[0].field[1]=qaReady({id:"g0",key:3});
+  m={kind:"ride",id:"private-0"};b=apply(a,m);
+ }
  if(name==="ride"){
   a=duel();a.active=0;a.phase="ride";a.players[0].field[1]=qaReady({id:"g2",key:2});a.players[0].hand.push({id:"rider",key:1});
   m={kind:"handRide",id:"rider"};b=apply(a,m);
@@ -75,8 +87,9 @@ window.qaStart=(name,speed=1,reduced=false)=>{
   const s=duel();s.players[0].field[0]=qaReady({id:"ally",key:42});
   a=testPlay(s,testStrike(0,name==="hit"?1:0));m=testPass;b=apply(a,m);
  }
- if(name==="finish"||name==="survive"||name==="ordinary"){
+ if(name==="lastCritical"||name==="finish"||name==="survive"||name==="ordinary"){
   const s=duel();s.players[0].damage=Array.from({length:name==="ordinary"?4:5},(_,i)=>({key:42,id:"old-"+i,up:true}));s.players[0].deck.push({key:name==="survive"?53:42,id:"last"});
+  if(name==="lastCritical")s.players[0].deck.push({key:12,id:"lethal"});
   a=testPlay(s,testStrike(),testPass);m={kind:"reveal"};b=apply(a,m);
  }
  data.prefs.mute=true; data.prefs.shake=false;
@@ -122,6 +135,73 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     });
     await p.goto("http://127.0.0.1:5237");
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
+    if (process.argv.includes("arrivals")) {
+      // This page belongs to the disposable browser context above.
+      await p.evaluate(async () => {
+        const {fresh} = await import("/src/records.ts");
+        localStorage.setItem("vanonline.local.1", JSON.stringify({...fresh(),equipped:"starter1"}));
+      });
+      await p.reload();
+      await p.waitForSelector('[data-ui="Home"]');
+      const line = () => p.locator(".fan .picture").evaluateAll(cards=>cards.map(c=>c.getAttribute("aria-label").split(", grade")[0]));
+      const expected = await p.evaluate(async () => {
+        const {cards} = await import("/src/cards.ts");
+        return [14,4,48].map(k=>cards[k].name);
+      });
+      assert.deepEqual(await line(), expected);
+      await p.locator('[data-ui="Home"]').first().tap();
+      await p.waitForSelector(".screenHome");
+      assert.deepEqual(await line(), expected);
+      await p.evaluate(()=>Promise.all([...document.querySelectorAll(".fan img")].map(i=>i.decode())));
+      await p.waitForTimeout(300);
+      await p.screenshot({path:dir+"/home-ride-line.png"});
+      const start = (name) => p.evaluate(n => {
+        qaMode("Cinematic"); qaStart(n); qaPlay();
+      }, name);
+      for (const [width, height] of [[844,390],[667,375],[1440,810]]) {
+        await p.setViewportSize({width,height});
+        await start("ride");
+        await p.waitForSelector(".rideArt");
+        const delta = await p.evaluate(() => {
+          const el = document.querySelector(".rideArt");
+          const motion = el.getAnimations()[0];
+          motion.pause();
+          const box = document.querySelector('[data-action="unit:0:1"]').getBoundingClientRect();
+          return [.5,.99].map(t=>{
+            motion.currentTime = motion.effect.getTiming().duration*t;
+            const rect = el.getBoundingClientRect();
+            return Math.round(Math.hypot(rect.x+rect.width/2-box.x-box.width/2,rect.y+rect.height/2-box.y-box.height/2));
+          });
+        });
+        console.log("ride center and landing distances (px)",width,delta);
+        assert.ok(delta.every(d=>d<4));
+        await p.screenshot({path:dir+"/ride-land-"+width+".png"});
+        await start("summon");
+        await p.waitForSelector('[data-beat="call"]');
+        assert.equal(await p.locator('[data-action="resolve"]:visible,.shade:visible,.skillCue:visible').count(),0);
+        await p.waitForSelector('[data-action="resolve"]:visible');
+        assert.equal(await p.locator(".cardFlight").count(),0);
+        assert.equal(await p.locator('[data-action="unit:0:2"] .physical:visible').count(),1);
+        await p.screenshot({path:dir+"/summon-prompt-"+width+".png"});
+      }
+      await start("peekCall");
+      await p.waitForSelector('[data-beat="call"] .cardFlight');
+      assert.equal(await p.locator(".shade:visible").count(),0);
+      await p.waitForSelector(".shade:visible");
+      assert.equal(await p.locator(".cardFlight").count(),0);
+      assert.ok(await p.locator('[data-action="unit:0:2"] .physical').count());
+      await start("deckRide");
+      await p.waitForSelector(".rideArt.grade1");
+      await p.waitForFunction(()=>!document.querySelector(".rideArt"));
+      assert.equal(await p.locator('[data-action="unit:0:1"] .frameGrade').innerText(),"1");
+      await start("lastCritical");
+      await p.waitForFunction(()=>document.querySelector(".reveal") && !document.querySelector(".sixthPending"));
+      assert.match(await p.locator(".reveal").innerText(),/critical/i);
+      assert.equal(await p.locator('[data-action^="trigger:"],.unit.target').count(),0);
+      await p.waitForFunction(()=>qaState()[0]==="over",undefined,{timeout:10000});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     const before = process.argv.includes("before");
     if(before)throw Error("The archived baseline belongs to the pre-change checkout. Run approval for current evidence.");
     if(process.argv.includes("persona")){

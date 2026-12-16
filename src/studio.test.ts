@@ -5,6 +5,7 @@ import { CardPicker, groups } from "./picker";
 import {
   keys,
   cover,
+  showcase,
   propose,
   review,
   History,
@@ -153,6 +154,11 @@ describe("Visual choices", () => {
   );
 });
 describe("Deck workshop", () => {
+  it("shows the equipped Ride 2, 3 and 1 regardless of the deck cover", () => {
+    for (const d of builtins)
+      expect(showcase({ ...d, cover: d.ride[0] })).toEqual([d.ride[2], d.ride[3], d.ride[1]]);
+    expect(showcase({ ...builtins[0], ride: [3, 42, 17, 1] })).toEqual([17, 1, 42]);
+  });
   it("supports mixed clans and rejects the wrong nation, wrong grade and combined name excess", () => {
     const deck = structuredClone(builtins[0]);
     const mix = propose(deck, "Main", 26, 21).next!;

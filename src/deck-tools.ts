@@ -16,6 +16,13 @@ export function cover(d: Deck) {
       ? d.ride[3]
       : (options[0] ?? 0);
 }
+// The lobby follows the ride line even when the player sets a custom deck cover.
+export function showcase(d: Deck) {
+  return [2, 3, 1].map(grade => {
+    const key = d.ride[grade];
+    return cards[key]?.grade === grade ? key : builtins[0].ride[grade];
+  });
+}
 export function quantity(d: Deck, slot: string, k: number) {
   if (slot === "Main") return d.units.find(([id]) => id === k)?.[1] ?? 0;
   if (slot === "G") return d.g.filter((id) => id === k).length;

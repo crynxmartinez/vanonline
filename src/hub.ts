@@ -58,7 +58,7 @@ import "./studio.css";
 import "./player.css";
 import { playerStats, recordModes, validPlayerName, type RecordMode } from "./player";
 import { Studio } from "./studio";
-import { cover } from "./deck-tools";
+import { cover, showcase } from "./deck-tools";
 
 export const root = document.querySelector<HTMLElement>("#app")!;
 let readFailed = false;
@@ -344,20 +344,21 @@ const defaultDeck = () => byId(studio.fight);
 const opponent = () => opponents[selection];
 const style = (k: number) =>
   k === 4 ? "fire" : k === 9 ? "void" : k === 42 ? "leaf" : "";
-function hero(key: number, tag: string) {
-  return `<div class="hero ${style(key)}">${crest(key, tag)}<div class="fan">${[2, key, 42].map((key) => face(key)).join("")}</div></div>`;
+function hero(deck: Deck, tag: string) {
+  const line = showcase(deck);
+  return `<div class="hero ${style(line[1])}">${crest(line[1], tag)}<div class="fan">${line.map(key => face(key)).join("")}</div></div>`;
 }
 function lobby() {
+  const d = equipped();
   if (page === "Title")
     return (
       horizon() +
-      hero(1, "title") +
+      hero(d, "title") +
       `<div class="welcome">${titleLogo}${btn("Home", "▷ &nbsp; Tap to Start", "cta")}<small>Online PvP &nbsp; / &nbsp; Offline play &nbsp; / &nbsp; v1.5</small></div>`
     );
-  const d = equipped();
   return (
     horizon() +
-    hero(deckArt(d), "home") +
+    hero(d, "home") +
     nameBar() +
     `<div class="welcome homePanel" style="--nation:${({ "Dragon Empire": "#ff8056", "Keter Sanctuary": "#ffda78", "Dark States": "#c796ff", Stoicheia: "#77ffbd", "Lyrical Monasterio": "#ffaadd" } as Record<string, string>)[d.nation] ?? "#5cecff"}">${titleLogo}<small>${esc(d.nation)} · ${esc(d.name)}</small>
  ${hasOnlineMatch()?btn("online","Resume online match","cta"):""}

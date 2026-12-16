@@ -1,5 +1,5 @@
 import { rules } from "./legacy";
-import { actor, apply, type Move, type State } from "./game";
+import { actor, applyRecorded, type Move, type State } from "./game";
 import { newMatch } from "./session";
 import { builtins, type Deck } from "./workshop";
 import { GuardDraft } from "./match";
@@ -280,7 +280,7 @@ export function reconstruct(r: Run, count = r.events.length) {
   let s = newMatch(r.setup).state;
   for (const e of r.events.slice(0, count)) {
     if (actor(s) !== e.seat) throw Error("Invalid recorded turn");
-    s = apply(s, e.move);
+    s = applyRecorded(s, e.move);
   }
   return s;
 }

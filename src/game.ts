@@ -311,7 +311,14 @@ export function opening(team: Team, seed: number, lists?: [Deck, Deck]) {
 }
 // Only the server can determine all choices when a browser has a masked board.
 export const onlineMoves = new WeakMap<State, Move[]>();
+function lethalCheck(s: State) {
+  return s.phase === "damage" && s.check && info(s.check).trigger !== "Heal" &&
+    s.players[actor(s)].damage.length >= 5;
+}
 export function legal(s: State): Move[] {
+  return availableMoves(s, false);
+}
+function availableMoves(s: State, replayBonus: boolean): Move[] {
   const supplied = onlineMoves.get(s);
   if (supplied) return supplied;
   const id = actor(s),
@@ -405,6 +412,8 @@ export function legal(s: State): Move[] {
     case "damage":
     case "drive": {
       if (!s.check) return [{ kind: "reveal" }];
+      // Still reveal and collect the card, but a sixth non-Heal cannot save this player.
+      if (!replayBonus && lethalCheck(s)) return [{ kind: "collect" }];
       const trigger = info(s.check).trigger;
       if (trigger === "Front") return [{ kind: "collect" }];
       if (trigger && !s.secondary)
@@ -559,7 +568,7 @@ function collect(s: State) {
     p = s.players[id],
     a = s.attack!,
     c = s.check!;
-  if (info(c).trigger === "Front")
+  if (info(c).trigger === "Front" && !lethalCheck(s))
     for (const u of p.field.slice(0, 3))
       if (u) grant(u, rules.trigger, c, "Front trigger");
   s.check = undefined;
@@ -829,6 +838,14 @@ function resolveStep(
 }
 
 export function apply(old: State, m: Move): State {
+  return applyMove(old, m, false);
+}
+// Older recordings include choices after a lethal reveal. Validate those
+// choices against the original trigger without offering them in a live match.
+export function applyRecorded(old: State, m: Move): State {
+  return applyMove(old, m, m.kind !== "collect" && !!lethalCheck(old));
+}
+function applyMove(old: State, m: Move, replayBonus: boolean): State {
   if (m.kind === "redraw") {
     const ids = m.ids;
     if (
@@ -838,7 +855,7 @@ export function apply(old: State, m: Move): State {
       !ids.every((id) => old.players[actor(old)].hand.some((c) => c.id === id))
     )
       throw Error("Invalid redraw");
-  } else if (!legal(old).some((x) => JSON.stringify(x) === JSON.stringify(m)))
+  } else if (!availableMoves(old, replayBonus).some((x) => JSON.stringify(x) === JSON.stringify(m)))
     throw Error("Illegal move");
   // Completed comparisons are append-only. Share their rows across replay frames.
   const s: State = structuredClone({ ...old, battles: undefined }),
