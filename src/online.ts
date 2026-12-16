@@ -39,7 +39,7 @@ export function matchmaking(
   decks: Deck[],
   equipped: string,
   profile: Profile,
-  show: (s: State, opponent: Profile) => void,
+  show: (s: State, opponent: Profile, matchId: string) => void,
   exit: () => void,
 ) {
   const session = token();
@@ -226,7 +226,7 @@ export function matchmaking(
         if (answer.status === "playing") {
           onlineMoves.set(answer.state, answer.moves);
           dialog.close();
-          show(answer.state, answer.opponent);
+          show(answer.state, answer.opponent, answer.match);
           updateTime();
         } else if (answer.status === "idle" && after) {
           if (after === "home") return close();

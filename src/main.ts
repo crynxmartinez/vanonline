@@ -53,6 +53,7 @@ import {
   type Seat,
 } from "./game";
 import { policy } from "./ai";
+import { recordOnlineResult } from "./player";
 import {
   mount,
   root,
@@ -372,7 +373,8 @@ let rivalArt = 1;
 function findMatch(decks: Deck[], selected: string) {
   if (online) return;
   resetMatch();
-  online = matchmaking(decks, selected, data.profile, (state, rival) => {
+  online = matchmaking(decks, selected, data.profile, (state, rival, matchId) => {
+    if (recordOnlineResult(data, matchId, state, rival.name)) save();
     const previous = game;
     resetUI();
     guardDraft = undefined;
@@ -991,7 +993,8 @@ function custom(key: string, s: State) {
 }
 function badge(s: State, id: Seat) {
   const p = s.players[id];
-  return `<div class="profile side${id}"><div class="portrait">${crest(id ? (online ? rivalArt : opponents[(run ?? playback)?.level ?? 1].art) : ((run ?? playback)?.profile.art ?? data.profile.art))}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status">${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}${online ? `<small data-clock="${id}">LIVE</small>` : `<small>${id ? "AI" : "OFFLINE"}</small>`}</div></div>`;
+  const art = id ? (online ? rivalArt : opponents[(run ?? playback)?.level ?? 1].art) : ((run ?? playback)?.profile.art ?? data.profile.art);
+  return `<div class="profile side${id}"><div class="portrait">${crest(art, id && !online ? undefined : "card-" + art)}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status">${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}${online ? `<small data-clock="${id}">LIVE</small>` : `<small>${id ? "AI" : "OFFLINE"}</small>`}</div></div>`;
 }
 function zoneButtons(s: State) {
   const p = s.players[0];

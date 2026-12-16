@@ -150,7 +150,7 @@ export function crest(key: number, artKey = "seal-" + key) {
           ? "M0 -96L90 68H-90Z"
           : "M0 -92L83 -43L83 43L0 92L-83 43L-83 -43Z";
   return `<span class="seal" style="--h:${h}" aria-hidden="true">${artwork(
-    artKey,
+    artKey.startsWith("profile-") ? "card-" + key : artKey,
     `<svg viewBox="-200 -200 400 400" fill="none">
  <g stroke="currentColor"><circle r="191" stroke-dasharray="1 6" stroke-width="5"/><circle r="184"/><circle r="176" stroke-width="3" stroke-dasharray="100 9 12 17"/><circle r="147" stroke-dasharray="3 8" stroke-width="8"/><circle r="135"/><circle r="115" stroke-width="2"/><path d="M0 -188L188 0 0 188 -188 0Z M-133 -133H133V133H-133Z" opacity=".6"/></g>
  <g transform="rotate(${(h % 17) - 9})">${blades}<path d="${core}" fill="#071941" stroke="white" stroke-width="3"/><path d="${core}" transform="scale(.85)" fill="currentColor"/><path d="${core}" transform="scale(.72)" fill="#03132f"/><path fill="#ffd784" d="M0 -60L12 -12L53 0L12 12L0 60L-12 12L-53 0L-12 -12Z"/><path fill="white" d="M0 -60V0H-53L-12 -12Z M53 0H0V60L12 12Z"/></g></svg>`,

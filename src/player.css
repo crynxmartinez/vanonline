@@ -1,0 +1,179 @@
+.screenPlayer .bodyGrid {
+  padding: 1.2cqw 3.3cqw;
+  gap: 2.2cqw;
+}
+.playerCard, .playerRecord {
+  display: flex;
+  flex-direction: column;
+}
+.playerCard {
+  flex: 0 0 29cqw;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: end;
+  border: 1px solid #4989b7;
+  background: #071632;
+}
+.playerCard > :is(.artLayer, .seal) {
+  position: absolute;
+  inset: 0;
+  height: 88%;
+  object-position: center 22%;
+  z-index: -1;
+}
+.playerInfo {
+  background: linear-gradient(transparent, #03132af5 45%);
+  padding: 6cqw 1.5cqw 1.1cqw;
+}
+.playerInfo small {
+  color: var(--ice);
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+.playerInfo h2 {
+  margin: .25cqw 0 .9cqw;
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+.playerInfo .key {
+  width: 100%;
+}
+.playerCard .playerDeck {
+  text-align: left;
+  justify-content: space-between;
+  clip-path: none;
+  min-height: 5.6cqw;
+}
+.playerDeck span, .recordList :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.playerDeck small {
+  display: block;
+  font-style: normal;
+  font-size: 1.35cqw;
+}
+.playerRecord {
+  flex: 1;
+  min-height: 0;
+}
+.recordHead, .recordHead > div, .recordStreak, .recordEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35cqw;
+}
+.recordHead {
+  min-height: 4.2cqw;
+}
+.recordHead h3 {
+  text-transform: uppercase;
+  font-style: italic;
+}
+.recordHead .key, .recordList .key {
+  font-size: 1.65cqw;
+  padding-inline: 1.35cqw;
+}
+.recordNumbers {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  margin-top: .8cqw;
+  border-top: 2px solid var(--ice);
+  background: linear-gradient(115deg, #10395d, #0e2244);
+  padding-block: 1cqw;
+  text-align: center;
+  font-size: 1.52cqw;
+  text-transform: uppercase;
+  color: #c6ddf9;
+}
+.recordNumbers div + div { border-left: 1px solid #36557b; }
+.recordNumbers b {
+  display: block;
+  color: white;
+  font: italic 800 3.75cqw/1 Bar, sans-serif;
+  margin-bottom: .3cqw;
+}
+.recordNumbers div:last-child b { color: var(--ice); }
+.playerRecord .win { color: #54f2bf; }
+.playerRecord .loss { color: #ff858b; }
+.recordStreak {
+  background: #04162ecc;
+  padding: .5cqw 1.8cqw;
+  margin-bottom: .65cqw;
+  font-size: 1.65cqw;
+  color: #b9cee6;
+}
+.recordStreak b { color: #ffdb7d; margin-left: .6cqw; }
+.recordEmpty {
+  flex: 1;
+  justify-content: center;
+  gap: 1.4cqw;
+  color: #b9cee6;
+  background: #091c3699;
+}
+.recordList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.recordList li {
+  display: grid;
+  grid-template-columns: 5.2cqw minmax(0,1fr) 6.2cqw 10cqw 9cqw;
+  gap: 1cqw;
+  align-items: center;
+  min-height: 5.25cqw;
+  padding-inline: 1cqw;
+  background: #06162fbb;
+  border-bottom: 1px solid #28425e;
+}
+.recordList b { text-transform: uppercase; font-style: italic; }
+.recordList .key { padding: 0; }
+.recordList strong {
+  font: 700 1.9cqw/1.1 Bar, sans-serif;
+  text-transform: none;
+  margin-bottom: .15cqw;
+}
+.recordList small { font-size: 1.42cqw; }
+.veil .profileName { white-space: nowrap; gap: 1.3cqw; }
+#profileError { color: #ffafaa; }
+.veil .avatars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: .65cqw;
+  margin: 1cqw auto;
+  max-width: 34cqw;
+}
+.avatars .key {
+  padding: .35cqw;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.avatars .artLayer {
+  border-radius: 50%;
+  object-position: 50% 22%;
+  transform: scale(1.35);
+  transform-origin: center 30%;
+}
+.avatars .key.current, .avatars .key:focus-visible {
+  position: relative;
+  outline: 2px solid var(--ice);
+  outline-offset: -2px;
+}
+.avatars .key.current::after {
+  content: "✓";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding-inline: .45cqw;
+  color: #011426;
+  background: var(--ice);
+}
+:is(.identity, .versus, .profile) .seal .artLayer {
+  object-position: 50% 20%;
+  border-radius: 50%;
+}

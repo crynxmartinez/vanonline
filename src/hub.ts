@@ -54,6 +54,8 @@ import {
 } from "./visuals";
 import "./skyline.css";
 import "./studio.css";
+import "./player.css";
+import { playerStats, recordModes, validPlayerName, type RecordMode } from "./player";
 import { Studio } from "./studio";
 import { cover } from "./deck-tools";
 
@@ -125,13 +127,13 @@ export function sound(frequency = 650) {
     console.warn("Local audio is unavailable");
   }
 }
-const tabs = ["Home", "Fight", "Decks", "Cards", "History", "Settings"];
+const tabs = ["Home", "Fight", "Decks", "Cards", "Player", "Settings"];
 const icons = [
   "gem",
   "swords",
   "layers",
   "book-open",
-  "scroll-text",
+  "users",
   "square-arrow-up",
 ];
 export const btn = (id: string, content: string, cls = "", disabled = false) =>
@@ -451,6 +453,47 @@ function academy() {
     "",
   );
 }
+let recordMode: RecordMode = "All";
+function playerPage() {
+  const stats = playerStats(data, recordMode);
+  const deck = equipped();
+  const art = data.profile.art;
+  const filters = recordModes.map((mode) =>
+    `<button type="button" class="key${mode === recordMode ? " current" : ""}" data-ui="record:${mode}" aria-pressed="${mode === recordMode}">${mode}</button>`
+  ).join("");
+  const recent = stats.recent.map((m) =>
+    `<li><b class="${m.won ? "win" : "loss"}">${m.won ? "Win" : "Loss"}</b>
+      <div><strong>${esc(m.opponent)}</strong><small>${m.mode}${m.deck ? " · " + esc(m.deck) : ""}</small></div>
+      <small>Turn ${esc(m.turn)}</small>
+      <small>${new Date(m.finished).toLocaleDateString(undefined, {month:"short",day:"numeric",year:"numeric"})}</small>
+      ${m.replay === undefined ? "" : btn("watch:" + m.replay, "▷ Replay", "flat")}</li>`
+  ).join("");
+  const start = recordMode === "Campaign" ? btn("Campaign", "Open campaign") : btn("Fight", "Find a fight");
+  return view("Player", "Saved on this device", `
+    <section class="playerCard">
+      ${artwork("card-" + art, crest(art))}
+      <div class="playerInfo">
+        <small>${esc(campaignTitle())}</small>
+        <h2>${esc(data.profile.name)}</h2>
+        ${btn("profile", "Edit profile", "cta")}
+      </div>
+      ${btn("Decks", `<span><small>Equipped deck</small>${esc(deck.name)}</span> ›`, "playerDeck")}
+    </section>
+    <section class="playerRecord" aria-label="Match record">
+      <div class="recordHead"><h3>Match record</h3><div role="group" aria-label="Filter matches">${filters}</div></div>
+      <div class="recordNumbers" aria-live="polite">
+        <div><b>${stats.played}</b>Played</div>
+        <div><b class="win">${stats.wins}</b>Wins</div>
+        <div><b class="loss">${stats.losses}</b>Losses</div>
+        <div><b>${stats.rate === null ? "—" : stats.rate + "%"}</b>Win rate</div>
+      </div>
+      <div class="recordStreak"><span>Win streak <b>${stats.streak}</b></span><span>Best streak <b>${stats.best}</b></span></div>
+      <div class="recordHead"><h3>Recent matches</h3>${recordMode === "PvP" ? "<small>Results only</small>" : ""}</div>
+      ${recent ? `<ol class="recordList" aria-label="Recent matches" tabindex="0">${recent}</ol>` :
+        `<div class="recordEmpty">No ${recordMode === "All" ? "" : recordMode + " "}matches yet. ${start}</div>`}
+    </section>`, "Player", btn("History", ico("scroll-text") + "Fight history ›"));
+}
+
 function historyPage() {
   const summary = statistics(data.history, group);
   const tools =
@@ -497,7 +540,7 @@ function historyPage() {
     "Fight history",
     "Local replays",
     `<div class="history">${tools}<div class="entryRow"><small>Result</small><small>Opponent</small><small>Your deck</small><small>Date</small><small>Turns</small><small>Length</small></div>${rows || "<p>No matches here yet. " + btn("Fight", "Choose a fight", "cta") + "</p>"}</div>`,
-    page,
+    "Player",
     select(
       "Show",
       "history",
@@ -562,12 +605,17 @@ function popup() {
         <p><b>Battle</b> · Grade 3 starts at ${rules.base3}K. Triggers give +${rules.trigger}K. A qualifying Persona Ride draws one card.</p>
         <p>Ignore Limit Break and Generation Break thresholds. Pay costs and meet other conditions. Over Triggers, Energy skills and Imaginary Gift skills are excluded.</p>`;
       break;
-    case "Profile":
+    case "Profile": {
+      const options = [...new Set([data.profile.art, deckArt(equipped()), 1, 42, 4, 9, 47, 3002, 4001, 4008, 5009, 7001])].slice(0, 10);
       content =
-        input(data.profile.name) +
-        `<div class="avatars">${[1, 42, 4, 9, 47].map((k) => btn("art:" + k, crest(k), selectedArt === k ? "current" : "")).join("")}</div>` +
-        btn("profileSave", "Save", "cta");
+        `<label class="profileName" for="name">Display name ${input(data.profile.name)}</label>
+         <div id="profileError" role="alert"></div>
+         <div class="avatars" role="group" aria-label="Choose a portrait">${options.map((k) =>
+           `<button type="button" class="key${selectedArt === k ? " current" : ""}" data-ui="art:${k}" aria-label="${esc(info(sample(k)).name)}" aria-pressed="${selectedArt === k}">${artwork("card-" + k, crest(k), true)}</button>`
+         ).join("")}</div>` +
+        btn("profileSave", "Save profile", "cta");
       break;
+    }
     case "Delete replay?":
       content = btn("removeReplay", "Delete result and replay", "danger");
       break;
@@ -637,6 +685,8 @@ function paint() {
               ? library()
               : page === "Detail"
                 ? details()
+                : page === "Player"
+                  ? playerPage()
                 : page === "History"
                   ? historyPage()
                   : page === "Settings"
@@ -712,11 +762,6 @@ function training(index: number, guided: boolean, key?: number) {
   root.className = "";
   hooks.training(index, guided, key);
 }
-function nameInput() {
-  const name = root.querySelector<HTMLInputElement>("#name")!.value.trim();
-  if (!name) throw Error("Enter a name first.");
-  return name;
-}
 function back(): void {
   if (modal) return pop("");
   if (settingsBack) {
@@ -735,6 +780,7 @@ function back(): void {
     (
       {
         Home: "Title",
+        History: "Player",
         Setup: "Fight",
         Practice: "Fight",
         Challenges: "Fight",
@@ -826,6 +872,12 @@ function handle(id: string) {
       return pop("");
     case "back":
       return back();
+    case "History":
+      historyScroll = 0;
+      return go("History");
+    case "record":
+      recordMode = recordModes.find((mode) => mode === v) ?? "All";
+      return paint();
     case "profile":
       selectedArt = data.profile.art;
       return pop("Profile");
@@ -833,14 +885,28 @@ function handle(id: string) {
       selectedArt = i;
       root
         .querySelectorAll('[data-ui^="art:"]')
-        .forEach((el) =>
-          el.classList.toggle("current", el.getAttribute("data-ui") === id),
-        );
+        .forEach((el) => {
+          const active = el.getAttribute("data-ui") === id;
+          el.classList.toggle("current", active);
+          el.setAttribute("aria-pressed", String(active));
+        });
       return;
-    case "profileSave":
-      data.profile = { name: nameInput(), art: selectedArt };
-      modal = "";
-      break;
+    case "profileSave": {
+      const input = root.querySelector<HTMLInputElement>("#name")!;
+      const name = input.value.trim();
+      if (!validPlayerName(name)) {
+        root.querySelector("#profileError")!.textContent = "Use 1–24 characters. Leave out <, > and &.";
+        input.focus();
+        return;
+      }
+      const previous = data.profile;
+      data.profile = { name, art: selectedArt };
+      if (!save()) {
+        data.profile = previous;
+        return;
+      }
+      return pop("");
+    }
     case "mute":
       data.prefs.mute = !data.prefs.mute;
       break;
@@ -1001,6 +1067,8 @@ export function mount(h: Hooks) {
   });
   root.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;
+    if (modal === "Profile" && el.id === "name" && validPlayerName(el.value))
+      root.querySelector("#profileError")!.textContent = "";
     if (page === "Decks") return studio.input(el);
     if (el.id === "search") {
       filters.search = el.value;

@@ -105,6 +105,14 @@ export type Data = {
   lessons: number[];
   active?: Run;
   history: Run[];
+  onlineResults?: OnlineResult[];
+};
+export type OnlineResult = {
+  id: string;
+  opponent: string;
+  won: boolean;
+  turn: number;
+  finished: number;
 };
 export function fresh(): Data {
   return {
@@ -189,7 +197,8 @@ export function loadData(
     !d.prefs ||
     !Array.isArray(d.lessons) ||
     !Array.isArray(d.decks) ||
-    !Array.isArray(d.history)
+    !Array.isArray(d.history) ||
+    (d.onlineResults !== undefined && !Array.isArray(d.onlineResults))
   )
     throw Error("Unrecognized save version");
   const ids = new Set(builtins.map((x) => x.id));
