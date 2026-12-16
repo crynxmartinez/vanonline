@@ -515,11 +515,48 @@ small .frameTrigger {
   line-height: 1.1;
   color: var(--gold);
 }
-.resolving > div {
+/* Anchor the decisions to the footer. Long card names must grow up into
+   the prompt area without shrinking the controls or covering the Log button. */
+.controls .resolving:has(.mini) {
+  position: absolute;
+  inset: auto 0 0;
+  height: auto;
+  gap: 0;
+  pointer-events: none;
+}
+.resolving:has(.mini) > :is(small, strong) {
   width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding: 0.2cqw 0.5cqw;
+  background: #09152af5;
+}
+.resolving:has(.mini) > small {
+  border-top: 1px solid #437093;
+  border-radius: 0.55cqw 0.55cqw 0 0;
+  font-size: max(11px, 1.25cqw);
+}
+.resolving:has(.mini) > strong {
+  font-size: max(12px, 1.55cqw);
+  padding-bottom: 0.4cqw;
+}
+.resolving > div:empty {
+  display: none;
+}
+.resolving > div,
+.resolving > .mini {
+  margin-left: auto;
+  width: calc(77% - 0.7cqw);
+  height: max(44px, 3cqw);
+  gap: 0.48cqw;
+  pointer-events: auto;
+}
+.resolving > div > .mini {
+  flex: 1;
 }
 .resolving .mini {
-  width: 48%;
+  min-width: 0;
+  font-size: max(13px, 1.35cqw);
 }
 .resolving .confirm {
   color: #062140;

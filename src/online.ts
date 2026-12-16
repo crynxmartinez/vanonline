@@ -3,10 +3,34 @@ import { onlineMoves, type Move, type State } from "./game";
 import type { Deck } from "./workshop";
 import { escapeText as esc, portrait, sample } from "./visuals";
 import "./online.css";
+import type { Row } from "./events";
 
 type Profile = { name: string; art: number };
-type Update = {
-  status: "idle" | "searching" | "found" | "playing" | "same" | "error";
+type Connection = "connected" | "reconnecting" | "resyncing";
+type Message = {
+  op: string;
+  version: number;
+  token: string;
+  match?: string;
+  rev?: number;
+  requestId?: string;
+  cursor?: number;
+};
+export type Update = {
+  status:
+    | "idle"
+    | "searching"
+    | "found"
+    | "playing"
+    | "same"
+    | "error"
+    | "superseded";
+  events: Row[];
+  seat: 0 | 1;
+  cursor: number;
+  oldest: number;
+  reset: boolean;
+  rejected?: boolean;
   state: State;
   moves: Move[];
   opponent: Profile;
@@ -19,12 +43,75 @@ type Update = {
   at: number;
   running: number;
 };
+const resumeKey = "vanonline.browser.match.v1";
+export function hasOnlineMatch() {
+  try {
+    return (
+      !!localStorage.getItem(resumeKey) &&
+      !!localStorage.getItem("vanonline.browser.session")
+    );
+  } catch {
+    return false;
+  }
+}
+function markMatch(match?: string) {
+  try {
+    if (match) localStorage.setItem(resumeKey, match);
+    else localStorage.removeItem(resumeKey);
+  } catch {
+    // The Home shortcut is optional. Existing guest identity still resumes from Find Match.
+  }
+}
+type Send = (msg: Message) => Promise<Update>;
+// On an uncertain write, inspect the authoritative board before considering
+// a retry. The exact original command, including its ID, is the only retry.
+export async function exchange(
+  msg: Message,
+  socket: Send | undefined,
+  http: Send,
+  recover: () => void,
+) {
+  if (!socket) return http(msg);
+  try {
+    return await socket(msg);
+  } catch {
+    recover();
+    if (!msg.requestId) return http(msg);
+    const current = await http({
+      op: "sync",
+      version: msg.version,
+      token: msg.token,
+      match: msg.match,
+    });
+    if (
+      current.status !== "playing" ||
+      current.match !== msg.match ||
+      current.rev !== msg.rev ||
+      current.state.phase === "over"
+    )
+      return current;
+    return http(msg);
+  }
+}
+export function mergeHistory(previous: Row[], answer: Update): Row[] {
+  const rows = answer.reset
+    ? []
+    : previous.filter((r) => r.seq >= answer.oldest);
+  for (const row of answer.events) {
+    if (row.seq !== (rows.at(-1)?.seq ?? answer.oldest - 1) + 1)
+      throw Error("History gap");
+    rows.push({ ...row, seat: row.seat === answer.seat ? 0 : 1 });
+  }
+  if ((rows.at(-1)?.seq ?? answer.oldest - 1) !== answer.cursor)
+    throw Error("History gap");
+  return rows;
+}
 const pad = (n: number) => String(n).padStart(2, "0");
 function duration(ms: number) {
   const sec = Math.max(0, Math.ceil(ms / 1000));
   return pad(Math.floor(sec / 60)) + ":" + pad(sec % 60);
 }
-function token() {
+export function guestToken() {
   const key = "vanonline.browser.session";
   let value = localStorage.getItem(key);
   if (!value) {
@@ -42,7 +129,7 @@ export function matchmaking(
   show: (s: State, opponent: Profile, matchId: string) => void,
   exit: () => void,
 ) {
-  const session = token();
+  const session = guestToken();
   const socket = io({
     path: "/api/fight",
     addTrailingSlash: false,
@@ -55,6 +142,10 @@ export function matchmaking(
   document.body.append(dialog);
   let chosen = decks.find((d) => d.id === equipped) ?? decks[0];
   let last: Update | undefined;
+  let events: Row[] = [],
+    recovered = false,
+    connection: Connection = "resyncing";
+  let refresh = false;
   let closed = false,
     waiting = false,
     busy = false,
@@ -76,6 +167,8 @@ export function matchmaking(
     closed = true;
     clearTimeout(timer);
     clearInterval(ticker);
+    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("online", resume);
     socket.disconnect();
     dialog.remove();
     banner.remove();
@@ -135,6 +228,12 @@ export function matchmaking(
     updateTime();
   }
   function updateTime() {
+    document
+      .querySelectorAll<HTMLElement>("[data-connection]")
+      .forEach((el) => {
+        el.dataset.connection = connection;
+        if (el.matches("span")) el.textContent = connection;
+      });
     const mark = dialog.querySelector("[data-count]");
     if (mark && last)
       mark.textContent =
@@ -157,15 +256,42 @@ export function matchmaking(
     const target = dialog.open ? dialog : document.body;
     if (banner.parentElement !== target) target.append(banner);
   };
+  function reconnect(next: Connection) {
+    connection = next;
+    updateTime();
+    notice(
+      next === "connected"
+        ? ""
+        : next === "resyncing"
+          ? "Resyncing…"
+          : "Reconnecting…",
+    );
+  }
+  async function http(msg: Message): Promise<Update> {
+    if (closed) throw Error("Closed");
+    const response = await fetch("/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(msg),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw Error("Connection");
+    return response.json();
+  }
   let chain = Promise.resolve();
   function send(op: string, moves?: Move[]) {
-    if (closed || (op === "sync" && busy)) return;
+    if (closed || waiting || (op === "sync" && busy)) return;
+    const decision = op === "move" || op === "surrender";
+    if (decision && (last?.status !== "playing" || connection !== "connected"))
+      return;
     const msg = {
       version: 1,
       token: session,
       op,
       match: last?.match,
-      rev: last?.rev,
+      rev: refresh && op === "sync" ? undefined : last?.rev,
+      cursor: refresh ? undefined : last?.cursor,
+      requestId: decision ? crypto.randomUUID() : undefined,
       moves,
       selection:
         op === "find"
@@ -195,44 +321,64 @@ export function matchmaking(
       if (closed) return;
       busy = true;
       try {
-        let answer: Update | undefined;
-        if (socket.connected) {
-          try {
-            answer = await socket.timeout(7000).emitWithAck("play", msg);
-          } catch {
-            /* Recheck revision over HTTPS. */
-          }
-        }
-        if (!answer) {
-          const response = await fetch("/api/sync", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(msg),
-            signal: AbortSignal.timeout(10000),
-          });
-          if (!response.ok) throw Error("Connection");
-          answer = (await response.json()) as Update;
-        }
+        if (op !== "sync" && last?.match !== msg.match) return;
+        if (decision && (!last || last.rev !== msg.rev || refresh)) return;
+        if (refresh) reconnect("resyncing");
+        const answer = await exchange(
+          msg,
+          socket.connected
+            ? (data) => socket.timeout(7000).emitWithAck("play", data)
+            : undefined,
+          http,
+          () => reconnect("resyncing"),
+        );
         if (closed) return;
         if (answer.status === "error") {
           notice("Request rejected. Check your deck or try again.");
-          if (last) last.rev = -1;
+          refresh = true;
           return;
         }
-        notice("");
+        const resuming = connection !== "connected" || refresh;
+        refresh = false;
+        reconnect("connected");
         if (answer.status === "same") return;
         const old = last;
-        last = answer;
+        if (answer.status === "superseded") {
+          last = undefined;
+          events = [];
+          after = undefined;
+          draw();
+          refresh = true;
+          notice("Session changed. Checking your current match…");
+          return;
+        }
         if (answer.status === "playing") {
+          const same = old?.match === answer.match && old.status === "playing";
+          if (same && answer.rev < old.rev) return;
+          events = mergeHistory(same ? events : [], answer);
+          recovered =
+            resuming || !same || answer.reset || answer.rev !== old.rev + 1;
+          last = answer;
+          markMatch(answer.match);
+          if (answer.rejected)
+            notice("The decision changed. Showing the current board.");
+          if (same && answer.rev === old.rev && answer.cursor === old.cursor)
+            return;
           onlineMoves.set(answer.state, answer.moves);
           dialog.close();
           show(answer.state, answer.opponent, answer.match);
           updateTime();
-        } else if (answer.status === "idle" && after) {
+          return;
+        }
+        const expired = hasOnlineMatch() && !after;
+        markMatch();
+        last = answer;
+        events = [];
+        if (answer.status === "idle" && after) {
           if (after === "home") return close();
           after = undefined;
           draw();
-          send("find");
+          queueMicrotask(() => send("find"));
         } else if (
           old?.status !== answer.status ||
           old.accepted !== answer.accepted ||
@@ -240,9 +386,11 @@ export function matchmaking(
           op === "find"
         )
           draw();
+        if (expired && answer.status === "idle")
+          notice("This match expired or was closed in another tab.");
       } catch {
-        notice("Connection lost. Retrying…");
-        if (last) last.rev = -1;
+        if (!closed) reconnect("reconnecting");
+        refresh = true;
       } finally {
         busy = false;
         if (op !== "sync") {
@@ -258,8 +406,8 @@ export function matchmaking(
           clearTimeout(timer);
           if (
             !waiting &&
-            last?.status !== "idle" &&
-            last?.state?.phase !== "over"
+            (refresh ||
+              (last?.status !== "idle" && last?.state?.phase !== "over"))
           )
             timer = window.setTimeout(
               () => send("sync"),
@@ -271,6 +419,25 @@ export function matchmaking(
       }
     });
   }
+  function resume() {
+    if (
+      closed ||
+      document.hidden ||
+      waiting ||
+      busy ||
+      last?.status === "idle" ||
+      last?.state?.phase === "over"
+    )
+      return;
+    reconnect("resyncing");
+    send("sync");
+  }
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("online", resume);
+  socket.on("disconnect", () => {
+    if (!closed && last?.status === "playing" && last.state.phase !== "over")
+      reconnect("reconnecting");
+  });
   // Also poll by revision for rivals on a different Vercel instance.
   socket.on("changed", (revision: number) => {
     if (!waiting && revision !== last?.rev) send("sync");
@@ -306,7 +473,19 @@ export function matchmaking(
       }
     },
     get busy() {
-      return waiting;
+      return waiting || refresh || connection !== "connected";
+    },
+    get events() {
+      return events as readonly Row[];
+    },
+    get oldest() {
+      return last?.oldest ?? 1;
+    },
+    get connection() {
+      return connection;
+    },
+    get recovered() {
+      return recovered;
     },
   };
 }

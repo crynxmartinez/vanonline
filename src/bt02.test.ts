@@ -218,8 +218,8 @@ it.each([2013, 2050])(
     expect(times(s, [0, 0]).players[0].field[0]?.key).toBe(k);
   },
 );
-it("offers a legal playable practice route and AI decisions for every BT02 through EB02 card", () => {
-  for (const c of Object.values(cards).filter((c) => c.key > 2000)) {
+it.each([2, 3, 4, 5, 6, 7])("offers a legal practice route and AI decisions for each card in catalog group %i", (group) => {
+  for (const c of Object.values(cards).filter((c) => Math.floor(c.key / 1000) === group)) {
     let s = practice(c.key, 23);
     const sample = s.players[0].hand[0];
     const action =

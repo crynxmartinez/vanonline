@@ -14,6 +14,11 @@ import { compareBattle } from "./battle";
 import { payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
+import { Journal, publicEvents, type Row } from "./events";
+import { mountGuards, playSteps, preparePresentation, type Played } from "./presentation";
+import { verdict, type Combat } from "./battle-scene";
+import { bindDrags, sameDecision, highlights } from "./interaction";
+import "./interaction.css";
 import { matchmaking } from "./online";
 import type { Deck } from "./workshop";
 
@@ -62,12 +67,14 @@ import {
   seed,
   exitBoard,
   settingsOverlay,
+  dismissMatchSettings,
   endScreen,
   sound,
 } from "./hub";
 import "./improvements.css";
 import {
   crest,
+  sample,
   tile,
   short,
   portrait,
@@ -370,22 +377,82 @@ let lessonMoves: Move[] = [];
 let run: Run | undefined;
 let online: ReturnType<typeof matchmaking> | undefined;
 let rivalArt = 1;
-function findMatch(decks: Deck[], selected: string) {
+const journal = new Journal();
+let burst:Row[]=[];
+let turnOnly=false;
+let lastSequence=0;
+let matchKey="";
+let cancelScene: ((draw?:boolean)=>void)|undefined;
+let sceneFrame:Combat|undefined;
+let liveLayer=false;
+let waitingCheck:(()=>void)|undefined;
+let drawVersion=0;
+function recap(frame?:Combat){
+  const arena=root.querySelector(".arena");
+  if(!arena||!frame?.outcome)return;
+  arena.querySelector(".beatRecap")?.remove();
+  const el=document.createElement("div");
+  el.className="beatRecap";
+  el.setAttribute("role","status");
+  el.textContent=verdict(frame)[0]+" · "+frame.attack+"K vs "+frame.defense+"K";
+  arena.append(el);
+  window.setTimeout(()=>el.remove(),1500);
+}
+let staleDraft=false;
+const gear=()=>action("options",'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7" stroke-width="4" stroke-dasharray="3 2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.2"/></svg>'+(online?'<i data-connection="'+online.connection+'"></i>':""),"matchGear","","Match options");
+function receipt(){
+ const notes=highlights(burst);
+ burst=[];
+ if(staleDraft){notes.unshift("Decision changed · selection cleared");staleDraft=false}
+ if(!notes.length)return;
+ const arena=root.querySelector(".arena");
+ if(!arena)return;
+ const node=document.createElement("div");
+ node.className="eventReceipt";node.setAttribute("role","status");
+ const unique=[...new Set(notes)];
+ node.innerHTML="<strong>"+(unique.length>3?"Fight log · "+unique.length+" changes":"Resolution")+"</strong>"+unique.slice(0,3).map(x=>"<div>"+esc(x)+"</div>").join("");
+ arena.append(node);
+ if(!data.prefs.reduced&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+ Array.from(node.children).forEach((el,i)=>el.animate([{opacity:0,transform:"translateY(4px)"},{opacity:1,transform:"none"}],{duration:145,delay:i*85,fill:"both"}));
+ window.setTimeout(()=>node.remove(),2200/data.prefs.speed);
+}
+let inSettings=false;
+function findMatch(decks: Deck[], selectedDeck: string) {
   if (online) return;
   resetMatch();
-  online = matchmaking(decks, selected, data.profile, (state, rival, matchId) => {
+  online = matchmaking(decks, selectedDeck, data.profile, (state, rival, matchId) => {
     if (recordOnlineResult(data, matchId, state, rival.name)) save();
     const previous = game;
+    const base=guardDraft?.base??previous;
+    const seq=online?.events.at(-1)?.seq??0;
+    const sameMatch=matchKey===matchId;
+    if(!sameMatch){matchKey=matchId;lastSequence=0}
+    const recent=(online?.events??[]).filter(e=>e.seq>lastSequence);
+    const recover=!!online?.recovered||!sameMatch||!!(recent.length&&recent[0].seq!==lastSequence+1);
+    burst=previous&&!recover ? recent : [];
+    lastSequence=Math.max(seq,lastSequence);
+    if(base&&sameDecision(base,state)){
+      if(!inSettings&&zone==="Fight log")render(previous!);
+      return;
+    }
+    staleDraft=!!(guardDraft||discard||selected||paymentIds.length)&&!!previous&&!online?.busy;
     resetUI();
     guardDraft = undefined;
     redraw.clear();
-    options = confirmLeave = false;
+    if(state.phase==="over") options = confirmLeave = false;
     names[0] = esc(data.profile.name);
     names[1] = esc(rival.name);
     rivalArt = rival.art;
     game = state;
+    if(inSettings){
+      burst=[];
+      if(state.phase!=="over")return;
+      dismissMatchSettings();
+      inSettings=false;
+    }
     root.className = "";
-    render(state, previous, !!state.check && !previous?.check);
+    render(state, recover?undefined:previous, !recover&&!!state.check && !previous?.check,recover);
+    if(previous&&sameMatch&&recover)recap(recent.filter(e=>e.combat?.outcome).at(-1)?.combat);
   }, () => {
     online = undefined;
     resetMatch();
@@ -404,6 +471,14 @@ let options = false,
 let pendingAttack: Extract<Move, { kind: "strike" }> | undefined;
 let resumeZone = "";
 function resetMatch() {
+  waitingCheck=undefined;
+  cancelScene?.(false);
+  cancelScene=sceneFrame=undefined;
+  matchKey="";
+  drawVersion++;
+  if(inSettings)dismissMatchSettings();
+  inSettings=false;
+  journal.reset();burst=[];turnOnly=false;lastSequence=0;staleDraft=false;
   challenge = undefined;
   showHint = false;
   branch = undefined;
@@ -614,6 +689,17 @@ function commit(
       return;
     }
     const next = batch?.state ?? apply(s, m);
+    burst=[];
+    if(guardDraft){
+      let current=guardDraft.base;
+      for(const guard of guardDraft.entries){
+        const updated=apply(current,guard);
+        burst.push(...journal.commit(current,updated,guard));
+        current=updated;
+      }
+    }
+    if(batch) batch.events.forEach((e,i)=>burst.push(...journal.commit(e.state,batch.events[i+1]?.state??next,e.move)));
+    else burst.push(...journal.commit(s,next,m));
     if (train?.guided) lessonMoves.push(...(guardDraft?.entries || []), m);
     if (run) {
       for (const guard of guardDraft?.entries || []) record(run, s, guard);
@@ -643,7 +729,7 @@ function commit(
   storeSession();
   render(game, s, m.kind === "reveal");
 }
-function pending(s: State) {
+function pending(s: State, presented=false) {
   if (online) return;
   if (
     game !== s ||
@@ -688,7 +774,7 @@ function pending(s: State) {
             : policy(s, run?.difficulty ?? run?.level ?? 1, run?.anchor)),
       );
     },
-    (s.check
+    (presented && !s.check && !s.steps.length ? 100 : s.check
       ? s.secondary
         ? 850
         : 1500
@@ -721,7 +807,7 @@ function replay(r: Run, moments = false) {
   game = initial;
   render(game);
 }
-function seek(next: number) {
+function seek(next: number, autoplay=false) {
   if (!playback) return;
   resetUI();
   const n = Math.max(0, Math.min(playback.events.length, next));
@@ -734,7 +820,8 @@ function seek(next: number) {
     start = frame;
   }
   for (const e of playback.events.slice(start, n)) state = apply(state, e.move);
-  const previous = playing && n === frame + 1 ? game : undefined;
+  const previous = autoplay && n === frame + 1 ? game : undefined;
+  burst = previous ? publicEvents(previous,state,playback.events[n-1].move).map((e,i)=>({...e,seq:i+1})) : [];
   game = state;
   frame = n;
   render(game, previous, !!previous && !previous.check && !!game.check);
@@ -757,6 +844,7 @@ function openOptions(s: State) {
   storeSession();
   tick = 0;
   render(s);
+  root.querySelector<HTMLButtonElement>('[data-action="resumePlay"]')?.focus({preventScroll:true});
 }
 function matchMenu() {
   return pane(
@@ -768,7 +856,7 @@ function matchMenu() {
     confirmLeave
       ? action("forfeit", "Surrender", "primary") +
           action("cancelQuit", "Cancel", "quiet")
-      : action("resumePlay", "Resume", "primary") +
+      : (online?'<p class="onlineNote"><span data-connection>'+esc(online.connection)+'</span> · Online clocks keep running</p>':"")+action("resumePlay", "Resume", "primary") +
           action("readLog", "Fight log", "quiet") +
           action("preferences", "Settings", "quiet") +
           (train
@@ -855,9 +943,11 @@ function custom(key: string, s: State) {
   }
   if (options) {
     if (key === "preferences") {
+      inSettings=true;
       settingsOverlay(() => {
+        inSettings=false;
         root.className = "";
-        render(s);
+        if(game)render(game,undefined,false,true);
       });
       return true;
     }
@@ -895,6 +985,7 @@ function custom(key: string, s: State) {
     }
     if (!train || !["retry", "exitTraining"].includes(key)) {
       render(s);
+      if(!options&&!zone)root.querySelector<HTMLButtonElement>(".matchGear")?.focus({preventScroll:true});
       return true;
     }
   }
@@ -1252,6 +1343,17 @@ function hand(s: State, moves: Move[]) {
         return `<button class="handCard" data-action="hand:${c.id}" aria-label="${info(c).name} in hand · ${description}" ${value ? "" : "disabled"}>${tile(c, "guard")}${shieldBadge(value ?? "—")}<span>${short(c)}</span></button>`;
       })
       .join("")}</div>`;
+  }
+  // A large fan leaves only a few pixels of each card exposed on a phone.
+  if (h.length > 7) {
+    const cards = h.map((c) => action(
+      "hand:" + c.id,
+      tile(c) + "<span>" + short(c) + "</span>",
+      "handCard" + (selected === "hand:" + c.id ? " pick" : ""),
+      "",
+      info(c).name + " in hand",
+    ));
+    return '<div class="handStrip wideHand" role="group" aria-label="Hand · scroll for more cards">' + cards.join("") + "</div>";
   }
   const gap = Math.min(162, 676 / Math.max(h.length - 1, 1));
   return h
@@ -1627,6 +1729,17 @@ function controls(s: State, moves: Move[]) {
   }
   return `<div class="controls">${action("zone:Fight log", icon("scroll-text") + " Log", "logButton")}<div class="actionBox"><div>${turn ? extra : ""}<small>${turn ? hint : ""}</small></div>${turn ? action("advance", button + " ›", "primary advance") : '<span class="thinking">' + names[1] + " · " + s.phase + "</span>"}</div></div>`;
 }
+function eventHistory(s:State){
+ const rows=online?.events??journal.rows;
+ if(!rows.length||playback)return "";
+ return action("filterEvents",turnOnly?"All turns":"This turn","mini")+
+ (rows[0].seq>1?"<small>Recent events from #"+rows[0].seq+"</small>":"")+
+ rows.filter(e=>!turnOnly||e.turn===s.turn).slice().reverse().map(e=>{
+   const html="<small>"+names[e.seat]+" · Turn "+e.turn+" · "+esc(e.phase)+" · #"+e.seq+"</small>"+esc(e.text);
+   const cls="eventRow side"+e.seat;
+   return e.key?action("eventCard:"+e.key,html,cls):'<div class="'+cls+'">'+html+'</div>';
+ }).join("");
+}
 function panel(s: State) {
   if (!zone) return "";
   const left = ["G Zone", "Order", "Bind", "Damage"].includes(zone);
@@ -1692,8 +1805,9 @@ function panel(s: State) {
             .join("")
         : action("rules", "Rules", "quiet")) +
       (playback ? "" : action("options", "Match options", "quiet")) +
+      eventHistory(s) +
       (run ? "<p>Turn " + s.turn + " · " + s.phase + "</p>" : "") +
-      s.log
+      (turnOnly&&!playback?[]:s.log)
         .slice()
         .reverse()
         .map(
@@ -1988,17 +2102,153 @@ function flipCheck(id: Seat) {
       },
       { transform: "translate(0,0) rotateY(0deg) scale(1)" },
     ],
-    { duration: 540 / data.prefs.speed, easing: "cubic-bezier(.25,.65,.35,1)" },
+    { duration: 540 / (playback?rate:data.prefs.speed), easing: "cubic-bezier(.25,.65,.35,1)" },
   );
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
-  const animate = previous && prepareMovement(root, previous, s);
+  // One automatic reveal can arrive before the hit has finished playing.
+  // Hold only its paint. The online client and clock have already advanced.
+  if (
+    online &&
+    previous &&
+    !undo &&
+    flipped &&
+    s.check &&
+    cancelScene &&
+    !waitingCheck &&
+    sceneFrame?.outcome &&
+    !options &&
+    !zone &&
+    (actor(s) !== 0 || automaticCheck(s))
+  ) {
+    waitingCheck = () => render(s, previous, flipped);
+    return;
+  }
+  waitingCheck = undefined;
+  const interrupted = sceneFrame;
+  cancelScene?.(false);
+  cancelScene = sceneFrame = undefined;
+  const version = ++drawVersion;
+  clearTimeout(timer);
+  const arena = root.querySelector<HTMLElement>(".arena");
+  const frame = burst.find((e) => e.combat)?.combat;
+  const reduced =
+    data.prefs.reduced ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (
+    previous &&
+    arena?.querySelector(".middle") &&
+    !undo &&
+    !guardDraft &&
+    !options &&
+    !zone &&
+    !preview &&
+    !document.hidden
+  ) {
+    const speed = playback ? rate : data.prefs.speed;
+    const plan = preparePresentation(
+      arena,
+      previous,
+      s,
+      burst,
+      speed,
+      reduced,
+      tile,
+    );
+    if (plan.steps.length) {
+      const { played } = plan;
+      const decision =
+        online && s.phase !== "over" && !actor(s) && !automaticCheck(s);
+      if (
+        decision &&
+        (s.steps.length || s.check || (frame && !frame.outcome))
+      ) {
+        drawBoard(s, previous, flipped, undo);
+        recap(frame ?? interrupted);
+        return;
+      }
+      burst = burst.filter(
+        (e) =>
+          !(
+            (played.battle && e.combat) ||
+            (played.cost && e.kind === "cost") ||
+            (played.power && e.kind === "power")
+          ),
+      );
+      sceneFrame = frame;
+      const finish = () => {
+        if (version !== drawVersion) return;
+        cancelScene = sceneFrame = undefined;
+        if (waitingCheck) {
+          const resume = waitingCheck;
+          waitingCheck = undefined;
+          resume();
+        } else if (game === s) drawBoard(s, previous, flipped, undo, played);
+      };
+      if (decision) {
+        // The attacker's next battle controls are live beneath a disposable,
+        // inert copy of the previous exchange. Any input dismisses the copy.
+        let land: (() => void) | undefined;
+        drawBoard(s, previous, flipped, undo, played, (fn) => {
+          land = fn;
+        });
+        arena.classList.add("liveScene");
+        arena.inert = true;
+        root.append(arena);
+        liveLayer = true;
+        const clear = (draw = true) => {
+          arena.remove();
+          liveLayer = false;
+          cancelScene = sceneFrame = undefined;
+          if (draw && game === s && version === drawVersion) land?.();
+        };
+        const stop = playSteps(arena, plan.steps, clear);
+        cancelScene = (draw) => {
+          stop(false);
+          clear(draw);
+        };
+        return;
+      }
+      cancelScene = playSteps(arena, plan.steps, finish);
+      return;
+    }
+  }
+  drawBoard(s, previous, flipped, undo);
+  if (interrupted && !undo && online) recap(interrupted);
+}
+function drawBoard(
+  s: State,
+  previous?: State,
+  flipped = false,
+  undo = false,
+  played?: Played,
+  defer?: (land: () => void) => void,
+) {
+  const version = drawVersion;
+  const animate =
+    previous &&
+    !undo &&
+    !guardDraft &&
+    !document.hidden &&
+    prepareMovement(
+      root,
+      previous,
+      s,
+      played?.owned,
+      playback ? rate : data.prefs.speed,
+    );
   const speed = playback ? rate : data.prefs.speed;
   const reduced =
-    data.prefs.reduced || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    data.prefs.reduced ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
   const showSkills =
-    !undo && !options && !preview && !zone && (previous || (game === s && !playback))
-      ? prepareSkillCues(root, previous, s, speed, reduced)
+    !undo &&
+    !options &&
+    !preview &&
+    !zone &&
+    !(guardDraft && s.phase === "guard") &&
+    (previous || (game === s && !playback))
+      ? prepareSkillCues(root, previous, s, speed, reduced, played?.skills)
       : undefined;
   // A second trigger decision may follow immediately. Keep the first cue for
   // its original lifetime if its recipient hasn't moved. Never carry it over a seek.
@@ -2008,14 +2258,22 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
       : [];
   const resume = (check?: Animation) => {
     showSkills?.();
+    if (!playback && ((!undo && burst.length) || staleDraft)) receipt();
     for (const node of continuing) {
       const [seat, slot] = node.dataset.slot!.split("-").map(Number);
       if (s.players[seat].field[slot]?.id === node.dataset.unit)
         root.querySelector(".arena")?.append(node);
     }
-    if (previous && !undo)
-      showChanges(root, previous, s, speed, reduced);
-    if (previous && !undo && !reduced) {
+    if (previous && !undo && !guardDraft)
+      showChanges(root, previous, s, speed, reduced, played?.power);
+    if (
+      previous &&
+      previous.turn === s.turn &&
+      !undo &&
+      !reduced &&
+      !played?.power &&
+      !guardDraft
+    ) {
       for (const side of [0, 1] as const)
         s.players[side].field.forEach((unit, i) => {
           if (
@@ -2038,7 +2296,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
         });
     }
     const after = () => {
-      if (game === s) {
+      if (game === s && version === drawVersion) {
         if (run && !branch && s.phase === "over") {
           if (
             previous &&
@@ -2050,11 +2308,14 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
             }, 320 / data.prefs.speed);
           else result(s);
         } else if (playback && playing && !zone && !preview)
-          timer = window.setTimeout(() => seek(frame + 1), 700 / rate);
-        else pending(s);
+          timer = window.setTimeout(
+            () => seek(frame + 1, true),
+            (played ? 100 : 700) / rate,
+          );
+        else pending(s, !!played);
       }
     };
-    if (previous && !undo) feedback(previous, s);
+    if (previous && !undo && !guardDraft) feedback(previous, s);
     if (!animate) return after();
     void animate(tile, check)
       .catch((error) => console.error("Card animation failed", error))
@@ -2082,7 +2343,12 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
     : "";
   const aux = playback
     ? transport(s)
-    : train && !options && !train.done && s.phase !== "over" && !zone && (!overlay || train.guided)
+    : train &&
+        !options &&
+        !train.done &&
+        s.phase !== "over" &&
+        !zone &&
+        (!overlay || train.guided)
       ? coach(s)
       : "";
   if (s.phase === "opening" || s.phase === "redraw") {
@@ -2091,11 +2357,13 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
     return;
   }
   root.innerHTML = `<div class="arena">
+ ${!playback && !zone && !options && !overlay ? gear() : ""}
  ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn">${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}<strong>${phase}</strong></div>
  <div class="middle">${read}</div>
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}
  ${!overlay ? panel(s) : ""}${zoneButtons(s)}${overlay}${aux}${powerPanel}${challenge !== undefined && !overlay && !zone ? challengeNotice() : ""}${abilityNotice(s, overlay)}</div>`;
+  mountGuards(root.querySelector(".arena")!, s);
   picker?.restore(root);
   const strip = root.querySelector(".handStrip");
   if (strip) strip.scrollLeft = handScroll;
@@ -2110,7 +2378,10 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
       child.inert = !child.matches(
         overlay ? ".shade,.coach" : "aside,.edge,.mask",
       );
-  resume(flipped && s.check ? flipCheck(actor(s)) : undefined);
+  const land = () =>
+    resume(flipped && s.check ? flipCheck(actor(s)) : undefined);
+  if (defer) defer(land);
+  else land();
 }
 function inspect(s: State, key: string) {
   const [, i, index] = key.split(":");
@@ -2149,10 +2420,18 @@ function beginSkill(s: State, options: SkillMove[]) {
   else choices = options;
 }
 function interact(key: string, owner?: Seat) {
+  if(cancelScene){
+    const live=liveLayer;
+    cancelScene();
+    if(!live&&!["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log","power:attack","power:defense"].includes(key))return;
+  }
   if (root.hasAttribute("aria-busy")) return;
   const [type, value, index] = key.split(":");
   const s = game;
   if (!s || root.classList.contains("menuRoot")) return;
+  if(key==="options"&&!playback&&!options)return openOptions(s);
+  if(zone==="Fight log"&&type==="filterEvents"){turnOnly=!turnOnly;return render(s);}
+  if(zone==="Fight log"&&type==="eventCard"){preview=sample(Number(value));return render(s);}
   if (extraInput(key, s)) return;
   if (inspectingPower) {
     const was = inspectingPower;
@@ -2999,8 +3278,6 @@ function feedback(old: State, s: State) {
     pulse(1 - s.active, s.attack.to, "red");
     if (s.attack.boost) pulse(s.active, s.attack.from + 3, "cyan");
   }
-  if ((s.attack?.guards.length ?? 0) > (old.attack?.guards.length ?? 0))
-    pulse(1 - s.active, s.attack!.to, "#71ffcc");
   s.players.forEach((p, i) => {
     old.players[i].field.forEach((u, j) => {
       if (u && !p.field[j]) pulse(i, j, "#ff6355");
@@ -3024,8 +3301,13 @@ function feedback(old: State, s: State) {
     }
   });
 }
+bindDrags(root,()=>game&&!cancelScene&&!options&&!playback&&!zone&&!preview&&!discard&&!skillDraft&&!strideDraft&&!game.steps.length&&!actor(game)&&!root.querySelector(".shade")?game:undefined,
+ key=>{if(key.startsWith("hand:"))selected="";interact(key);},()=>{ignoreClick=performance.now()+180;});
 let hold = 0,
   ignoreClick = 0;
+root.addEventListener("pointerdown",()=>{
+  if(liveLayer)cancelScene?.();
+},true);
 root.addEventListener("pointerdown", (e) => {
   clearTimeout(hold);
   const s = game,
@@ -3036,7 +3318,7 @@ root.addEventListener("pointerdown", (e) => {
     !key ||
     !/^(unit|hand|peek|gallery):/.test(key) ||
     options ||
-    root.hasAttribute("aria-busy")
+    cancelScene || root.hasAttribute("aria-busy")
   )
     return;
   const card = key.startsWith("peek:")

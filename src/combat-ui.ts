@@ -1,3 +1,4 @@
+import {passCount} from "./guard-help";
 import { info, type Card } from "./cards";
 import { short, escapeText as esc } from "./visuals";
 import { guardianCards } from "./match";
@@ -122,7 +123,9 @@ export function score(
         : "Below target"
       : s.phase === "damage"
         ? "Hit"
-        : outlook(s, c);
+        : s.phase==="guard" && !c.blocked && c.defense>c.attack
+          ? passCount(c.attack,c.defense,s.attack!.drive).replace(" from triggers"," · triggers")
+          : outlook(s, c);
   const note =
     s.phase === "damage"
       ? s.attack!.damage + " damage left"
@@ -253,7 +256,43 @@ export function resultDetail(b?: Resolution) {
   );
 }
 
-export function changeLabels(before: State, s: State) {
+// Only a continuing physical unit can receive a power transition. Compare
+// individual ledger entries so a previous grant cannot claim a later bonus.
+export function powerChanges(before:State,s:State) {
+  const changes = [];
+  if (before.turn !== s.turn) return [];
+  for (const seat of [0,1] as const) {
+    const old = before.players[seat].field;
+    for (const [slot,unit] of s.players[seat].field.entries()) {
+      if (!unit) continue;
+      const from = old.findIndex(u=>u?.id===unit.id);
+      if (from<0) continue;
+      const start=power(before,seat,from), end=power(s,seat,slot);
+      if (end===start) continue;
+      const left=unitLines(before,seat,from);
+      const added=unitLines(s,seat,slot).filter(line=>{
+        const i=left.findIndex(l=>l.source===line.source && l.duration===line.duration && l.amount===line.amount);
+        if(i<0)return true;
+        left.splice(i,1);
+        return false;
+      });
+      if(!added.length && before.attack && !s.attack) continue;
+      // Consecutive grants can settle within a single committed move. Keep
+      // their individual deltas when the ledger accounts for the entire change.
+      const lines=added.reduce((total,line)=>total+line.amount,0)===end-start ? added : [undefined];
+      let value=start;
+      for(const [order,line] of lines.entries()){
+        const next=line ? value+line.amount : end;
+        const label=line?.source.split(" · ")[0].split(", ").at(-1) || "Power change";
+        changes.push({seat,slot,from,start:value,end:next,label,duration:line?.duration??"",
+          group:[order,line?.sourceId??label,line?.duration].join("/")});
+        value=next;
+      }
+    }
+  }
+  return changes;
+}
+export function changeLabels(before: State, s: State, skipPower=false) {
   const changes: { seat: Seat; slot: number; label: string }[] = [];
   for (const seat of [0, 1] as const) {
     const p = s.players[seat],
@@ -279,9 +318,9 @@ export function changeLabels(before: State, s: State) {
               ? "Randolf"
               : short(unit));
       const parts: string[] = [];
-      if (delta)
+      if (delta && !skipPower && s.turn===before.turn && !(before.attack && !s.attack && delta<0))
         parts.push(
-          source + " · " + signed(delta) + (effect ? " this turn" : ""),
+          source + " · " + signed(delta) + (effect ? " "+effect.duration.toLowerCase() : ""),
         );
       if (unit.critical > prev.critical)
         parts.push((trigger || short(unit)) + " · +1 ★");
@@ -301,8 +340,9 @@ export function showChanges(
   s: State,
   speed: number,
   reduced: boolean,
+  skipPower=false,
 ) {
-  for (const { seat, slot, label } of changeLabels(before, s)) {
+  for (const { seat, slot, label } of changeLabels(before, s, skipPower)) {
     const node = document.createElement("div");
     node.className = "changeLabel";
     node.dataset.slot = seat + "-" + slot;

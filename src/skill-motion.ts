@@ -13,11 +13,12 @@ export function prepareSkillCues(
   s: State,
   speed: number,
   reduced: boolean,
+  handled: ReadonlySet<number> = new Set(),
 ) {
   const live = Array.from(root.querySelectorAll<HTMLElement>(".skillCue"));
   const seen = before?.skillCues?.at(-1)?.seq ?? 0;
   const fresh = before
-    ? s.skillCues?.filter((cue) => cue.seq > seen)
+    ? s.skillCues?.filter((cue) => cue.seq > seen && !handled.has(cue.seq))
     : undefined;
   return () => {
     const arena = root.querySelector<HTMLElement>(".arena");
@@ -86,6 +87,8 @@ export function prepareSkillCues(
           { duration, delay, easing: easeOut, fill: "backwards" },
         );
         if (!header && ring.parentNode) {
+          arena.querySelector('[data-action="unit:'+seat+':'+slot+'"] .physical')
+            ?.animate(lift, {duration:360/speed,delay,easing:easeOut});
           ring.animate(
             [
               { transform: "scale(.92)", opacity: 0 },
@@ -120,3 +123,9 @@ export function prepareSkillCues(
     }
   };
 }
+
+export const lift = [
+  {translate:"0 0",scale:"1"},
+  {translate:"0 -10%",scale:"1.09",filter:"brightness(1.4) drop-shadow(0 0 6px #56efff)",offset:0.42},
+  {translate:"0 0",scale:"1"},
+];

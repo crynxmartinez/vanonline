@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { z } from "zod";
+import { reportCategories, reportLimit } from "../src/report-types";
 import { actor, other, type Move, type Seat } from "../src/game";
 import { automaticCheck } from "../src/match";
 import {
@@ -11,6 +12,8 @@ import {
   project,
   finish,
   tick,
+  wakeAt,
+  history,
   type Table,
 } from "./rules";
 
@@ -30,9 +33,20 @@ function db() {
   return pool;
 }
 
-const request = z.object({
+const credentials = {
   token: z.string().regex(/^[a-f0-9]{64}$/),
   version: z.literal(1),
+};
+const report = z.strictObject({
+  ...credentials,
+  op: z.literal("report"),
+  requestId: z.string().uuid(),
+  category: z.enum(reportCategories),
+  source: z.enum(["menu", "match"]),
+  details: z.string().trim().min(1).max(reportLimit).refine((s) => !s.includes("\0")),
+});
+const request = z.object({
+  ...credentials,
   op: z.enum([
     "find",
     "sync",
@@ -43,32 +57,97 @@ const request = z.object({
     "leave",
   ]),
   match: z.string().uuid().optional(),
-  rev: z.number().int().optional(),
+  rev: z.number().int().min(0).max(2147483647).optional(),
+  cursor: z.number().int().min(0).max(2147483647).optional(),
+  requestId: z.string().uuid().optional(),
   selection: entry.optional(),
   moves: z
     .array(z.object({ kind: z.string() }).passthrough())
     .max(24)
     .optional(),
 });
-export async function handle(input: unknown) {
+type Database = {
+  connect(): Promise<{
+    query(
+      sql: string,
+      values?: unknown[],
+    ): Promise<{ rowCount: number | null; rows: Record<string, any>[] }>;
+    release(): void;
+  }>;
+};
+async function submitReport(input: unknown, database?: Database) {
+  const parsed = report.safeParse(input);
+  if (!parsed.success) return { status: "invalid-report" } as const;
+  const { token, requestId, category, details, source } = parsed.data;
+  const reporter = createHash("sha256").update("report:" + token).digest("hex");
+  const c = await (database ?? db()).connect();
+  try {
+    await c.query("BEGIN");
+    // Serialize retries and the rolling quota for this guest across server instances.
+    await c.query("SELECT pg_advisory_xact_lock(746382, hashtext($1))", [reporter]);
+    const prior = await c.query(
+      "SELECT category, details, source FROM vo_reports WHERE reporter_hash=$1 AND request_id=$2",
+      [reporter, requestId],
+    );
+    const saved = prior.rows[0];
+    if (saved) {
+      await c.query("COMMIT");
+      return saved.category === category && saved.details === details && saved.source === source
+        ? { status: "reported" } as const
+        : { status: "invalid-report" } as const;
+    }
+    const result = await c.query(
+      `INSERT INTO vo_reports(reporter_hash,request_id,category,details,source)
+       SELECT $1,$2,$3,$4,$5
+       WHERE (SELECT count(*) FROM vo_reports
+         WHERE reporter_hash=$1 AND created_at > now() - interval '10 minutes') < 5
+       RETURNING id`,
+      [reporter, requestId, category, details, source],
+    );
+    await c.query("COMMIT");
+    return result.rowCount ? { status: "reported" } as const : { status: "report-limit" } as const;
+  } catch (error) {
+    await c.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    c.release();
+  }
+}
+export async function handle(input: unknown, database?: Database) {
+  if (typeof input === "object" && input && "op" in input && input.op === "report")
+    return submitReport(input, database);
   const msg = request.parse(input);
+  const decision = msg.op === "move" || msg.op === "surrender";
+  if (
+    decision &&
+    (!msg.match ||
+      msg.rev === undefined ||
+      !msg.requestId ||
+      (msg.op === "move" && !msg.moves?.length))
+  )
+    throw Error("Missing decision");
   const player = createHash("sha256").update(msg.token).digest("hex");
   if (msg.op === "find") {
     if (!msg.selection) throw Error("Choose deck");
     deck(msg.selection);
   }
-  const c = await db().connect();
+  const c = await (database ?? db()).connect();
   try {
     // The common idle board check needs just one small indexed read across instances.
-    if (msg.op === "sync" && msg.match && msg.rev !== undefined) {
+    if (
+      msg.op === "sync" &&
+      msg.match &&
+      msg.rev !== undefined &&
+      msg.cursor !== undefined
+    ) {
       const fresh = await c.query(
-        "SELECT 1 FROM vo_games g JOIN vo_players p ON p.game=g.id WHERE p.player=$1 AND g.id=$2 AND g.revision=$3 AND g.wake_at>$4",
-        [player, msg.match, msg.rev, Date.now()],
+        "SELECT 1 FROM vo_games g JOIN vo_players p ON p.game=g.id WHERE p.player=$1 AND g.id=$2 AND g.revision=$3 AND g.wake_at>$4 AND g.event_cursor=$5",
+        [player, msg.match, msg.rev, Date.now(), msg.cursor],
       );
-      if (fresh.rowCount) return { status: "same" };
+      if (fresh.rowCount) return { status: "same" } as const;
     }
     await c.query("BEGIN");
-    const respond = async (value: object) => {
+    const respond = async <const T extends object>(value: T) => {
       await c.query("COMMIT");
       return value;
     };
@@ -87,6 +166,12 @@ export async function handle(input: unknown) {
       await c.query("SELECT pg_advisory_xact_lock(746381)");
       row = await observe();
       if (!row?.game) {
+        if (
+          row?.queued &&
+          msg.match &&
+          (decision || msg.op === "leave" || msg.op === "cancel")
+        )
+          return await respond({ status: "superseded" });
         if (msg.op === "cancel" || msg.op === "leave") {
           await c.query(
             "DELETE FROM vo_players WHERE player=$1 AND game IS NULL",
@@ -152,6 +237,8 @@ export async function handle(input: unknown) {
       }
     }
     const id: string = row.game;
+    if (msg.match && msg.match !== id)
+      return await respond({ status: "superseded" });
     const result = await c.query(
       "SELECT data FROM vo_games WHERE id=$1 FOR UPDATE",
       [id],
@@ -162,18 +249,10 @@ export async function handle(input: unknown) {
     if (i !== 0 && i !== 1) throw Error("Invalid seat");
     const now = Date.now();
     const save = () => {
-      const auto = t.state && automaticCheck(t.state);
-      const wake = t.state
-        ? t.at +
-          (auto
-            ? auto.kind === "reveal"
-              ? 500
-              : 1250
-            : t.time[actor(t.state)])
-        : null;
+      const wake = wakeAt(t);
       return c.query(
-        "UPDATE vo_games SET data=$2,updated=now(),revision=$3,wake_at=$4 WHERE id=$1",
-        [id, JSON.stringify(t), t.revision, wake],
+        "UPDATE vo_games SET data=$2,updated=now(),revision=$3,wake_at=$4,event_cursor=$5 WHERE id=$1",
+        [id, JSON.stringify(t), t.revision, wake, t.events?.at(-1)?.seq ?? 0],
       );
     };
     if (!t.state) {
@@ -212,14 +291,38 @@ export async function handle(input: unknown) {
     }
     const prev = t.revision;
     tick(t, now);
-    if (msg.match === id && t.state.phase !== "over") {
-      if (msg.op === "surrender") finish(t, i, "Surrender");
-      if (
-        msg.op === "move" &&
-        msg.rev === t.revision &&
-        !automaticCheck(t.state)
-      )
-        advance(t, i, msg.moves as Move[], now);
+    let rejected = false;
+    if (decision) {
+      // The game row lock protects the check, command, receipt and snapshot.
+      // A duplicate always receives today's board, never an old stored projection.
+      const fingerprint = createHash("sha256")
+        .update(JSON.stringify([id, player, i, msg.rev, msg.op, msg.moves]))
+        .digest("hex");
+      const receipt = await c.query(
+        "SELECT fingerprint FROM vo_decisions WHERE game=$1 AND request_id=$2",
+        [id, msg.requestId],
+      );
+      if (receipt.rowCount) {
+        if (receipt.rows[0].fingerprint !== fingerprint)
+          throw Error("Request conflict");
+      } else if (
+        msg.rev !== prev ||
+        msg.rev !== t.revision ||
+        t.state.phase === "over" ||
+        (msg.op === "move" && automaticCheck(t.state))
+      ) {
+        rejected = true;
+      } else {
+        if (msg.op === "surrender") {
+          if (!automaticCheck(t.state))
+            t.time[actor(t.state)] -= Math.max(0, now - t.at);
+          finish(t, i, "Surrender");
+        } else advance(t, i, msg.moves as Move[], now);
+        await c.query(
+          "INSERT INTO vo_decisions(game,request_id,fingerprint) VALUES($1,$2,$3)",
+          [id, msg.requestId, fingerprint],
+        );
+      }
     }
     if (t.revision !== prev) await save();
     if (t.state.phase === "over" && msg.op === "leave" && msg.match === id) {
@@ -229,16 +332,30 @@ export async function handle(input: unknown) {
       ]);
       return await respond({ status: "idle" });
     }
-    if (msg.op === "sync" && msg.match === id && msg.rev === t.revision)
+    const log = history(t, msg.match === id ? msg.cursor : undefined);
+    if (
+      msg.op === "sync" &&
+      msg.match === id &&
+      msg.rev === t.revision &&
+      msg.cursor === log.cursor
+    )
       return await respond({ status: "same" });
     return await respond({
       status: "playing",
       match: id,
+      seat: i,
       rev: t.revision,
+      rejected,
+      ...log,
       opponent: t.entries[other(i)].profile,
       time: [t.time[i], t.time[other(i)]],
       at: t.at,
-      running: automaticCheck(t.state) ? -1 : actor(t.state) === i ? 0 : 1,
+      running:
+        t.state.phase === "over" || automaticCheck(t.state)
+          ? -1
+          : actor(t.state) === i
+            ? 0
+            : 1,
       ...project(t.state, i),
     });
   } catch (e) {

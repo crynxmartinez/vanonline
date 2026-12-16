@@ -1,0 +1,78 @@
+.reportDialog {
+  width: min(560px, 95vw);
+  max-height: 95dvh;
+  padding: clamp(12px, 3dvh, 26px);
+  background: linear-gradient(125deg, #132e50, #07132a 85%);
+  color: #eff9ff;
+  border: 1px solid #4dcce4;
+  border-top: 4px solid var(--ice);
+  border-radius: 10px;
+  font: 700 clamp(17px, 2vw, 21px) Bar, sans-serif;
+  overscroll-behavior: contain;
+}
+.reportDialog::backdrop {
+  background: #010818cf;
+}
+.reportDialog form {
+  display: grid;
+  gap: clamp(6px, 1.6dvh, 14px);
+}
+.reportDialog h2 {
+  color: var(--ice);
+  font-size: 1.55em;
+}
+.reportDialog label,
+.reportDialog .reportActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reportDialog select,
+.reportDialog textarea {
+  background: #040f23;
+  color: inherit;
+  border: 1px solid #527ba2;
+  border-radius: 4px;
+  padding: 8px;
+  font: 16px/1.3 system-ui, sans-serif;
+  min-width: 0;
+}
+.reportDialog select {
+  width: 68%;
+}
+.reportDialog textarea {
+  width: 100%;
+  height: clamp(80px, 22dvh, 180px);
+  resize: vertical;
+}
+.reportDialog textarea::placeholder,
+.reportDialog output,
+.reportDialog p {
+  color: #b9cfea;
+}
+.reportDialog p {
+  margin: 0;
+  font-size: 0.94em;
+}
+.reportDialog [role="status"] {
+  color: var(--gold);
+}
+.reportDialog [role="status"]:empty {
+  display: none;
+}
+.reportDialog .key {
+  flex: 1;
+  min-height: 44px;
+  font-size: 1.1em;
+  padding: 6px 12px;
+}
+.reportDialog :focus-visible {
+  outline: 2px solid var(--ice);
+}
+.reportDialog .key:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--gold);
+}
+.screenSettings [data-ui="report"] {
+  min-height: max(32px, 4cqw);
+}

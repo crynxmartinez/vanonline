@@ -1,3 +1,4 @@
+import { recordReveal } from "./reveals";
 import { info, type Card } from "./cards";
 import { event, retire, type Effect, type Mode } from "./bt01";
 import {
@@ -812,6 +813,7 @@ export function placement(s: State, i: number, prev?: Card) {
   if ([4022, 4033, 5035, 5045].includes(k) || (!v && k === 6014)) {
     const top = p.deck.at(-1);
     if (top) {
+      recordReveal(s,id,c.key,top.key);
       s.log.push(info(c).name + " revealed " + info(top).name + ".");
       if (k === 6014) {
         p.deck.pop();

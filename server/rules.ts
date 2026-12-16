@@ -1,9 +1,10 @@
+import { command } from "./projection";
+export { project } from "./projection";
 import { randomBytes, randomInt } from "node:crypto";
 import { z } from "zod";
 import {
   actor,
   apply,
-  legal,
   other,
   opening,
   type Seat,
@@ -13,6 +14,7 @@ import {
 import { automaticCheck } from "../src/match";
 import { checkDeck, type Deck } from "../src/workshop";
 import { teams, cards } from "../src/cards";
+import { publicEvents, type PublicEvent, type Row } from "../src/events";
 
 const key = z
   .number()
@@ -53,7 +55,70 @@ export type Table = {
   revision: number;
   at: number;
   time: [number, number];
+  events?: Row[];
 };
+
+const circle = z.number().int().min(0).max(5);
+const guardOrigin = z.union([circle, z.enum(["hand", "g", "drop"])]);
+const record = z.object({
+  seq: z.number().int().positive(),
+  turn: z.number().int(),
+  phase: z.string(),
+  seat: z.union([z.literal(0), z.literal(1)]),
+  kind: z.enum([
+    "skill",
+    "cost",
+    "move",
+    "reveal",
+    "power",
+    "battle",
+    "status",
+    "turn",
+    "strike",
+    "guard",
+    "choice",
+  ]),
+  text: z.string(),
+  key: key.optional(),
+  slot: z.number().int().optional(),
+  target: z.number().int().optional(),
+  origin: guardOrigin.optional(),
+  combat: z.object({
+    from:circle, to:circle, attack:z.number(), defense:z.number(), shield:z.number(),
+    lock:z.boolean(), outcome:z.enum(["Perfect guard","Blocked","Hit","Ally retired"]).optional(),
+    guards:z.array(z.object({
+      key, shield:z.number(), source:guardOrigin, dest:z.enum(["hold","drop","soul","g"])
+    })).max(80)
+  }).optional(),
+});
+function append(t: Table, events: PublicEvent[]) {
+  if (!events.length) return;
+  const rows = (t.events ??= []);
+  for (const event of events) {
+    const row = record.safeParse({
+      ...event,
+      seq: (rows.at(-1)?.seq ?? 0) + 1,
+    });
+    if (row.success) rows.push(row.data);
+  }
+  if (rows.length > 240) rows.splice(0, rows.length - 240);
+}
+export function history(t: Table, since?: number) {
+  const rows = t.events ?? [];
+  const cursor = rows.at(-1)?.seq ?? 0;
+  // A newer server can have written events this reader cannot disclose.
+  // Keep only the contiguous readable tail and advertise that boundary.
+  const tail: Row[] = [];
+  for (let i = rows.length - 1; i >= 0 && tail.length < 240; i--) {
+    const parsed = record.safeParse(rows[i]);
+    if (!parsed.success || parsed.data.seq !== cursor - tail.length) break;
+    tail.push(parsed.data);
+  }
+  const oldest = cursor - tail.length + 1;
+  const reset = since === undefined || since < oldest - 1 || since > cursor;
+  const events = tail.reverse().slice(reset ? 0 : since - oldest + 1);
+  return { events, oldest, cursor, reset };
+}
 export function begin(t: Table, now: number) {
   const [a, b] = t.entries;
   const s = opening(a.deck.team, randomInt(2 ** 32), [deck(a), deck(b)]);
@@ -73,6 +138,7 @@ export function begin(t: Table, now: number) {
 }
 export function advance(t: Table, who: Seat, moves: Move[], now: number) {
   let state = t.state!;
+  const events: PublicEvent[] = [];
   if (
     state.phase === "over" ||
     actor(state) !== who ||
@@ -108,9 +174,12 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
             kind: "first",
             seat: other(z.union([z.literal(0), z.literal(1)]).parse(m.seat)),
           }
-        : m;
-    state = apply({ ...state, seed: randomInt(2 ** 32) }, play);
+        : command(state, m);
+    const next = apply({ ...state, seed: randomInt(2 ** 32) }, play);
+    events.push(...publicEvents(state, next, play));
+    state = next;
   }
+  append(t, events);
   if (!auto) t.time[who] -= Math.max(0, now - t.at);
   t.at = now;
   t.state = state;
@@ -118,70 +187,38 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
 }
 export function finish(t: Table, loser: Seat, reason: string) {
   const s = t.state!;
+  append(t, [
+    {
+      kind: "status",
+      text: reason + " · Match won",
+      seat: other(loser),
+      turn: s.turn,
+      phase: s.phase,
+    },
+  ]);
   s.winner = other(loser);
   s.phase = "over";
   s.reason = reason;
   t.revision++;
 }
-export function tick(t: Table, now: number) {
-  const s = t.state!;
-  if (s.phase === "over") return;
-  const who = actor(s),
-    auto = automaticCheck(s);
-  if (auto) {
-    if (now - t.at >= (auto.kind === "reveal" ? 500 : 1250))
-      advance(t, who, [auto], now);
-  } else if (now - t.at >= t.time[who]) finish(t, who, "Time expired");
+export function wakeAt(t: Table) {
+  if (!t.state || t.state.phase === "over") return null;
+  const auto = automaticCheck(t.state);
+  return (
+    t.at +
+    (auto ? (auto.kind === "reveal" ? 500 : 1250) : t.time[actor(t.state)])
+  );
 }
-
-// Hidden cards have no real key or stable identifier on the wire.
-export function project(s: State, seat: Seat) {
-  const mine = actor(s) === seat;
-  const moves = mine ? legal(s) : [];
-  const v = structuredClone(s);
-  const flip = (id: Seat) => (seat === 0 ? id : other(id));
-  if (seat) v.players.reverse();
-  for (const cue of v.skillCues ?? []) cue.seat = flip(cue.seat);
-  v.active = flip(s.active);
-  if (s.redrawSeat !== undefined) v.redrawSeat = flip(s.redrawSeat);
-  if (s.winner !== undefined) v.winner = flip(s.winner);
-  v.seed = 0;
-  v.log = [];
-  v.battles = [];
-  for (const [i, p] of v.players.entries()) {
-    const mask = (zone: string) => (_: unknown, j: number) => ({
-      key: 0,
-      id: "hidden-" + i + "-" + zone + "-" + j,
-    });
-    p.deck = p.deck.map(mask("deck"));
-    p.hiddenBind = p.hiddenBind?.map(mask("bind"));
-    if (i === 1) {
-      p.hand = p.hand.map(mask("hand"));
-      p.ride = p.ride.map(mask("ride"));
-      p.damage = p.damage.map((c, j) =>
-        c.up ? c : { ...mask("damage")(c, j), up: false },
-      );
-      p.g = p.g.map((c, j) => (c.up ? c : { ...mask("g")(c, j), up: false }));
-      p.usedSkills = [];
-      p.hasStandTriggers = false;
+export function tick(t: Table, now: number) {
+  // Reconstruct elapsed checks at their scheduled instants. Reconnecting
+  // after a suspended tab cannot restart the next decision clock.
+  for (let due = wakeAt(t); due !== null && due <= now; due = wakeAt(t)) {
+    const who = actor(t.state!),
+      auto = automaticCheck(t.state!);
+    if (auto) advance(t, who, [auto], due);
+    else {
+      t.time[who] = 0;
+      finish(t, who, "Time expired");
     }
   }
-  const step = v.steps[0];
-  v.steps = [];
-  if (step && mine) {
-    if (step.kind === "effect") {
-      step.seat = 0;
-      if (step.mode === "peek" && s.players[seat].deck.length)
-        v.players[0].deck[v.players[0].deck.length - 1] =
-          s.players[seat].deck.at(-1)!;
-      if (step.mode === "library")
-        for (const m of moves) {
-          if (m.kind === "pick" && s.players[seat].deck[m.value])
-            v.players[0].deck[m.value] = s.players[seat].deck[m.value];
-        }
-    }
-    if (step.kind === "priority") step.seat = 0;
-    v.steps = [step];
-  } else if (step) v.steps = [{ kind: "priority", seat: 1, options: [] }];
-  return { state: v, moves };
 }

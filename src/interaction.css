@@ -1,0 +1,145 @@
+.arena .matchGear {
+  position: absolute;
+  left: 7.65%;
+  top: 18.8%;
+  width: max(44px, 4.9cqw);
+  height: max(44px, 4.9cqw);
+  display: grid;
+  place-items: center;
+  border: 1px solid #63e6ff99;
+  font-size: 2.8cqw;
+  background: linear-gradient(140deg, #163f60, #081127);
+  color: #96f6ff;
+  border-radius: 0.65cqw;
+  z-index: 10;
+  padding: 0;
+}
+.matchGear svg {
+  width: 64%;
+  height: 64%;
+}
+.arena .matchGear:focus-visible,
+.arena .matchGear:hover {
+  color: #fff;
+  outline: 2px solid var(--gold);
+}
+.arena .matchGear i {
+  position: absolute;
+  top: -0.25cqw;
+  right: -0.25cqw;
+  border-radius: 50%;
+  width: 0.9cqw;
+  height: 0.9cqw;
+  background: var(--gold);
+  font-size: 0;
+  overflow: hidden;
+}
+.arena .matchGear i[data-connection="connected"] {
+  background: #4af5bf;
+}
+.arena .eventReceipt {
+  position: absolute;
+  right: 7.8%;
+  top: 14%;
+  width: 10.5%;
+  pointer-events: none;
+  z-index: 12;
+  border-inline-start: 2px solid #ffd976;
+  background: linear-gradient(100deg, #081424fa, #131934ee);
+  padding: 0.4cqw;
+  color: white;
+  font: 1.16cqw/1.15 Bar;
+  box-shadow: 0 0.15cqw 1cqw #01051b88;
+}
+.eventReceipt strong {
+  display: block;
+  color: #ffe18f;
+  letter-spacing: 0.03em;
+}
+.eventReceipt div {
+  margin-top: 0.25cqw;
+}
+.arena .eventRow {
+  display: block;
+  text-align: left;
+  width: 100%;
+  color: white;
+  background: #0b1d39;
+  padding: 0.6cqw;
+  margin-block: 0.25cqw;
+  font: 1.4cqw Bar;
+  border-left: 2px solid #63dfff;
+}
+.eventRow small {
+  display: block;
+  font-size: 1.08cqw;
+  color: var(--ice);
+}
+.eventRow.side1 {
+  border-color: #ff6478;
+}
+.eventRow.side1 small {
+  color: #ff96a7;
+}
+.arena .handCard {
+  touch-action: pan-x;
+  user-select: none;
+}
+.handCard img {
+  pointer-events: none;
+}
+.arena .wideHand {
+  left: 24.7%;
+  width: 46%;
+  z-index: 4;
+  scroll-padding: 4px;
+}
+.arena .wideHand .handCard {
+  min-width: max(68px, 7cqw);
+  height: max(44px, 5.4cqw);
+}
+.arena .wideHand .handCard > span:last-child {
+  font-size: max(10px, 1.1cqw);
+}
+.arena .wideHand .handCard:is(.pick, :focus-visible, :hover) {
+  border-color: var(--ice);
+  outline: 2px solid var(--ice);
+  outline-offset: -2px;
+}
+.arena .wideHand .handCard.pick > span:last-child {
+  background: #004d66;
+}
+.dragHint {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -135%);
+  background: #122344;
+  color: #aff7ff;
+  padding: 6px 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: 18px Bar;
+}
+.arena .dropReady {
+  outline: 2px solid #7afdc0;
+  filter: brightness(1.3);
+}
+.arena .onlineNote {
+  flex-basis: 100%;
+  text-align: center;
+  color: #ffd588;
+}
+@media (max-width: 960px) {
+  .arena .matchGear {
+    left: 7.3%;
+    width: 5.4cqw;
+    height: 5.4cqw;
+  }
+  .arena .dialog button:not(.thumb):not(.pickCard) {
+    min-height: 4.6cqw;
+  }
+  .arena .guardRow .mini {
+    min-height: 4.6cqw;
+  }
+}

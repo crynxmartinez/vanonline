@@ -1,0 +1,209 @@
+.arena[data-beat]
+  :is(
+    .shade,
+    .targetLabel,
+    .eventReceipt,
+    .changeLabel,
+    .skillCue,
+    .mask,
+    aside,
+    .breakdown,
+    .dismissPower,
+    .coach
+  ) {
+  visibility: hidden;
+}
+.arena[data-beat] .handStrip {
+  opacity: 0.4;
+}
+.arena[data-beat] .reveal {
+  visibility: hidden;
+}
+.arena[data-beat] .controls .actionBox {
+  visibility: hidden;
+}
+.arena.liveScene {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  background: none;
+}
+.arena.liveScene,
+.arena.liveScene * {
+  pointer-events: none !important;
+}
+.arena.liveScene::before {
+  display: none;
+}
+.arena.liveScene
+  > :not(
+    .unit,
+    .middle,
+    .guardFace,
+    .beatBanner,
+    .powerBeat,
+    .beatSource,
+    .cardFlight,
+    .pile,
+    .edge,
+    .soul,
+    .profile
+  ) {
+  visibility: hidden;
+}
+.arena.liveScene > :is(.edge, .soul, .profile) {
+  visibility: hidden;
+}
+.arena:has(+ .liveScene) :is(.unit, .middle, .guardFace, .pile) {
+  opacity: 0;
+}
+.arena[data-beat] .unit.pick {
+  box-shadow: none;
+}
+.arena[data-beat] .spentGuard {
+  visibility: hidden;
+}
+.arena[data-beat] .middle:has(.sceneScore) {
+  z-index: 65;
+}
+.sceneScore.stopped .forecastText {
+  color: #affffa;
+  border-color: #67ffed;
+  background: linear-gradient(110deg, #094864, #083347);
+}
+.sceneScore.hit .forecastText {
+  color: #ffe794;
+  border-color: #ffbd61;
+  background: linear-gradient(110deg, #792931, #48203a);
+}
+.sceneScore .forecastText b {
+  font-size: 1.75cqw;
+}
+.arena .unit.contact::after {
+  content: "";
+  clip-path: none;
+  position: absolute;
+  inset: -4%;
+  border-radius: 50%;
+  border: 0.3cqw solid #98fff6;
+  box-shadow:
+    0 0 1.4cqw #00eaff,
+    inset 0 0 1cqw #00b9ef;
+  pointer-events: none;
+}
+.arena .unit.contact.through::after {
+  border: 0.3cqw dashed #ffbf54;
+  box-shadow: 0 0 1.2cqw #ff6640;
+}
+.guardFace,
+.beatBanner,
+.powerBeat,
+.beatSource {
+  position: absolute;
+  pointer-events: none;
+  z-index: 67;
+  transform: translate(-50%, -50%);
+  color: white;
+  text-align: center;
+  font: 700 1.5cqw/1.1 Bar;
+  text-transform: uppercase;
+  border-radius: 0.5cqw;
+  box-shadow: 0 0.25cqw 0.6cqw #0008;
+}
+.guardFace {
+  top: 43.5%;
+  width: 4.5cqw;
+  height: 6.2cqw;
+  background: #0a1d37;
+  border: 0.16cqw solid #83f8ff;
+  overflow: hidden;
+}
+.beatArt,
+.beatArt img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.guardValue {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  background: #052039ed;
+  color: #b4ffff;
+  font-size: 1.45cqw;
+}
+.beatBanner {
+  left: 16%;
+  top: 42%;
+  max-width: 18cqw;
+  background: #09203e;
+  border: 1px solid #6ffaff;
+  color: #9bfff3;
+  padding: 0.55cqw 0.85cqw;
+}
+.beatBanner .beatArt {
+  top: auto;
+  bottom: 100%;
+  height: 6cqw;
+  border-radius: 0.6cqw 0.6cqw 0 0;
+  overflow: hidden;
+}
+.beatSource {
+  margin-top: -3cqw;
+  background: #94f7ff;
+  color: #041c38;
+  padding: 0.2cqw 0.8cqw;
+}
+.powerBeat {
+  width: 14.4cqw;
+  background: linear-gradient(110deg, #021529f5, #083655f5);
+  color: #76faff;
+  border: 1px solid currentColor;
+  padding: 0.3cqw 0.12cqw;
+  margin-top: 1.45cqw;
+}
+.powerBeat.loss {
+  color: #ffab98;
+  background: #381632ee;
+}
+.powerDirection {
+  position: absolute;
+  left: 0.85cqw;
+  top: 0.5cqw;
+  rotate: -90deg;
+  font-size: 1.4cqw;
+  letter-spacing: -0.18cqw;
+}
+.powerDelta {
+  font-size: 2.15cqw;
+  line-height: 1;
+  font-style: italic;
+}
+.powerRange {
+  font-size: 1.45cqw;
+  color: white;
+}
+.powerOrigin {
+  font-size: 1.21cqw;
+  line-height: 1.1;
+  color: #ffdc84;
+  text-transform: none;
+}
+.arena .beatRecap {
+  position: absolute;
+  z-index: 70;
+  pointer-events: none;
+  top: 44%;
+  left: 16%;
+  transform: translate(-50%, -50%);
+  max-width: 14cqw;
+  background: #081931ed;
+  color: #99ffff;
+  border: 1px solid;
+  padding: 0.45cqw;
+  font: 700 1.45cqw/1.2 Bar;
+  text-align: center;
+  border-radius: 0.5cqw;
+}

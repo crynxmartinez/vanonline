@@ -147,6 +147,14 @@ export class Studio {
     this.modal =
       this.data.draft && !picker && !preview ? "Recover unsaved deck?" : "";
   }
+  copyRecommendation(deck: Deck) {
+    const next={...structuredClone(deck),id:id(),name:deck.name.slice(0,31)+" copy"};
+    this.open(false,next.id);
+    if(this.put(next)){
+      if(!this.data.draft)this.edit(next);
+      else this.notice="Copy saved. Recover or discard your earlier draft before editing.";
+    }else this.target=this.preview="";
+  }
   private clearFilters() {
     this.folder = "All";
     this.favoritesOnly = false;
@@ -205,6 +213,7 @@ export class Studio {
         this.picker ? "Choose deck" : "Decks",
         "Legacy Prem",
         (this.deleted ? button("restore", "Undo delete") : "") +
+          button("combos","Combo decks") +
           button("importList", "Import") +
           button("new", "+ New deck", "cta"),
       ) +

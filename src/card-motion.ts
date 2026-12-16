@@ -16,7 +16,7 @@ type Anchor = {
   node?: HTMLElement;
 };
 
-function anchor(root: HTMLElement, at: Position, id: string): Anchor {
+export function anchor(root: HTMLElement, at: Position, id: string): Anchor {
   const { zone, seat, index } = at;
   const find = (selector: string) => root.querySelector<HTMLElement>(selector);
   const board = root.getBoundingClientRect();
@@ -89,7 +89,7 @@ function anchor(root: HTMLElement, at: Position, id: string): Anchor {
 }
 
 const ease = "cubic-bezier(.25,.68,.32,1)";
-function fly(
+export function fly(
   arena: HTMLElement,
   m: CardMotion,
   a: Anchor,
@@ -227,8 +227,10 @@ export function prepareMovement(
   root: HTMLElement,
   before: State,
   after: State,
+  owned: ReadonlySet<string> = new Set(),
+  playbackSpeed?:number,
 ) {
-  const motions = cardMotions(before, after);
+  const motions = cardMotions(before, after).filter(m => !owned.has(m.id));
   const reduced =
     document.documentElement.classList.contains("still") ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -303,11 +305,9 @@ export function prepareMovement(
         if (ride) animations.push(cue(arena, to, m, delay));
       }
       if (!animations.length) return;
-      const speed =
-        Number(document.documentElement.style.getPropertyValue("--speed")) || 1;
-      for (const animation of animations) animation.playbackRate = speed;
-      root.setAttribute("aria-busy", "true");
-      arena.inert = true;
+      const speed = playbackSpeed || Number(document.documentElement.style.getPropertyValue("--speed")) || 1;
+      for (const animation of animations) if(animation!==check)animation.playbackRate = speed;
+      // Visuals never own the decision. A new render can supersede this arena.
       arena.classList.add("moving");
       await Promise.race([
         Promise.allSettled(animations.map((a) => a.finished)),
@@ -321,8 +321,7 @@ export function prepareMovement(
       for (const node of hidden) node.classList.remove("inTransit");
       arena.querySelectorAll(".cardFlight,.rideCue").forEach((n) => n.remove());
       arena.classList.remove("moving");
-      arena.inert = false;
-      root.removeAttribute("aria-busy");
+
     }
   };
 }

@@ -1,9 +1,6 @@
-.arena.moving:not(.openingBoard) > .shade,
-.arena.moving > aside,
-.arena.moving > .mask,
 .inTransit:not(.unit),
 .unit.inTransit > * {
-  visibility: hidden;
+  opacity: .3;
 }
 .cardFlight,
 .rideCue {

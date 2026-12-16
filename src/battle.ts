@@ -271,7 +271,7 @@ export function interceptShield(p: Player, c: Card) {
       : 0)
   );
 }
-function shieldLines(s: State): PowerLine[] {
+export function shieldLines(s: State): PowerLine[] {
   const a = s.attack;
   if (!a) return [];
   const rows: PowerLine[] = a.guards.map((c) => ({

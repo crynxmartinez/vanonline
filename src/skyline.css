@@ -167,6 +167,9 @@
   text-transform: uppercase;
   margin-right: auto;
 }
+.cap .identity + [data-ui="mute"] {
+  margin-left: auto;
+}
 .cap .identity {
   box-shadow: none;
   background: none;

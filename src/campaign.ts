@@ -160,11 +160,9 @@ export function recordCampaignWin(index: number) {
 }
 
 export function campaignTitle() {
-  return (
-    progress()
-      .equipped.map((i) => rewards[i])
-      .find((r) => r.kind === "Title")?.name ?? "Local player"
-  );
+  return progress()
+    .equipped.map((i) => rewards[i])
+    .find((r) => r.kind === "Title")?.name;
 }
 
 export function applyRewards() {

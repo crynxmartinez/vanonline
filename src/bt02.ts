@@ -1,3 +1,4 @@
+import { recordReveal } from "./reveals";
 import { observeStand, bounce } from "./expansions";
 import { canFlip, event, retire, type Effect, type Mode } from "./bt01";
 import { grant } from "./battle";
@@ -219,6 +220,7 @@ export function revealTop(s: State) {
       c = e.source!,
       top = p.deck.at(-1);
     if (!top) continue;
+    recordReveal(s,e.seat,c.key,top.key);
     s.log.push(info(c).name + " revealed " + info(top).name + ".");
     if (
       !isOrder(top) &&

@@ -64,7 +64,7 @@ it("equips only earned rewards, swaps titles, and retains best challenge scores 
   const toggle = vi.fn();
   vi.stubGlobal("document", { documentElement: { classList: { toggle } } });
   chooseReward(4);
-  expect(campaignTitle()).toBe("Local player");
+  expect(campaignTitle()).toBeUndefined();
   for (let i = 0; i < 10; i++) recordCampaignWin(i);
   for (let i = 0; i < 5; i++) chooseReward(i);
   applyRewards();
@@ -73,7 +73,7 @@ it("equips only earned rewards, swaps titles, and retains best challenge scores 
   expect(toggle).toHaveBeenCalledWith("reward-sunburst", true);
   expect(campaignTitle()).toBe("Grand Champion");
   chooseReward(4);
-  expect(campaignTitle()).toBe("Local player");
+  expect(campaignTitle()).toBeUndefined();
   chooseReward(1);
   saveStars(4, 2);
   saveStars(4, 1);

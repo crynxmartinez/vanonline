@@ -1,4 +1,5 @@
 import { roster } from "./roster";
+import { openReport } from "./report";
 import {
   campaignPage,
   campaignStage,
@@ -142,8 +143,12 @@ const header = (title: string, sub = "", right = "") =>
   `<div class="cap">${btn("back", "‹", "return")}<h2>${esc(title)}</h2><small>${esc(sub)}</small>${right}</div>`;
 const nav = (active = page) =>
   `<nav>${tabs.map((t, i) => btn(t, ico(icons[i]) + t, t === active ? "current" : "")).join("")}</nav>`;
+function playerTitle() {
+  const title = campaignTitle();
+  return title ? `<small>${esc(title)}</small>` : "";
+}
 const nameBar = () =>
-  `<div class="cap">${btn("profile", crest(data.profile.art, "profile-" + data.profile.art) + " " + esc(data.profile.name), "identity")}<small>${esc(campaignTitle())}</small>${btn("mute", data.prefs.mute ? "Sound off" : "Sound on", "flat")}</div>`;
+  `<div class="cap">${btn("profile", crest(data.profile.art, "profile-" + data.profile.art) + " " + esc(data.profile.name), "identity")}${playerTitle()}${btn("mute", data.prefs.mute ? "Sound off" : "Sound on", "flat")}</div>`;
 const titleLogo = `<div class="wordmark">VAN<span>ONLINE</span><small>✦ &nbsp; L E G A C Y &nbsp; P R E M &nbsp; ✦</small></div>`;
 const view = (
   title: string,
@@ -214,6 +219,26 @@ function vs(d: Deck) {
     difficulty: x.difficulty,
     anchor: x.anchor,
   };
+}
+import {mountRecommendations} from "./recommendations-ui";
+import {hasOnlineMatch} from "./online";
+let toolOpen=false;
+function libraryTool(origin:string,initial=2){
+ toolOpen=true;
+ mountRecommendations(root,{
+   saved:data.decks.filter(d=>!problem(d)),
+   exit:()=>{toolOpen=false;go(origin)},
+   copy:deck=>{toolOpen=false;studio.copyRecommendation(deck);go("Decks")},
+   tryAI:deck=>{toolOpen=false;go(origin==="Decks"?"Fight":origin);requestMatch(vs(deck))},
+   practice:index=>{void sandboxTool(()=>libraryTool(origin,index),index)}
+ },initial);
+}
+async function sandboxTool(exit:()=>void,index=2){
+ toolOpen=true;
+ try{
+   const {mountSandbox}=await import("./sandbox");
+   mountSandbox(root,()=>{toolOpen=false;exit()},index,decks().filter(d=>!problem(d)));
+ }catch(error){toolOpen=false;go("Practice");issue(error)}
 }
 function requestMatch(r: Run) {
   if (data.active) {
@@ -298,6 +323,7 @@ function lobby() {
     hero(deckArt(d), "home") +
     nameBar() +
     `<div class="welcome homePanel" style="--nation:${({ "Dragon Empire": "#ff8056", "Keter Sanctuary": "#ffda78", "Dark States": "#c796ff", Stoicheia: "#77ffbd", "Lyrical Monasterio": "#ffaadd" } as Record<string, string>)[d.nation] ?? "#5cecff"}">${titleLogo}<small>${esc(d.nation)} · ${esc(d.name)}</small>
+ ${hasOnlineMatch()?btn("online","Resume online match","cta"):""}
  ${data.active ? btn("resume", "Resume · " + esc(opponents[data.active.level]?.name || "Match"), "cta") : ""}
  <div class="fastActions">${btn("quick", "Quick match", "cta")}${btn("Fight", ico("swords") + " Fight")}</div>
  ${btn("Decks", ico("layers") + " My decks <small>" + esc(d.name) + "</small>")}
@@ -326,7 +352,7 @@ function fight() {
       "Fight",
       rules.version + " · " + rules.eras.join(" / "),
       `<div class="modes"><div class="posters">${poster("setup", 1, "VS AI", "Play a full offline match") + poster("Practice", 9, "Practice", "Repeat a specific decision") + poster("Learn", 42, "Learn to play", "Play through four guided lessons")}</div>
- <div class="locks">${btn("online", ico("users") + " Find Match", "cta") + btn("Challenges", "Challenges") + btn("Campaign", "Campaign") + btn("", ico("lock") + " Rank · Locked", "", true)}</div></div>`,
+ <div class="locks">${btn("online", ico("users") + " Find Match", "cta") + btn("combos","Combo decks") + btn("Challenges", "Challenges") + btn("Campaign", "Campaign") + btn("", ico("lock") + " Rank · Locked", "", true)}</div></div>`,
       "Fight",
       btn("format", "Rules"),
     );
@@ -449,7 +475,7 @@ function academy() {
       "pick",
       idx,
     ) +
-      `<div class="lessonCover">${crest([1, 2, 42, 4, 9][index], "lesson-" + index)}<div>${badge(learn ? "Lesson 0" + (idx + 1) : "Practice")}<h2>${list[idx]}</h2><p>${desc[index]}</p>${btn("train", learn ? (data.lessons[idx] === 3 ? "Repeat lesson" : data.lessons[idx] ? "Resume lesson" : "Start lesson") : "Start drill", "cta")}</div></div>`,
+      `<div class="lessonCover">${crest([1, 2, 42, 4, 9][index], "lesson-" + index)}<div>${badge(learn ? "Lesson 0" + (idx + 1) : "Practice")}<h2>${list[idx]}</h2><p>${desc[index]}</p>${btn("train", learn ? (data.lessons[idx] === 3 ? "Repeat lesson" : data.lessons[idx] ? "Resume lesson" : "Start lesson") : "Start drill", "cta")}${learn?"":btn("sandbox","Training Sandbox")}</div></div>`,
     "",
   );
 }
@@ -473,7 +499,7 @@ function playerPage() {
     <section class="playerCard">
       ${artwork("card-" + art, crest(art))}
       <div class="playerInfo">
-        <small>${esc(campaignTitle())}</small>
+        ${playerTitle()}
         <h2>${esc(data.profile.name)}</h2>
         ${btn("profile", "Edit profile", "cta")}
       </div>
@@ -578,6 +604,7 @@ function settings() {
  ${select("Animation speed", "speed", ["0.5", "1", "1.5", "2"], String(p.speed))}
  ${toggle("reduced", "Reduced motion") + toggle("hints", "Skill explanations") + toggle("confirm", "Confirm attacks") + toggle("shake", "Screen shake")}</div>`,
     settingsBack ? "" : "Settings",
+    btn("report", "Report &amp; feedback", "cta"),
   );
 }
 function matchup(r: Run, done: boolean) {
@@ -726,6 +753,9 @@ export function endScreen(r: Run) {
   result = r;
   go("Result");
 }
+export function dismissMatchSettings(){
+  settingsBack=undefined;
+}
 export function settingsOverlay(back: () => void) {
   settingsBack = back;
   go("Settings");
@@ -800,8 +830,12 @@ function handle(id: string) {
     if (op === "Fight") studio.fight = data.equipped;
     return go(op);
   }
+  if(op==="combos")return libraryTool(page);
+  if(op==="sandbox")return void sandboxTool(()=>go("Practice"));
   if (page === "Decks") return studio.handle(id);
   switch (op) {
+    case "report":
+      return openReport(settingsBack ? "match" : "menu");
     case "online":
       return hooks.online(decks().filter(d=>!problem(d)),data.equipped);
     case "quick":
@@ -1066,6 +1100,7 @@ export function mount(h: Hooks) {
       }
   });
   root.addEventListener("input", (e) => {
+    if(toolOpen)return;
     const el = e.target as HTMLInputElement;
     if (modal === "Profile" && el.id === "name" && validPlayerName(el.value))
       root.querySelector("#profileError")!.textContent = "";
@@ -1086,6 +1121,7 @@ export function mount(h: Hooks) {
     }
   });
   root.addEventListener("change", (e) => {
+    if(toolOpen)return;
     const el = e.target as HTMLSelectElement,
       k = el.dataset.filter;
     if (page === "Decks") return studio.change(el);
@@ -1143,6 +1179,7 @@ export function mount(h: Hooks) {
     paint();
   });
   window.addEventListener("keydown", (e) => {
+    if(toolOpen)return;
     if (!root.classList.contains("menuRoot")) return;
     if (
       page === "Detail" &&
