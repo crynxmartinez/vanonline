@@ -16,7 +16,7 @@ import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
 import { mountGuards, playSteps, preparePresentation, type Played } from "./presentation";
-import {chooseMode,expanded,revealTime,travelRate} from "./cinema";
+import {chooseMode,expanded,checkTiming,travelRate} from "./cinema";
 import {unitLines} from "./battle";
 import {restrained} from "./expansion-power";
 const presentation=()=>chooseMode(data.prefs,matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -391,6 +391,7 @@ let cancelScene: ((draw?:boolean)=>void)|undefined;
 let sceneFrame:Combat|undefined;
 let liveLayer=false;
 let waitingCheck:(()=>void)|undefined;
+let waitingResult: { check: State; show: () => void } | undefined;
 let drawVersion=0;
 function recap(frame?:Combat){
   const arena=root.querySelector(".arena");
@@ -478,6 +479,7 @@ let resumeZone = "";
 function resetMatch() {
   silenceScene();
   waitingCheck=undefined;
+  waitingResult=undefined;
   cancelScene?.(false);
   cancelScene=sceneFrame=undefined;
   matchKey="";
@@ -2085,11 +2087,12 @@ function dialog(s: State) {
   }
   return "";
 }
-function flipCheck(id: Seat,s:State) {
-  const mode=presentation();
-  const last=s.phase==="damage"&&s.players[id].damage.length===5;
-  const speed=playback?rate:data.prefs.speed;
-  if(mode==="Reduced Motion"){if(s.check&&info(s.check).trigger)cueSound("trigger");return}
+function flipCheck(id: Seat, s: State, timing: ReturnType<typeof checkTiming>) {
+  const { delay, duration } = timing;
+  if (!duration) {
+    if (s.check && info(s.check).trigger) cueSound("trigger");
+    return;
+  }
   const pile = root.querySelector<HTMLElement>(
     `.pile.side${id}[data-action="zone:Deck"] .stack`,
   )!;
@@ -2109,13 +2112,54 @@ function flipCheck(id: Seat,s:State) {
       },
       { transform: "translate(0,0) rotateY(0deg) scale(1)" },
     ],
-    { duration: revealTime(mode,last)/speed, easing: last&&expanded(mode)?"ease-in-out":"cubic-bezier(.25,.65,.35,1)" },
+    { delay, duration, fill: "backwards", easing: "cubic-bezier(.25,.65,.35,1)" },
   );
+  if (delay) {
+    const arena = card.closest<HTMLElement>(".arena")!;
+    const reveal = card.parentElement!;
+    const deck = pile.parentElement!;
+    // Keep the deck back, prompt and highlights neutral until the card
+    // actually turns. The animation clock also follows tab suspension.
+    arena.classList.add("sixthPending");
+    deck.classList.add("lastDeck");
+    reveal.setAttribute("aria-hidden", "true");
+    const release = () => {
+      arena.classList.remove("sixthPending");
+      deck.classList.remove("lastDeck");
+      reveal.removeAttribute("aria-hidden");
+    };
+    let raf = 0;
+    const read = () => {
+      if (!card.isConnected) return;
+      if (Number(flip.currentTime) >= delay) deck.classList.remove("lastDeck");
+      if ((flip.effect?.getComputedTiming().progress ?? 0) >= .5) release();
+      else raf = requestAnimationFrame(read);
+    };
+    raf = requestAnimationFrame(read);
+    const clear = () => { cancelAnimationFrame(raf); release(); };
+    void flip.finished.then(clear, clear);
+  }
   flip.onfinish=()=>{if(card.isConnected&&game===s&&s.check&&info(s.check).trigger)cueSound("trigger")};
   return flip;
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
   silenceScene();
+  // The server can collect damage while this client is still showing the
+  // strike or turning the sixth card. Queue only the terminal paint. A
+  // playable decision, reconnect or inspection always supersedes it.
+  if (online && !undo && !document.hidden && !options && !zone &&
+      previous?.phase === "damage" && previous.check &&
+      s.phase === "over" && s.players[actor(previous)].damage.length >= 6 &&
+      (waitingCheck || root.querySelector(".moving .reveal.flipping"))) {
+    const finalRows = burst;
+    burst = [];
+    waitingResult = { check: previous, show: () => {
+      burst = finalRows;
+      render(s, previous);
+    }};
+    return;
+  }
+  if (waitingResult?.check !== s) waitingResult = undefined;
   // One automatic reveal can arrive before the hit has finished playing.
   // Hold only its paint. The online client and clock have already advanced.
   if (
@@ -2131,7 +2175,11 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
     !zone &&
     (actor(s) !== 0 || automaticCheck(s))
   ) {
-    waitingCheck = () => render(s, previous, flipped);
+    const revealRows = burst;
+    waitingCheck = () => {
+      burst = revealRows;
+      render(s, previous, flipped);
+    };
     return;
   }
   waitingCheck = undefined;
@@ -2195,7 +2243,8 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
           const resume = waitingCheck;
           waitingCheck = undefined;
           resume();
-        } else if (game === s) drawBoard(s, previous, flipped, undo, played);
+        } else if (game === s || waitingResult?.check === s)
+          drawBoard(s, previous, flipped, undo, played);
       };
       if (decision) {
         // The attacker's next battle controls are live beneath a disposable,
@@ -2309,6 +2358,12 @@ function drawBoard(
         });
     }
     const after = () => {
+      if (version === drawVersion && waitingResult?.check === s) {
+        const { show } = waitingResult;
+        waitingResult = undefined;
+        show();
+        return;
+      }
       if (game === s && version === drawVersion) {
         if (run && !branch && s.phase === "over") {
           if (
@@ -2350,8 +2405,10 @@ function drawBoard(
     values && inspectingPower
       ? battleDetail(values, inspectingPower, focus)
       : "";
+  const sixth = s.phase === "damage" && s.players[actor(s)].damage.length === 5;
+  const timing = checkTiming(mode, sixth, speed);
   const reveal = s.check
-    ? `<div class="reveal side${actor(s)} ${flipped ? "flipping" : ""} ${info(s.check).trigger??""}" style="--flip-ms:${revealTime(mode,s.phase==="damage"&&s.players[actor(s)].damage.length===5)/speed}ms" role="status" aria-label="${names[actor(s)]} ${s.phase} check, ${info(s.check).name}"><div class="revealCard"><span class="back"></span>${tile(s.check)}</div><small>${info(s.check).trigger || "Normal"}<span>${s.phase==="damage"&&s.players[actor(s)].damage.length===5?"Sixth check":Math.max(0,(s.phase==="drive"?s.attack?.drive??1:s.attack?.damage??1)-1)+" left"}</span></small></div>`
+    ? `<div class="reveal side${actor(s)} ${flipped ? "flipping" : ""} ${info(s.check).trigger??""}" style="--flip-ms:${timing.duration}ms;--hold-ms:${timing.delay}ms" role="status" aria-label="${names[actor(s)]} ${s.phase} check, ${info(s.check).name}"><div class="revealCard"><span class="back"></span>${tile(s.check)}</div><small>${info(s.check).trigger || "Normal"}<span>${sixth?"Sixth check":Math.max(0,(s.phase==="drive"?s.attack?.drive??1:s.attack?.damage??1)-1)+" left"}</span></small></div>`
     : "";
   const aux = playback
     ? transport(s)
@@ -2391,7 +2448,7 @@ function drawBoard(
         overlay ? ".shade,.coach" : "aside,.edge,.mask",
       );
   const land = () =>
-    resume(flipped && s.check ? flipCheck(actor(s),s) : undefined);
+    resume(flipped && s.check ? flipCheck(actor(s),s,timing) : undefined);
   if (defer) defer(land);
   else land();
 }

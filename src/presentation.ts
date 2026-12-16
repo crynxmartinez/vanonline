@@ -94,6 +94,50 @@ function formShield(arena: HTMLElement, side: Seat, slot: number) {
   return barrier;
 }
 
+// Draw inside the existing physical card so the fracture follows its
+// orientation. The name, Power, badges and actual artwork stay intact.
+function crackPersona(target: HTMLElement, spread: number) {
+  const face = target.querySelector(".physical");
+  if (!face || face.querySelector(".fracturedGlass")) return;
+  target.classList.add("shattered");
+  const glass = document.createElement("span");
+  glass.className = "fracturedGlass";
+  glass.setAttribute("aria-hidden", "true");
+  glass.innerHTML = `<svg viewBox="0 0 100 140" preserveAspectRatio="none">
+    <path fill="#e4fcff66" d="M44 56 19 39 0 11 36 44ZM47 57 63 25 74 0 62 43ZM54 57 82 39 100 40 71 54ZM49 64 67 84 78 112 61 93ZM42 65 25 82 0 90 16 79Z"/>
+    <path fill="#081f4866" d="M43 62 24 64 0 49 19 53ZM54 66 70 70 100 98 73 83ZM45 68 38 102 27 121 39 85Z"/>
+    <g fill="none" stroke-linejoin="bevel">
+      <path class="glassMain" pathLength="1" d="M46 60 33 42 25 40 0 11M46 60 45 33 37 22 39 0M46 60 62 38 61 29 79 0M46 60 67 49 76 51 100 30M46 60 72 65 78 73 100 76M46 60 54 77 65 84 73 110 94 140M46 60 35 88 38 99 21 140M46 60 22 77 14 75 0 90M46 60 26 56 17 45 0 49"/>
+      <path class="glassFine" d="M25 40 13 37 0 40M45 33 57 18 58 0M61 29 77 24 93 9M76 51 86 58 100 53M78 73 80 87 100 98M65 84 56 100 55 127M35 88 25 99 21 98 0 119M22 77 17 63 0 65M33 42 45 37 56 45 67 49 68 64 54 77 38 80 28 72 26 56Z"/>
+    </g>
+    <path fill="white" d="M45 34 49 53 67 40 53 57 81 61 54 64 62 82 48 68 35 89 41 67 20 71 39 60 25 47 43 55Z"/>
+  </svg>`;
+  face.append(glass);
+  if (spread) {
+    glass.querySelector(".glassMain")?.animate(
+      [{strokeDasharray:"0 1"},{strokeDasharray:"1 0"}],
+      {duration:spread, easing:"ease-out"},
+    );
+    glass.animate([{filter:"brightness(2.5)"},{filter:"brightness(1)"}], {duration:spread});
+  }
+}
+
+function scatterGlass(target: HTMLElement, ms: number) {
+  const pieces = tag(target, "glassSpray");
+  pieces.setAttribute("aria-hidden", "true");
+  // Unequal slivers fan out from the same impact point as the fracture.
+  for (const [x,y,turn] of [[-6,-3,-96],[5,-4,140],[3,5,72],[-5,2,202],
+    [-1,-5,36],[6,1,-48],[-3,5,-154],[4,-2,261],[-4,-1,135]]) {
+    const chip = document.createElement("i");
+    pieces.append(chip);
+    chip.animate([
+      {transform:"scale(.25)",opacity:1},
+      {transform:`translate(${x*.64}cqw,${y*.58}cqw) rotate(${turn*.5}deg)`,opacity:1,offset:.42},
+      {transform:`translate(${x}cqw,${y+.65}cqw) rotate(${turn}deg) scale(.45)`,opacity:0},
+    ], {duration:ms, easing:"ease-out",fill:"forwards"});
+  }
+}
+
 // Keep the actual guards visible across drive checks and interactive windows.
 export function mountGuards(arena: HTMLElement, s: State) {
   const a = s.attack;
@@ -794,6 +838,7 @@ export function preparePresentation(
       { translate: dx + "cqw " + dy + "cqw" },
     ];
     const hit = c.outcome === "Hit" || c.outcome === "Ally retired";
+    const personaHit = c.to === 1 && c.outcome === "Hit";
     const recoil = (ms: number) => {
       if (reduced) return;
       motion(
@@ -897,7 +942,9 @@ export function preparePresentation(
               barrier?.classList.add(
                 hit ? "pierced" : perfect ? "perfect" : "resisted",
               );
-              if (target) {
+              if (target && personaHit) {
+                crackPersona(target,ms);
+              } else if (target) {
                 const flash = tag(
                   target,
                   "clashSpark" + (hit ? " pierced" : ""),
@@ -916,6 +963,11 @@ export function preparePresentation(
               break;
             case "reaction": {
               recoil(ms);
+              if (personaHit && target) {
+                target.classList.remove("shielded");
+                scatterGlass(target,ms);
+                break;
+              }
               const reaction = tag(
                 arena,
                 "reaction " +
@@ -942,6 +994,10 @@ export function preparePresentation(
             }
             case "result":
               score.classList.remove("clashTop", "clashBottom");
+              if (personaHit && target) {
+                if (reduced) crackPersona(target,0);
+                else if (!long) scatterGlass(target,ms*.65);
+              }
               barrier?.classList.add(
                 hit ? "pierced" : perfect ? "perfect" : "resisted",
               );

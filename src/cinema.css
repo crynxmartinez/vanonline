@@ -389,6 +389,7 @@
 .arena[data-beat]:is(
     [data-beat="power"],
     [data-beat="status"],
+    [data-beat="final"],
     [data-beat="source"]
   )
   .reveal {
@@ -433,12 +434,38 @@
 .reveal .picture {
   outline: 0.15cqw solid var(--burst);
 }
+.arena.sixthPending :is(.reveal small,.reveal .picture,.actionBox,.eventReceipt,.targetLabel,.skillNote,.coach,.changeLabel),
+.arena.sixthPending .reveal::after {
+  visibility: hidden;
+}
+.arena.sixthPending .unit.target { outline: none; }
+.arena.sixthPending .damageItem.payable { box-shadow: none; outline: none; }
+.arena.sixthPending .lastDeck .stack {
+  outline: .18cqw solid #e1fcff;
+  box-shadow: 0 0 1.2cqw #57dfff;
+}
+.arena.sixthPending .lastDeck::before {
+  content: "SIXTH\A DAMAGE";
+  position: absolute;
+  white-space:pre;
+  right: 104%;
+  top: 14%;
+  width: 6cqw;
+  color: #dcfaff;
+  font: italic 800 1.55cqw Bar;
+  background: linear-gradient(90deg, #0a2340dd,#0c4462);
+  border-right: .3cqw solid #b4f6ff;
+  padding: .5cqw 0;
+}
 @media (prefers-reduced-motion: no-preference) {
+  html:not(.still) .shake .reveal.flipping {
+    animation-delay: var(--hold-ms,0ms);
+  }
   html:not(.still) .reveal.flipping small {
-    animation-delay: calc(var(--flip-ms) * 0.67);
+    animation-delay: calc(var(--hold-ms,0ms) + var(--flip-ms) * 0.67);
   }
   html:not(.still) .reveal.flipping::after {
-    animation: checkFlash 0.55s ease-out calc(var(--flip-ms) * 0.8) both;
+    animation: checkFlash 0.55s ease-out calc(var(--hold-ms,0ms) + var(--flip-ms) * 0.8) both;
   }
   html:not(.still) .signatureStage {
     animation: sparkFocus 1s ease-out both;

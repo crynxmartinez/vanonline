@@ -96,6 +96,46 @@
   border: 0.3cqw dashed #ffbf54;
   box-shadow: 0 0 1.2cqw #ff6640;
 }
+.arena .unit.shattered::after {
+  display: none;
+}
+.arena .unit.shattered {
+  outline-color: #e1faff;
+  box-shadow: 0 0 1cqw #68daff;
+}
+.arena:has(.shattered) .guardBarrier.pierced {
+  opacity: 0;
+}
+.fracturedGlass {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  border-radius:6% / 4.3%;
+  overflow:hidden;
+  background:radial-gradient(circle at 46% 43%,#f8ffffcd, #66dcff47 18%,transparent 65%);
+}
+.fracturedGlass svg {width:100%;height:100%;}
+.glassMain {
+  stroke:white;
+  stroke-width:2.5;
+  filter:drop-shadow(1px 1px 1px #00243a) drop-shadow(0 0 2px #87edff);
+}
+.glassFine {stroke:#bcf6ff;stroke-width:1.1;}
+.glassSpray {
+  position:absolute;
+  top:43%;
+  left:46%;
+  pointer-events:none;
+}
+.glassSpray i {
+  position:absolute;
+  width:.96cqw;
+  height:1.8cqw;
+  clip-path:polygon(0 0,100% 28%,32% 100%,16% 64%);
+  background:linear-gradient(120deg,white 29%,#5aa3c7 30%,#d2ffff 72%,#55cbff 73%);
+}
+.glassSpray i:nth-child(2n) {width:.6cqw;height:.86cqw;}
+.glassSpray i:nth-child(3n) {width:.7cqw;height:1.35cqw;}
 .guardFace,
 .beatBanner,
 .powerBeat,

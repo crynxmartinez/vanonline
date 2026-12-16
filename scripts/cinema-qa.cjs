@@ -49,8 +49,12 @@ window.qaStart=(name,speed=1,reduced=false)=>{
   a=duel();a.active=0;a.phase="ride";a.players[0].field[1]=qaReady({id:"g2",key:2});a.players[0].hand.push({id:"rider",key:1});
   m={kind:"handRide",id:"rider"};b=apply(a,m);
  }
- if(name==="finish"){
-  const s=duel();s.players[0].damage=Array.from({length:5},(_,i)=>({key:42,id:"old-"+i,up:true}));s.players[0].deck.push({key:42,id:"last"});
+ if(name==="hit"||name==="ally"){
+  const s=duel();s.players[0].field[0]=qaReady({id:"ally",key:42});
+  a=testPlay(s,testStrike(0,name==="hit"?1:0));m=testPass;b=apply(a,m);
+ }
+ if(name==="finish"||name==="survive"||name==="ordinary"){
+  const s=duel();s.players[0].damage=Array.from({length:name==="ordinary"?4:5},(_,i)=>({key:42,id:"old-"+i,up:true}));s.players[0].deck.push({key:name==="survive"?53:42,id:"last"});
   a=testPlay(s,testStrike(),testPass);m={kind:"reveal"};b=apply(a,m);
  }
  data.prefs.mute=true; data.prefs.shake=false;
@@ -95,9 +99,66 @@ window.qaStart=(name,speed=1,reduced=false)=>{
       if (m.type() === "error") console.log(m.text().slice(0, 240));
     });
     await p.goto("http://127.0.0.1:5237");
-    await p.waitForFunction(() => !!window.qaStart);
+    await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
     const before = process.argv.includes("before");
     if(before)throw Error("The archived baseline belongs to the pre-change checkout. Run approval for current evidence.");
+    if (process.argv.includes("glass")) {
+      p.setDefaultTimeout(8500);
+      const open = (name,mode="Cinematic")=>p.evaluate(([n,m])=>{
+        qaMode(m);qaStart(n);
+        window.glassTrace=[];
+        const arena=document.querySelector(".arena");
+        new MutationObserver(()=>{
+          glassTrace.push({
+            beat:arena.dataset.beat,
+            glass:arena.querySelectorAll(".defender .physical .fracturedGlass").length,
+            shards:arena.querySelectorAll(".glassSpray i").length,
+            yellow:arena.querySelectorAll(".clashSpark.pierced,.reaction.direct,.reaction.broken").length
+          });
+        }).observe(arena,{attributes:true,attributeFilter:["data-beat"]});
+        qaPlay();
+      },[name,mode]);
+      for (const [name,mode] of [["hit","Cinematic"],["tie","Cinematic"],["block","Cinematic"],["ally","Standard"],["hit","Reduced Motion"]]) {
+        await open(name,mode);
+        const broken=name==="hit"||name==="tie";
+        await p.waitForFunction(()=>window.glassTrace.some(x=>x.beat==="result"));
+        const trace=await p.evaluate(()=>window.glassTrace);
+        const verdict=trace.find(x=>x.beat==="result");
+        assert.equal(verdict.glass,Number(broken));
+        if(broken)assert.ok(trace.every(x=>!x.yellow));
+        if (broken && mode==="Cinematic") assert.equal(verdict.shards,9);
+        if (mode==="Reduced Motion") assert.equal(verdict.shards,0);
+        console.log(name,mode,"Persona glass",broken);
+      }
+      for(const name of ["ordinary","finish","survive"]){
+        await open(name);
+        const sixth=name!=="ordinary";
+        const result=await p.evaluate(()=>{
+          const card=document.querySelector(".revealCard"), a=card.getAnimations()[0];
+          window.testFlip=a;
+          const {delay,duration}=a.effect.getTiming();
+          return [delay,duration];
+        });
+        assert.deepEqual(result,[sixth?1000:0,850]);
+        if(sixth){
+          await p.waitForFunction(()=>window.testFlip.currentTime>=530);
+          assert.equal(await p.locator(".sixthPending .lastDeck").count(),1);
+          assert.equal(await p.locator(".reveal .picture:visible,.reveal small:visible,.actionBox:visible,.eventReceipt:visible").count(),0);
+          const elapsed=await p.evaluate(()=>new Promise(resolve=>{
+            const check=()=>document.querySelector(".lastDeck")?requestAnimationFrame(check):resolve(window.testFlip.currentTime);
+            check();
+          }));
+          assert.ok(elapsed>=995 && elapsed<1350,elapsed);
+          console.log(name,"deck released at",Math.round(elapsed),"ms");
+        }
+        await p.waitForFunction(()=>!document.querySelector(".moving,.sixthPending"));
+        assert.match(await p.locator(".reveal").innerText(),name==="survive"?/heal/i:/normal/i);
+        await p.screenshot({path:dir+"/"+name+"-open.png"});
+        console.log(name,"flip",result[1]);
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("guard")) {
       p.setDefaultTimeout(8500);
       const tap = (key) => p.locator('[data-action="' + key + '"]:visible').first().tap();
@@ -154,12 +215,13 @@ window.qaStart=(name,speed=1,reduced=false)=>{
             finish: [540],
           }
         : {
+            hit: [1050, 1260, 1850],
             block: [750, 2030, 2250, 3010],
             tie: [450, 3200],
             buff: [2300],
             paid: [980, 1480, 2730],
             ride: [1560],
-            finish: [1720],
+            finish: [600, 1150, 1810],
           };
       for (const [name, samples] of Object.entries(shots)) {
         await p.evaluate((n) => qaStart(n), name);
@@ -172,11 +234,15 @@ window.qaStart=(name,speed=1,reduced=false)=>{
           last = ms;
           await p.evaluate((ms) => {
             for (const a of document.getAnimations())
-              if (a.effect?.target.matches(".revealCard")) {
+              if (a.effect?.target.matches(".glassSpray i")) {
+                a.currentTime = 130;
+                a.pause();
+              } else if (a.effect?.target.matches(".revealCard")) {
                 a.currentTime = ms;
                 a.pause();
               }
           }, ms);
+          if (name==="finish") await p.clock.runFor(17);
           const phase = await p.evaluate(
             () => document.querySelector("[data-beat]")?.dataset.beat,
           );

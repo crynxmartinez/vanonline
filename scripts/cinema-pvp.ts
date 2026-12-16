@@ -165,6 +165,34 @@ try {
       u.state.players[0].drop.filter((c) => c.id === "private-0").length,
       1,
     );
+    // Server collection occurs 1250 ms after a reveal. At 1× it can
+    // overtake the hit, one-second pause and flip on the connected client.
+    const last = duel();
+    last.players[0].damage = last.players[0].deck.splice(0,5).map(card=>({...card,up:true}));
+    last.players[0].deck.push({id:"last",key:42});
+    u.state = play(last,strike());
+    u.revision++;
+    u.at=Date.now();
+    await db.replace(id,u);
+    await defender.waitForSelector('[data-action="hand:private-0"]');
+    await both(p=>p.evaluate(()=>{
+      window.finalSequence=[];
+      new MutationObserver(()=>{
+        const stage = document.querySelector(".arena.sixthPending") ? "hold"
+          : document.querySelector(".arena.moving .revealCard") ? "flip"
+          : document.querySelector('[data-beat="final"]') ? "final"
+          : document.querySelector(".fracturedGlass") ? "glass" : "";
+        if(stage && window.finalSequence.at(-1)!==stage)window.finalSequence.push(stage);
+      }).observe(document.querySelector("#app"),{subtree:true,attributes:true,childList:true});
+    }));
+    await defender.act("advance");
+    const confirm = defender.locator(".dialog button").filter({hasText:/^confirm$/i});
+    if(await confirm.count())await confirm.first().tap();
+    await both(p=>p.waitForSelector('[data-action="onlineHome"]'));
+    for(const trace of await both(p=>p.evaluate(()=>window.finalSequence))){
+      console.log("Sixth damage",trace);
+      assert.deepEqual(trace,["glass","hold","flip","final"]);
+    }
     assert.deepEqual(errors, []);
     console.log("TWO CLIENTS PASSED");
   } catch (e) {

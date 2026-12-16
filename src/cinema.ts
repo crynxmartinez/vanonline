@@ -17,8 +17,13 @@ export const expanded = (m: Presentation) =>
   m === "Cinematic" || m === "Learning";
 export const travelRate = (m: Presentation, rate: number) =>
   m === "Quick" ? rate * 1.7 : rate;
-export const revealTime = (m: Presentation, last: boolean) =>
-  expanded(m) ? (last ? 1680 : 850) : m === "Quick" ? 330 : 540;
+export function checkTiming(mode: Presentation, sixth: boolean, speed: number) {
+  const normal = expanded(mode) ? 850 : mode === "Quick" ? 330 : mode === "Reduced Motion" ? 0 : 540;
+  return {
+    delay: sixth && expanded(mode) ? 1000 / speed : 0,
+    duration: normal / speed,
+  };
+}
 export const rideTime = (grade: number, kind: string) =>
   kind === "stride"
     ? 2800

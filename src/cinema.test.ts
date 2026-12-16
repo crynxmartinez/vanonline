@@ -15,7 +15,7 @@ import { preparePresentation } from "./presentation";
 import {
   chooseMode,
   presentations,
-  revealTime,
+  checkTiming,
   rideTime,
   signature,
   type Presentation,
@@ -74,10 +74,21 @@ it("honors existing preferences, independent speed and system motion", () => {
   expect(chooseMode(prefs)).toBe("Reduced Motion");
   expect(chooseMode(data.prefs, true)).toBe("Reduced Motion");
   expect(chooseMode(data.prefs)).toBe("Cinematic");
-  expect(revealTime("Cinematic", true)).toBeGreaterThan(
-    revealTime("Cinematic", false),
-  );
   expect(rideTime(3, "ride")).toBeGreaterThanOrEqual(2500);
+});
+it("holds the potential sixth damage face down, then uses the ordinary flip", () => {
+  for (const rate of [0.5, 1, 1.5, 2]) {
+    for (const mode of ["Cinematic", "Learning"] as const) {
+      const ordinary = checkTiming(mode, false, rate);
+      expect(ordinary).toEqual({ delay: 0, duration: 850 / rate });
+      expect(checkTiming(mode, true, rate)).toEqual({
+        delay: 1000 / rate, duration: ordinary.duration,
+      });
+    }
+  }
+  expect(checkTiming("Quick", true, 1)).toEqual({ delay: 0, duration: 330 });
+  expect(checkTiming("Standard", true, 1)).toEqual({ delay: 0, duration: 540 });
+  expect(checkTiming("Reduced Motion", true, 1)).toEqual({ delay: 0, duration: 0 });
 });
 it.each(presentations)(
   "plans %s without changing a single rules field",
