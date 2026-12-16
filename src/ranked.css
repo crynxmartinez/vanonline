@@ -1,0 +1,97 @@
+.rankedHub.matchFinder {
+  width: min(94vw, 950px);
+  max-height: 92dvh;
+  padding: clamp(12px, 3vh, 30px) clamp(18px, 4vw, 38px);
+  font-size: clamp(15px, 2.2vw, 22px);
+  overflow: auto;
+}
+.rankedHub header,
+.rankedHub li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rankedHub header {
+  padding-bottom: 0.6em;
+  border-bottom: 1px solid #35516d;
+}
+.rankedHub small,
+.rankedHub strong {
+  color: #5df8ff;
+}
+.rankedHub.matchFinder small,
+.rankedHub.matchFinder h3 {
+  font-size: 0.94em;
+  letter-spacing: 0.025em;
+}
+.rankedHub.matchFinder li strong {
+  font-size: 1.1em;
+}
+.rankedHub header button {
+  border: 1px solid #467498;
+  color: white;
+  background: #11294a;
+  padding: 0.4em 1.3em;
+  min-height: 44px;
+  font: inherit;
+}
+.rankedHub section {
+  padding: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 5%;
+  align-items: start;
+  margin-top: 1em;
+}
+.rankedHub h2,
+.rankedHub h3 {
+  margin: 0.6em 0 0.4em;
+  font-style: italic;
+  text-transform: uppercase;
+}
+.rankedHub p {
+  margin: 0.6em 0;
+  color: #cadff7;
+}
+.rankedHub p:empty {
+  display: none;
+}
+.rankedHub input {
+  background: #030c22;
+  border: 1px solid #52e4ff;
+  font: inherit;
+  font-family: monospace;
+  color: white;
+  padding: 0.7em;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1em;
+}
+.rankedHub :is(ul, ol) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 35vh;
+  overflow: auto;
+}
+.rankedHub li {
+  min-height: 2.2em;
+  border-bottom: 1px solid #203759;
+}
+.rankedHub li.mine {
+  background: #125369;
+}
+.rankedHub li span:nth-child(2) {
+  flex: 1;
+}
+.rankedHub button {
+  min-height: 44px;
+}
+.rankedHub button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 560px) {
+  .rankedHub section {
+    display: block;
+  }
+}

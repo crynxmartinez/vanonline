@@ -87,10 +87,12 @@ const rewards = [
   { unlock: 5, kind: "Portrait", name: "Ice Fox", style: "fox" },
   { unlock: 7, kind: "Playmat", name: "Aurora", style: "aurora" },
   { unlock: 10, kind: "Title", name: "Grand Champion", style: "champion" },
+  { unlock: 2, kind: "Banner", name: "Polar sky", style: "polar" },
 ];
 
 const storageKey = "vanonline.campaign.1";
-type Progress = { cleared: number; equipped: number[]; stars: number[] };
+type Progress = { cleared: number; equipped: number[]; stars: number[];
+  decks?: Record<string, Record<string,number>> };
 const empty = (): Progress => ({ cleared: 0, equipped: [], stars: [] });
 const inRange = (n: number, max: number) =>
   Number.isInteger(n) && n >= 0 && n <= max;
@@ -159,14 +161,42 @@ export function recordCampaignWin(index: number) {
   save({ ...p, cleared: index + 1 });
 }
 
-export function campaignTitle() {
-  return progress()
+export function collection(deck?:string) {
+  const p=progress();
+  const override=deck ? p.decks?.["deck-"+deck] : undefined;
+  const equipped=rewards.flatMap((r,i)=>{
+    if(r.unlock>p.cleared)return [];
+    const v=override?.[r.kind];
+    const valid=v===-1 || (Number.isInteger(v) && v!==undefined &&
+      rewards[v]?.kind===r.kind && rewards[v].unlock<=p.cleared);
+    return (valid?v===i:p.equipped.includes(i))?[i]:[];
+  });
+  return {cleared:p.cleared,equipped,rewards,override};
+}
+
+export function deckReward(deck?:string, index?:number) {
+  const p=progress();
+  if (index!==undefined && (!rewards[index] || rewards[index].unlock>p.cleared)) return;
+  if (!deck) {
+    if (index!==undefined) return chooseReward(index);
+    save({...p,equipped:[]});
+  } else {
+    const decks={...p.decks}, key="deck-"+deck;
+    if(index===undefined) delete decks[key];
+    else decks[key]={...decks[key],[rewards[index].kind]:collection(deck).equipped.includes(index)?-1:index};
+    save({...p,decks});
+  }
+  applyRewards();
+}
+
+export function campaignTitle(deck?:string) {
+  return collection(deck)
     .equipped.map((i) => rewards[i])
     .find((r) => r.kind === "Title")?.name;
 }
 
-export function applyRewards() {
-  const p = progress();
+export function applyRewards(deck?:string) {
+  const p = collection(deck);
   if (typeof document === "undefined") return;
   rewards.forEach((r, i) =>
     document.documentElement.classList.toggle(

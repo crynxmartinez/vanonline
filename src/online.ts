@@ -4,6 +4,7 @@ import type { Deck } from "./workshop";
 import { escapeText as esc, portrait, sample } from "./visuals";
 import "./online.css";
 import type { Row } from "./events";
+import { rankedRules } from "./ranked-types";
 
 type Profile = { name: string; art: number };
 type Connection = "connected" | "reconnecting" | "resyncing";
@@ -23,6 +24,8 @@ export type Update = {
     | "found"
     | "playing"
     | "same"
+    | "disabled"
+    | "identity"
     | "error"
     | "superseded";
   events: Row[];
@@ -42,6 +45,9 @@ export type Update = {
   time: number[];
   at: number;
   running: number;
+  ranked?: boolean;
+  serverTime?: number;
+  wide?: boolean;
 };
 const resumeKey = "vanonline.browser.match.v1";
 export function hasOnlineMatch() {
@@ -128,6 +134,7 @@ export function matchmaking(
   profile: Profile,
   show: (s: State, opponent: Profile, matchId: string) => void,
   exit: () => void,
+  ranked = false,
 ) {
   const session = guestToken();
   const socket = io({
@@ -151,6 +158,7 @@ export function matchmaking(
     busy = false,
     after: "next" | "home" | undefined;
   let timer = 0;
+  let clockOffset = 0;
   const banner = document.createElement("div");
   banner.className = "onlineNotice";
   banner.setAttribute("role", "status");
@@ -186,7 +194,9 @@ export function matchmaking(
       ? "Match found"
       : searching
         ? "Finding opponent"
-        : "Find Match";
+        : hasOnlineMatch()
+          ? "Resume Match"
+          : "Find Match";
     const controls = found
       ? (last?.accepted
           ? "<strong>Waiting for opponent</strong>"
@@ -213,7 +223,9 @@ export function matchmaking(
     dialog.innerHTML =
       '<section><div class="matchCover">' +
       portrait(sample(chosen.cover ?? chosen.ride.at(-1)!), 0, "", "full") +
-      '</div><div class="matchBody"><small>LEGACY PREM &nbsp; / &nbsp; CASUAL PVP</small><h2>' +
+      '</div><div class="matchBody"><small>LEGACY PREM &nbsp; / &nbsp; ' +
+      (ranked ? "RANKED" : "CASUAL PVP") +
+      "</small><h2>" +
       title +
       "</h2>" +
       selection +
@@ -221,6 +233,9 @@ export function matchmaking(
       esc(chosen.nation) +
       " &nbsp; · &nbsp; " +
       (idle ? "15 min per player" : "<span data-count></span>") +
+      (searching && last?.wide
+        ? " · Few players online. Searching the widest range."
+        : "") +
       '</p><div class="matchActions">' +
       controls +
       "</div></div></section>";
@@ -232,7 +247,13 @@ export function matchmaking(
       .querySelectorAll<HTMLElement>("[data-connection]")
       .forEach((el) => {
         el.dataset.connection = connection;
-        if (el.matches("span")) el.textContent = connection;
+        if (el.matches("span"))
+          el.textContent =
+            connection === "connected"
+              ? "Synced"
+              : connection === "reconnecting"
+                ? "Reconnecting…"
+                : "Connecting…";
       });
     const mark = dialog.querySelector("[data-count]");
     if (mark && last)
@@ -245,7 +266,8 @@ export function matchmaking(
       document.querySelectorAll<HTMLElement>("[data-clock]").forEach((el) => {
         const i = Number(el.dataset.clock);
         el.textContent = duration(
-          frame.time[i] - (i === frame.running ? Date.now() - frame.at : 0),
+          frame.time[i] -
+            (i === frame.running ? Date.now() + clockOffset - frame.at : 0),
         );
       });
     }
@@ -288,6 +310,8 @@ export function matchmaking(
       version: 1,
       token: session,
       op,
+      ranked: op === "find" ? ranked : undefined,
+      rules: op === "find" && ranked ? rankedRules : undefined,
       match: last?.match,
       rev: refresh && op === "sync" ? undefined : last?.rev,
       cursor: refresh ? undefined : last?.cursor,
@@ -333,6 +357,19 @@ export function matchmaking(
           () => reconnect("resyncing"),
         );
         if (closed) return;
+        if (answer.status === "disabled" || answer.status === "identity") {
+          refresh = false;
+          last = { ...answer, status: "idle" };
+          draw();
+          notice(
+            answer.status === "disabled"
+              ? "Ranked entry is closed."
+              : "Recover your account before joining Ranked.",
+          );
+          return;
+        }
+        if (answer.ranked !== undefined) ranked = answer.ranked;
+        if (answer.serverTime) clockOffset = answer.serverTime - Date.now();
         if (answer.status === "error") {
           notice("Request rejected. Check your deck or try again.");
           refresh = true;
@@ -381,6 +418,7 @@ export function matchmaking(
           queueMicrotask(() => send("find"));
         } else if (
           old?.status !== answer.status ||
+          old.wide !== answer.wide ||
           old.accepted !== answer.accepted ||
           old.match !== answer.match ||
           op === "find"
@@ -458,6 +496,7 @@ export function matchmaking(
     send(op);
   };
   draw();
+  notice("Connecting…");
   send("sync");
   return {
     submit(moves: Move[]) {
@@ -486,6 +525,9 @@ export function matchmaking(
     },
     get recovered() {
       return recovered;
+    },
+    get ranked() {
+      return ranked;
     },
   };
 }

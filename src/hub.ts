@@ -1,4 +1,7 @@
 import { roster } from "./roster";
+import { rankedEnabled, openRanked, getAccount } from "./ranked";
+import { progressAction, progressChip, progressPage, syncProgress } from "./progress-ui";
+import { career, recapText } from "./journey";
 import { openReport } from "./report";
 import {
   campaignPage,
@@ -185,7 +188,7 @@ function playerTitle() {
   return title ? `<small>${esc(title)}</small>` : "";
 }
 const nameBar = () =>
-  `<div class="cap">${btn("profile", crest(data.profile.art, "profile-" + data.profile.art) + " " + esc(data.profile.name), "identity")}${playerTitle()}${btn("mute", data.prefs.mute ? "Sound off" : "Sound on", "flat")}</div>`;
+  `<div class="cap">${btn("profile", crest(data.profile.art, "profile-" + data.profile.art) + " " + esc(data.profile.name), "identity")}${playerTitle()}${progressChip(data)}${btn("mute", data.prefs.mute ? "Sound off" : "Sound on", "flat")}</div>`;
 const titleLogo = `<div class="wordmark">VAN<span>ONLINE</span><small>✦ &nbsp; L E G A C Y &nbsp; P R E M &nbsp; ✦</small></div>`;
 const view = (
   title: string,
@@ -330,6 +333,7 @@ function opponentOptions() {
 }
 const equipped = () => byId(data.equipped);
 const studio = new Studio(root, data, {
+  toolOpen: (value: boolean) => { toolOpen = value },
   save,
   nav: () => nav("Decks"),
   close: () => go(linked ? "Detail" : studio.picker ? "Setup" : "Home"),
@@ -390,7 +394,7 @@ function fight() {
       "Fight",
       rules.version + " · " + rules.eras.join(" / "),
       `<div class="modes"><div class="posters">${poster("setup", 1, "VS AI", "Play a full offline match") + poster("Practice", 9, "Practice", "Repeat a specific decision") + poster("Learn", 42, "Learn to play", "Play through four guided lessons")}</div>
- <div class="locks">${btn("online", ico("users") + " Find Match", "cta") + btn("combos","Combo decks") + btn("Challenges", "Challenges") + btn("Campaign", "Campaign") + btn("", ico("lock") + " Rank · Locked", "", true)}</div></div>`,
+ <div class="locks">${btn("online", ico("users") + " Find Match", "cta") + btn("combos","Combo decks") + btn("Challenges", "Challenges") + btn("Campaign", "Campaign") + (rankedEnabled ? btn("ranked","Ranked") : btn("", ico("lock") + " Rank · Locked", "", true))}</div></div>`,
       "Fight",
       btn("format", "Rules"),
     );
@@ -539,7 +543,7 @@ function playerPage() {
       <div class="playerInfo">
         ${playerTitle()}
         <h2>${esc(data.profile.name)}</h2>
-        ${btn("profile", "Edit profile", "cta")}
+        ${btn("profile", "Edit profile", "cta")}${btn("progress","Progress")}
       </div>
       ${btn("Decks", `<span><small>Equipped deck</small>${esc(deck.name)}</span> ›`, "playerDeck")}
     </section>
@@ -653,8 +657,17 @@ function matchup(r: Run, done: boolean) {
     res = r.result;
   const d = r.setup.lists[0];
   if (done && res)
-    return `<div class="versus outcome">${horizon()}<div>${crest(deckArt(d), "outcome-" + d.id)}</div><div><strong class="${res.won ? "good" : "bad"}">${res.won ? "Victory" : "Defeat"}</strong><h3>${esc(d.name)} / ${esc(r.profile.name)}</h3><p>${esc(res.reason)} · vs ${ai.name}</p><p>Turn ${res.turn} &nbsp; · &nbsp; ${res.damage}/6 damage &nbsp; · &nbsp; ${clock(r.elapsed)}</p>${r.test ? btn("returnEditor", "Return to editor", "cta") + btn("Home", "Home") : btn("Home", "Home") + btn("review:0", "Review key turns") + btn("editResult", "Edit deck") + (r.campaign !== undefined ? btn("Campaign", "Campaign") : "") + btn("again", "Rematch", "cta")}</div></div>`;
-  return `<div class="versus">${[r.profile, ai].map((a, i) => `<div>${crest(a.art, i ? "ai-" + r.level : "profile-" + a.art)}<div>${badge(i ? difficulties[r.difficulty ?? r.level] : "Player 01")}<h2>${esc(a.name)}</h2>${esc(r.setup.lists[i].name)}</div></div>`).join("")}<strong>VS</strong>${btn("skipIntro", "Skip intro ›", "flat")}</div>`;
+    return `<div class="versus outcome">${horizon()}<div class="resultArt">${artwork("card-"+d.ride[3],crest(deckArt(d),"outcome-"+d.id))}<b>${esc(info(sample(d.ride[3])).name)}</b></div><div><strong class="${res.won ? "good" : "bad"}">${res.won ? "Victory" : "Defeat"}</strong><h3>${esc(d.name)} / ${esc(r.profile.name)}</h3><p>${esc(res.reason)} · vs ${ai.name}</p><p>Turn ${res.turn} &nbsp; · &nbsp; ${res.damage}/6 damage &nbsp; · &nbsp; ${clock(r.elapsed)}</p><p class="finishStats">${esc(recapText(r))}</p>${r.test?"":`<small>Local level ${career(data).level} · ${career(data).next} matches to next level</small><br>`}${r.test ? btn("returnEditor", "Return to editor", "cta") + btn("Home", "Home") : btn("Home", "Home") + btn("review:0", "Review key turns") + btn("editResult", "Edit deck") + (r.campaign !== undefined ? btn("Campaign", "Campaign") : "") + btn("again", "Rematch", "cta")}</div></div>`;
+  const still = data.prefs.reduced || data.prefs.presentation==="Reduced Motion" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return `<div class="versus${still?" staticIntro":""}">${[r.profile,ai].map((a,i)=>{
+    const list=r.setup.lists[i], boss=list.ride[3];
+    return `<div class="entrant"><span aria-hidden="true" class="introBackdrop">${artwork("card-"+boss,"")}</span>
+      <span class="ridePortrait">${artwork("card-"+boss,crest(a.art))}</span>
+      <span class="versusAvatar">${crest(a.art,"card-"+a.art)}</span>
+      <div>${badge(i?difficulties[r.difficulty??r.level]:campaignTitle(d.id)??"Player 01")}
+      <h2>${esc(a.name)}</h2>${esc(list.name)}<br><small>${esc(list.nation)}</small></div></div>`;
+  }).join("")}<strong>VS</strong>${btn("skipIntro","Skip intro ›","flat")}</div>`;
 }
 function popup() {
   if (!modal) return "";
@@ -662,6 +675,9 @@ function popup() {
   const input = (value: string) =>
     `<input aria-label="Name" id="name" maxlength="24" value="${esc(value)}" placeholder="Enter a name">`;
   switch (modal) {
+    case "Progress":
+      content=progressPage(data,equipped());
+      break;
     case "Export private replay?":
       content =
         "<p>This file contains both deck lists, hidden decisions and the shuffle seed. Share only after the match with people you trust.</p>" +
@@ -703,7 +719,7 @@ function popup() {
 }
 
 type Hooks = {
-  online: (decks: Deck[], selected: string) => void;
+  online: (decks: Deck[], selected: string, ranked?: boolean) => void;
   launch: (r: Run) => void;
   training: (index: number, guided: boolean, card?: number) => void;
   replay: (r: Run, moments?: boolean) => void;
@@ -765,6 +781,7 @@ function paint() {
                         ? matchup(result!, true)
                         : academy();
   root.innerHTML = `<div class="console screen${page}" ${modal ? "inert" : ""}>${html}</div>${popup()}`;
+  syncProgress(root);
   if (page === "Cards") root.querySelector(".library")!.scrollTop = lastList;
   if (page === "History")
     root.querySelector(".history")!.scrollTop = historyScroll;
@@ -777,6 +794,7 @@ function paint() {
 }
 function go(next: string) {
   fullArt = false;
+  if (!settingsBack) applyRewards();
   page = next;
   modal = "";
   clearTimeout(openingTimer);
@@ -815,7 +833,7 @@ function kickoff(r: Run) {
   go("Versus");
   openingTimer = window.setTimeout(
     () => handle("skipIntro"),
-    data.prefs.reduced ? 500 : 2300,
+    data.prefs.reduced ? 500 : 1750,
   );
 }
 function launch(r: Run) {
@@ -871,6 +889,7 @@ function handle(id: string) {
     if (op === "Fight") studio.fight = data.equipped;
     return go(op);
   }
+  if (progressAction(op,i,equipped())) return pop("Progress");
   if(op==="combos")return libraryTool(page);
   if(op==="sandbox")return void sandboxTool(()=>go("Practice"));
   if (page === "Decks") return studio.handle(id);
@@ -879,6 +898,9 @@ function handle(id: string) {
       return openReport(settingsBack ? "match" : "menu");
     case "online":
       return hooks.online(decks().filter(d=>!problem(d)),data.equipped);
+    case "ranked":
+      if (rankedEnabled) openRanked(()=>hooks.online(decks().filter(d=>!problem(d)),data.equipped,true));
+      return;
     case "quick":
       return requestMatch(vs(equipped()));
     case "favoriteCard":

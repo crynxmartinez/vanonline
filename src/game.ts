@@ -28,6 +28,7 @@ import {
   offense,
   defense,
   support,
+  sisterBonus,
   type Resolution,
   type PowerLine,
 } from "./battle";
@@ -45,6 +46,7 @@ import {
 } from "./abilities";
 import {
   info,
+  skillsFor,
   cards,
   number,
   packs,
@@ -55,6 +57,7 @@ import {
   type Card,
 } from "./cards";
 import * as extra from "./expansions";
+import {reviewAttack, reviewClose, reviewHit,reviewDrive,reviewMain,resolveReview} from "./review-effects";
 import { restrained } from "./expansion-power";
 import { prepareBt02 } from "./bt02-practice";
 import {
@@ -73,6 +76,7 @@ export const other = (i: Seat): Seat => (i === 0 ? 1 : 0);
 export type Unit = Card & {
   released?: boolean;
   singleDrive?: boolean;
+  extraDrive?: boolean;
   eclipse?: number;
   pearl?: number;
   backAttack?: boolean;
@@ -92,6 +96,7 @@ export type Unit = Card & {
   retireAtEnd?: boolean;
 };
 export type Player = {
+  roundTwo?: boolean;
   restore?: boolean;
   hiddenBind?: Card[];
   usedSkills?: string[];
@@ -356,7 +361,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
       for (const slot of [0, 2])
         if (p.field[slot] || p.field[slot + 3])
           moves.push({ kind: "swap", slot });
-      skills(p, moves);
+      skills(p, moves,q);
       mainSkills(p, q, moves);
       extra.mainChoices(p, q, moves);
       return [...moves, s.turn === 1 ? { kind: "end" } : { kind: "battle" }];
@@ -477,7 +482,7 @@ function main(s: State, p: Player) {
   s.phase = "main";
   extra.startMain(s);
   const key = p.field[1]!.key;
-  if ((key === 6 || key === 28) && p.deck.length) {
+  if (((!p.roundTwo && key === 6) || key === 28) && p.deck.length) {
     p.soul.push(p.deck.pop()!);
     s.log.push(cards[key].name + " · Essence 1.");
     if (key === 6 && p.deck.length) s.steps.push(event(s.active, key, "peek"));
@@ -486,15 +491,17 @@ function main(s: State, p: Player) {
   }
   if ([9, 13, 36, 2011, 2021].includes(key) && p.deck.length) {
     p.soul.push(p.deck.pop()!);
-    grant(p.field[1]!, 2, p.field[1]!, "Essence 1");
+    const amount=p.roundTwo && (key===9 || key===13) ? 5 : 2;
+    grant(p.field[1]!, amount, p.field[1]!, "Essence 1");
     s.log.push(
-      info(p.field[1]!).name + " · Essence 1 · Power +2,000 until end of turn.",
+      info(p.field[1]!).name + " · Essence 1 · Power +"+amount+",000 until end of turn.",
     );
   }
 }
 function close(s: State) {
   const a = s.attack!;
   const defender = s.players[other(s.active)];
+  if(s.players[s.active].roundTwo) reviewClose(s);
   if (a.rush) {
     const p = s.players[s.active];
     returnToDeck(p, a.from);
@@ -540,9 +547,10 @@ function settle(s: State) {
   const u = p.field[a.from]!;
   const hitWindow = windowStart(s);
   onHit(s);
+  if(p.roundTwo) reviewHit(s);
   hit02(s);
   extra.onResult(s, true);
-  if ((u.key === 9 || u.key === 36) && p.soul.length >= 8 && canFlip(p, 5))
+  if (((!p.roundTwo && u.key === 9) || u.key === 36) && p.soul.length >= 8 && canFlip(p, 5))
     s.steps.push({
       kind: "sweep",
       slot: a.from,
@@ -654,11 +662,13 @@ function useSkill(s: State, p: Player, q: Player, m: SkillMove) {
   s.log.push(
     names[s.active] + " used " + info(source).name + " · " + m.effect + ".",
   );
-  const spec = info(source).skills.find(
-    (a) => a.timing === "ACT" && a.effect === m.effect,
+  const rows=skillsFor(source,!!p.roundTwo);
+  const spec = rows.find(
+    (a) => a.timing === "ACT" && a.effect === (m.effect==="bladeCall"?"recruit":m.effect),
   );
   if (spec?.limit === "copy-turn")
     (p.usedSkills ??= []).push(source.id + "/" + spec.id);
+  if(p.roundTwo && reviewMain(s,m,u)) return;
   switch (m.effect) {
     case "activate":
       if (source.key >= 3000) extra.activateExpansion(s, p, source, m.slot);
@@ -740,6 +750,8 @@ function resolveStep(
 ) {
   const step = s.steps.shift()!;
   const i = value!;
+  if(step.kind==="effect" && step.review)return resolveReview(s,step,value);
+  if(step.kind==="starter" && step.draw && value===undefined){draw(s,s.active);s.log.push("Starter · Draw 1.");return;}
   if (step.kind === "effect" && step.sequence)
     return extra.resolveExpansion(s, step, value);
   if (step.kind === "effect" && step.source)
@@ -786,9 +798,9 @@ function resolveStep(
       const copy = selected ?? searchCopies(p, i)[0];
       if (
         value !== undefined &&
-        (step.search === "scout" || step.search === "recruit")
+        (step.search === "scout" || step.search === "recruit" || step.search==="bladeCall")
       ) {
-        s.steps.unshift({ kind: "call", key: i, copy });
+        s.steps.unshift({ kind: "call", key: i, copy,...(step.search==="bladeCall"?{powered:true}:{}) });
         break;
       }
       if (value !== undefined) {
@@ -799,7 +811,10 @@ function resolveStep(
         if (step.search === "search" || step.search === "exchange") {
           p.hand.push(c);
           s.log.push("Revealed " + info(c).name + " and added it to hand.");
-        } else ride(s, p, c);
+        } else {
+          ride(s,p,c);
+          if(step.origin && step.search==="bladeRide")grant(p.field[1]!,3,step.origin,"Ride");
+        }
       } else s.log.push("Search ended without taking a card.");
       s.seed = shuffle(p.deck, s.seed);
       break;
@@ -810,6 +825,7 @@ function resolveStep(
         1,
       )[0];
       place(s, p, c, i);
+      if(step.powered)grant(p.field[i]!,3,p.field[1]!,"Blaster Blade call");
       s.seed = shuffle(p.deck, s.seed);
       break;
     }
@@ -818,7 +834,7 @@ function resolveStep(
       p.field[i] = null;
       step.keys.shift();
       s.steps.unshift(
-        step.keys.length ? step : { kind: "find", search: step.search },
+        step.keys.length ? step : { kind: "find", search: step.search,...(step.origin?{origin:step.origin}:{}) },
       );
       break;
     case "vortex":
@@ -1015,7 +1031,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
           m.from === 1 && !u.noDrive
             ? u.blaze || u.singleDrive
               ? 1
-              : info(u).drive
+              : info(u).drive+(u.extraDrive?1:0)
             : 0,
         damage: 0,
         guards: [],
@@ -1032,6 +1048,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
         s.steps.push(event(id, u.key, "retire"));
       if (m.from !== 1 && (u.key === 20 || u.key === 74) && p.soul.length)
         s.steps.push(event(s.active, u.key, "vent", 1, true));
+      if(p.roundTwo)reviewAttack(s);
       attacking02(s);
       extra.declareAttack(s);
       windowEnd(s, attackWindow, "On attack", u);
@@ -1073,6 +1090,13 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       )
         a.hagakure = (a.hagakure ?? 0) + 1;
       a.guards.push(c);
+      if(p.roundTwo){
+        const bonus=sisterBonus(p,a.guards);
+        for(const g of a.guards)if(g.key===18){
+          a.shield+=bonus-(a.shieldBonuses?.[g.id]??0);
+          (a.shieldBonuses??={})[g.id]=bonus;
+        }
+      }
       if (c.key === 6007 && a.from === 1 && info(q.field[1]!).grade <= 2)
         a.blocked = true;
       if (c.key === 3074 && p.soul.length >= 6) {
@@ -1100,9 +1124,10 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       const checkWindow = windowStart(s);
       s.check = p.deck.pop()!;
       drive02(s);
+      if(p.roundTwo && s.phase==="drive" && p.field[1]?.key===8)reviewDrive(s);
       extra.onDrive(s);
       if (
-        s.phase === "drive" &&
+        !p.roundTwo && s.phase === "drive" &&
         p.field[1]?.key === 8 &&
         info(s.check).grade === 3 &&
         info(s.check).nation === "Brandt Gate" &&
@@ -1169,6 +1194,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
             u.critical = 1;
             u.blaze = false;
             u.noDrive = false;
+            if(r.roundTwo){delete u.extraDrive; if(u.key===4)delete u.singleDrive;}
           }
       s.finishTurn = true;
       break;

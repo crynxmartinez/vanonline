@@ -18,7 +18,7 @@ export function cover(d: Deck) {
 }
 // The lobby follows the ride line even when the player sets a custom deck cover.
 export function showcase(d: Deck) {
-  return [2, 3, 1].map(grade => {
+  return [2, 3, 1].map((grade) => {
     const key = d.ride[grade];
     return cards[key]?.grade === grade ? key : builtins[0].ride[grade];
   });
@@ -110,14 +110,19 @@ export function review(d: Deck, t = totals(d)) {
     issues.push({ slot, message, filter, excess, id });
   }
   const check = (slot: string, k: number) => {
-    if (!eligible(d, slot, k))
+    if (!eligible(d, slot, k)) {
       add(
         slot,
         slot +
           " · " +
           (cards[k]?.name ?? "Unknown card " + k) +
           " is unavailable for this slot",
+        undefined,
+        quantity(d, slot, k),
+        slot + ":unavailable:" + k,
       );
+      issues[issues.length - 1].focus = k;
+    }
   };
   d.ride.forEach((k, i) =>
     k
@@ -189,6 +194,7 @@ export function review(d: Deck, t = totals(d)) {
   const why = problem(d);
   if (why && !issues.length) add("Main", why);
   for (const issue of issues) {
+    if (issue.focus !== undefined || issue.slot.startsWith("Ride")) continue;
     const pool = issue.slot === "G" ? d.g : d.units.map(([k]) => k);
     issue.focus = pool.find((k) => {
       const c = cards[k];
@@ -204,6 +210,10 @@ export function review(d: Deck, t = totals(d)) {
     });
   }
   return issues;
+}
+export function improvesIssue(next: Deck, issue: Issue) {
+  const remaining = review(next).find((i) => i.id === issue.id);
+  return !remaining || Math.abs(remaining.excess) < Math.abs(issue.excess);
 }
 // Compare the resulting list, including the released Ride slot or outgoing copy.
 export function propose(

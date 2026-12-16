@@ -130,6 +130,8 @@ it("restores a partly selected skill and replays a branch without changing histo
   const text = exportReplay(r);
   expect(text).not.toContain("private notes");
   const restored = importReplay(text);
+  expect(restored.setup.roundTwo).toBe(true);
+  expect(()=>importReplay(JSON.stringify({...JSON.parse(text), roundTwo:"true"}))).toThrow(/header/);
   expect(reconstruct(restored)).toEqual(s);
   const frame = r.events.findIndex(
     (e, i) => e.seat === 0 && i > 5 && e.move.kind === "guard",
@@ -214,6 +216,7 @@ it("pays Vent in selected physical order even as Soul indices shift", () => {
 });
 it("reconstructs and imports a complete pre-window match", () => {
   const r = beginRun(builtins[0], builtins[1], 1, 90);
+  delete r.setup.roundTwo;
   delete r.setup.timing;
   let s = reconstruct(r);
   for (let i = 0; i < 700 && s.phase !== "over"; i++) {
@@ -223,7 +226,10 @@ it("reconstructs and imports a complete pre-window match", () => {
   }
   expect(s.phase).toBe("over");
   finish(fresh(), r, s);
-  expect(reconstruct(importReplay(exportReplay(r)))).toEqual(s);
+  const payload=JSON.parse(exportReplay(r));
+  expect(payload.roundTwo).toBe(false);
+  delete payload.roundTwo;
+  expect(reconstruct(importReplay(JSON.stringify(payload)))).toEqual(s);
 });
 it("restores old FIFO saves and keeps the simultaneous lesson deterministic", () => {
   const r = beginRun(builtins[0], builtins[1], 1, 100);
@@ -231,7 +237,8 @@ it("restores old FIFO saves and keeps the simultaneous lesson deterministic", ()
   expect(reconstruct(r).legacyQueue).toBe(true);
   const s = challenges[4].setup();
   const resolve = () =>
-    [1, 1, 4].reduce((a, value) => apply(a, { kind: "pick", value }), s);
+    // Cocoa now grants +3,000 when a card goes to the bottom. Pick its recipient first.
+    [1, 1, 1, 4].reduce((a, value) => apply(a, { kind: "pick", value }), s);
   expect(resolve()).toEqual(resolve());
   expect(challenges[4].evaluate(resolve())).toBe("won");
 });

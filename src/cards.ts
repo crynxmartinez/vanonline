@@ -1,6 +1,7 @@
 import { expansionData } from "./expansion-data";
 import { expansionRules, sentinels } from "./expansion-skills";
 import { bt02Rules } from "./bt02-skills";
+import { reviewedSkills } from "./review-spec";
 import { describeSkill } from "./skill-spec";
 import {
   checkEntry,
@@ -108,6 +109,9 @@ const values: Record<number, number> = {
 };
 // Skill identifiers are local and stable across replay frames.
 export type Activation =
+  | "bladeCall"
+  | "supply"
+  | "insight"
   | "activate"
   | "mill"
   | "revive"
@@ -458,7 +462,8 @@ function defineCard(
       | "rally"
       | undefined,
     drive: grade === 3 ? 2 : 1,
-    skills: [
+    legacySkills: identify(key, skills),
+    skills: reviewedSkills(key) ?? [
       ...(bt02Rules[key] ?? expansionRules[key] ?? []).map((a, i) => ({
         ...a,
         id: key + "." + a.timing + "." + i,
@@ -478,6 +483,11 @@ export const cards = Object.fromEntries([
   ),
 ]);
 export const info = (card: Pick<Card, "key">) => cards[card.key];
+// Legacy saves predate the print review. Only those 27 rows have two versions.
+export function skillsFor(card: Pick<Card,"key">, reviewed: boolean) {
+  const d=info(card);
+  return !reviewed && card.key<=27 ? d.legacySkills : d.skills;
+}
 // Titles are part of the catalog name even when the board shows a short label.
 export function matchesCard(card: Pick<Card, "key">, query: string) {
   const normalized = (text: string) =>

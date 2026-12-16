@@ -31,6 +31,7 @@ function unit(u: Unit): Unit {
       "noDrive",
       "released",
       "singleDrive",
+      "extraDrive",
       "eclipse",
       "pearl",
       "backAttack",
@@ -58,7 +59,7 @@ function player(p: Player, side: Seat): Player {
       ? { ...mask(zone)(c, j), up: false }
       : fields(c, "key", "id", "up");
   return {
-    ...fields(p, "team", "restore", "divineUsed", "orderPlayed"),
+    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo"),
     hasStandTriggers: !side && p.hasStandTriggers,
     field: p.field.map((u) => u && unit(u)),
     heart: p.heart && unit(p.heart),
@@ -101,6 +102,7 @@ function prompt(step: RideTrigger, seat: Seat): RideTrigger {
           "optional",
           "announced",
           "persona",
+          "review",
         ),
         identity,
         seat: 0,
@@ -114,7 +116,7 @@ function prompt(step: RideTrigger, seat: Seat): RideTrigger {
       };
     }
     case "starter":
-      return { kind: "starter", id: step.id, identity };
+      return { kind: "starter", id: step.id, identity, draw: step.draw };
     case "sweep":
       return { ...fields(step, "kind", "slot", "key"), identity };
     case "retire":
@@ -135,7 +137,7 @@ function decision(step: Step, seat: Seat): Step {
     case "vortex":
       return fields(step, "kind", "remaining");
     case "call":
-      return { kind: "call", key: step.key, copy: "selected" };
+      return { kind: "call", key: step.key, copy: "selected", powered: step.powered };
     case "soul":
       return fields(step, "kind", "effect", "remaining");
     case "find":
@@ -256,5 +258,8 @@ export function project(s: State, seat: Seat) {
   const p = state.players[0];
   if (mine && step?.kind === "effect" && step.mode === "peek" && p.deck.length)
     p.deck.at(-1)!.key = s.players[seat].deck.at(-1)!.key;
+  if (mine && step?.kind === "effect" && step.review === "mochaPick")
+    for (let j = 1; j <= Math.min(2, p.deck.length); j++)
+      p.deck.at(-j)!.key = s.players[seat].deck.at(-j)!.key;
   return { state, moves: mine ? choices(s, p).map((opt) => opt.view) : [] };
 }

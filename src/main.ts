@@ -7,7 +7,7 @@ import {
 import { branchAt, canTakeOver, moment } from "./review";
 import { relatedCards } from "./lab";
 import { challengeAI, challenges } from "./challenges";
-import { recordCampaignWin, saveStars } from "./campaign";
+import { recordCampaignWin, saveStars, applyRewards } from "./campaign";
 import { sourceOf } from "./timing";
 import { suggestGuards } from "./guard-help";
 import { compareBattle } from "./battle";
@@ -45,9 +45,12 @@ import {
   slotY,
 } from "./combat-ui";
 import { previewBattle, boostRestriction } from "./battle";
+import { reviewLabel } from "./review-effects";
+import { availability, forecast } from "./inspection";
+import { nation as cardNation } from "./legacy";
 import { prepareMovement } from "./card-motion";
 import { prepareSkillCues } from "./skill-motion";
-import { info, number, serial, rules, type Card } from "./cards";
+import { info, number, serial, rules, skillsFor, type Card } from "./cards";
 import {
   actor,
   apply,
@@ -139,14 +142,14 @@ let skillMenu: SkillMove[] = [];
 let game: State | undefined,
   timer = 0;
 let zoneOwner: Seat = 0;
-let previewScroll = 0;
+let previewScroll = 0, inspectMode = false, inspectReturn = "";
 let zone = "",
   selected = "",
   preview: Card | undefined;
 let choices: Move[] = [];
 const redraw = new Set<string>();
 const detail = (c: Card, guarding?: string) => {
-  const d = info(c);
+  const d = {...info(c),skills:skillsFor(c,!game || !!game.players[0].roundTwo)};
   const stats = guarding
     ? shieldBadge(guarding) + " shield"
     : `${number(d.power)} power` +
@@ -209,7 +212,7 @@ function stepTarget(s: State, moves: Move[], id: Seat, i: number) {
 function paymentBadges(move: SkillMove) {
   const flip = move.payment.length ? mechanic("Flip", move.payment.length) : "";
   const vent =
-    move.effect === "sweep" || move.effect === "vortex" ? 8 : move.soul?.length;
+    move.effect === "sweep" ? 8 : move.effect === "vortex" ? (move.payment.length === 2 ? 2 : 8) : move.soul?.length;
   return [flip, vent ? mechanic("Vent", vent) : ""].filter(Boolean).join(" + ");
 }
 function stepControls(s: State, moves: Move[]) {
@@ -251,7 +254,7 @@ function stepControls(s: State, moves: Move[]) {
 
   const skip =
     step.kind === "starter"
-      ? "Keep in Soul"
+      ? step.draw ? "Draw 1" : "Keep in Soul"
       : step.kind === "vortex"
         ? "Done"
         : "Decline";
@@ -291,7 +294,7 @@ function stepDialog(s: State) {
         const i = m.value;
         const label =
           step.mode === "option"
-            ? "Use skill"
+            ? reviewLabel(step, i, p)
             : step.mode === "peek"
               ? i
                 ? "Bottom"
@@ -361,6 +364,8 @@ function stepDialog(s: State) {
 
 let inspectingPower: "attack" | "defense" | undefined;
 function resetUI() {
+  inspectMode = false;
+  inspectReturn = "";
   assisting = false;
   reviewOpen = false;
   pendingMove = undefined;
@@ -425,7 +430,7 @@ function receipt(){
  window.setTimeout(()=>node.remove(),2200/data.prefs.speed);
 }
 let inSettings=false;
-function findMatch(decks: Deck[], selectedDeck: string) {
+function findMatch(decks: Deck[], selectedDeck: string, ranked = false) {
   if (online) return;
   resetMatch();
   online = matchmaking(decks, selectedDeck, data.profile, (state, rival, matchId) => {
@@ -460,13 +465,23 @@ function findMatch(decks: Deck[], selectedDeck: string) {
     }
     root.className = "";
     render(state, recover?undefined:base, !recover&&!!state.check && !previous?.check,recover);
+    if (!sameMatch && state.phase==="opening") {
+      const intro=document.createElement("div");
+      intro.className="openingNames";
+      intro.setAttribute("role","status");
+      intro.innerHTML=crest(data.profile.art,"card-"+data.profile.art)+names[0]+" · VS · "+names[1]+
+        crest(rival.art,"card-"+rival.art)+'<button type="button">Skip</button>';
+      intro.querySelector("button")!.onclick=e=>{e.stopPropagation();intro.remove()};
+      root.querySelector(".arena")?.append(intro);
+      window.setTimeout(()=>intro.remove(),1750);
+    }
     if(previous&&sameMatch&&recover)recap(recent.filter(e=>e.combat?.outcome).at(-1)?.combat);
   }, () => {
     online = undefined;
     resetMatch();
     identity();
     exitBoard("Fight");
-  });
+  }, ranked);
 }
 let train: Training | undefined;
 let playback: Run | undefined;
@@ -505,6 +520,7 @@ function identity(r?: Run) {
   names[1] = r ? opponents[r.level].name : "Rin";
 }
 function launch(r: Run, fork?: { source: Run; frame: number }) {
+  applyRewards(r.setup.lists[0].id);
   identity(r);
   const restored = recover(r);
   resetMatch();
@@ -1483,6 +1499,11 @@ function label(s: State, m: Move) {
               mechanic("Counter Flip", "all"),
             exchange: "Return Gancelot · search for Blaster Blade",
             scout: mechanic("Rest") + " Barcgal · Search for Llew or Flogal",
+            insight: "Essence 1 · Inspect, draw and gain +3,000",
+            supply: "Move to Soul · Draw 1",
+            ignite: p.roundTwo ? "Vent 1 · Power +5,000" : "Ignite",
+            bladeCall: "Call Blaster Blade · +3,000",
+            recruit: "Call grade 2 or lower",
           } as Record<string, string>
         )[m.effect] ?? m.effect
       );
@@ -1930,24 +1951,38 @@ function zoneContent(s: State, name: FieldZone) {
   );
 }
 
+function publicRecap(s: State) {
+  const recent=online?.events.flatMap(e=>e.combat?.outcome?[e.combat]:[])??[];
+  const last=recent.at(-1);
+  const summary=last ? "<p>Last public battle · "+esc(last.outcome!)+" · "+number(last.attack)+" vs "+number(last.defense)+"</p>" : "";
+  return "<p>Turn "+s.turn+" · You "+s.players[0].damage.length+"/6 · Opponent "+s.players[1].damage.length+"/6</p>"+summary;
+}
+
 function dialog(s: State) {
   const p = s.players[0];
   if (online && s.phase === "over") return pane(
-    s.winner === 0 ? "Victory" : "Defeat",
-    "<p>" + esc(s.reason ?? "Match complete") + "</p>" +
+    s.winner === undefined ? "Match ended" : s.winner === 0 ? "Victory" : "Defeat",
+    "<p>" + esc(s.reason ?? "Match complete") + "</p>" + publicRecap(s) +
+    (online.ranked ? "<p>Ranked · See your rating and awards under Fight → Ranked.</p>" : "") +
     action("onlineNext","Find Next Match","primary") + action("onlineHome","Back to Fight","quiet"),
   );
   if (options) return matchMenu();
+  if (preview) {
+    const c = preview, d = info(c);
+    const unit = s.players.flatMap(p => p.field).find(u => u?.id === c.id);
+    const extra = skillsFor(c,!!s.players[0].roundTwo).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
+      "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
+      " · " + esc(a.duration) + "</p>").join("");
+    return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
+      '<header>' + backButton() + esc(cardNation(d.clan)) + (unit ? " · Critical " + unit.critical : "") + '</header>' +
+      detail(c,zone==="Guardians" ? shieldInPlay(s,c) : undefined) +
+      '<div class="conditions">' + extra + '</div>' + unitDetail(s,c) +
+      (s.attack ? "<p>" + esc(forecast(s)) + "</p>" : "") + '</section></div>';
+  }
   const extra = extraDialog(s);
   if (extra) return extra;
   if (run && s.phase === "over") return "";
-  if (playback)
-    return preview
-      ? pane(
-          "Card details",
-          detail(preview) + unitDetail(s, preview) + backButton(),
-        )
-      : "";
+  if (playback) return "";
   if (train && (train.done || s.phase === "over")) return coach(s);
   if (s.phase === "opening")
     return pane(
@@ -1964,16 +1999,6 @@ function dialog(s: State) {
       `<p>For Ride Deck and discard costs, tap a card in hand, then confirm. To ride from hand, select a unit and tap Ride. Tap a hand unit, then a highlighted circle to call. P marks your Persona and A marks an Ally. Tap your unit twice for its skills and power sources. During battle, tap ATK or DEF for the full breakdown.</p>
  <p>Front units attack. Boost with a standing grade 0 or 1 behind them. Edit guards until you confirm. Ties hit. A grade 3 Persona normally gets two checks. Checks reveal automatically. Choose trigger order with the effect buttons. Tap highlighted targets. A deck search commits its cost before revealing cards.</p>
  <p>Every grade 3 starts at 11K. Six damage or an empty deck loses. Eligible decks can Stride after riding. Tap More for additional Main skills when available.</p>${keywordGuide()}${backButton()}`,
-    );
-  if (preview)
-    return pane(
-      "Card details",
-      detail(
-        preview,
-        zone === "Guardians" ? shieldInPlay(s, preview) : undefined,
-      ) +
-        unitDetail(s, preview) +
-        backButton(),
     );
   if (zone === "Hand")
     return pane(
@@ -2017,7 +2042,7 @@ function dialog(s: State) {
                   ? mechanic("Counter Flip", "all")
                   : id === "fury"
                     ? "Power +3,000 · Critical +1"
-                    : esc(id)),
+                    : id === "bladeCall" ? "Blaster Blade · +3,000" : id === "recruit" ? "Grade 2 or lower" : esc(id)),
               "quiet",
             );
           })
@@ -2461,12 +2486,22 @@ function drawBoard(
   }
   root.innerHTML = `<div class="arena">
  ${!playback && !zone && !options && !overlay ? gear() : ""}
+ ${!zone && !options && !overlay ? action("inspectMode",inspectMode?"Cancel":"Inspect","readMode"+(inspectMode?" armed":""),"","Inspect a card · I") : ""}
  ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn">${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}<strong>${phase}</strong></div>
  <div class="middle">${read}</div>
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}
  ${!overlay ? panel(s) : ""}${zoneButtons(s)}${overlay}${aux}${powerPanel}${challenge !== undefined && !overlay && !zone ? challengeNotice() : ""}${abilityNotice(s, overlay)}</div>`;
   const board=root.querySelector<HTMLElement>(".arena")!;
+  if (previous && !undo && !guardDraft && previous.phase !== s.phase && s.phase !== "over") {
+    const label = board.querySelector<HTMLElement>(".turn")!;
+    label.setAttribute("role","status");
+    if (!reduced) label.animate([
+      {filter:"brightness(1)",translate:"0"},
+      {filter:"brightness(1.75)",translate:".5cqw 0",offset:.28},
+      {filter:"brightness(1)",translate:"0"},
+    ], {duration:450/speed});
+  }
   mountGuards(board, s);
   mountPersona(board,s,undo?undefined:previous,speed,reduced);
   if(played?.shattered && !reduced && s.winner!==undefined)
@@ -2481,6 +2516,7 @@ function drawBoard(
     }
   }
   picker?.restore(root);
+  if (preview) board.querySelector<HTMLElement>('.readCard [data-action="close"]')?.focus({preventScroll:true});
   const strip = root.querySelector(".handStrip");
   if (strip) strip.scrollLeft = handScroll;
   if (powerPanel) {
@@ -2550,6 +2586,28 @@ function interact(key: string, owner?: Seat) {
   const [type, value, index] = key.split(":");
   const s = game;
   if (!s || root.classList.contains("menuRoot")) return;
+  if (key === "close" && preview) {
+    preview = undefined;
+    render(s);
+    const drawer = root.querySelector("aside");
+    if (drawer) drawer.scrollTop = previewScroll;
+    if (inspectReturn) root.querySelector<HTMLElement>('[data-action="' + CSS.escape(inspectReturn) + '"]')?.focus({preventScroll:true});
+    inspectReturn = "";
+    return;
+  }
+  if (key === "inspectMode" || inspectMode && key === "close") {
+    inspectMode = !inspectMode;
+    playing = false;
+    render(s);
+    return;
+  }
+  if (inspectMode && /^(unit|hand):/.test(key)) {
+    inspectMode = false;
+    inspectReturn = key;
+    preview = inspect(s,key);
+    return render(s);
+  }
+  inspectMode = false;
   if(type==="buff"||type==="effectCard"){
     playing=false;
     preview=type==="buff"?s.players[+value]?.field[+index]??undefined:sample(+value);
@@ -2928,6 +2986,17 @@ root.addEventListener("click", (event) => {
 });
 window.addEventListener("keydown", (e) => {
   if (root.classList.contains("menuRoot")) return;
+  if (e.key.toLowerCase()==="i" && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat &&
+      !cancelScene && !root.hasAttribute("aria-busy") && root.querySelector(".readMode")) {
+    const key = (e.target as HTMLElement)?.dataset?.action;
+    if (key && /^(unit|hand):/.test(key)) {
+      inspectMode = true;
+      playing = false;
+      interact(key);
+    } else interact("inspectMode");
+    e.preventDefault();
+    return;
+  }
   if (e.repeat && ["Enter", " ", "Escape"].includes(e.key)) {
     e.preventDefault();
     return;
@@ -2997,8 +3066,7 @@ function remaining(c: Card) {
   if (!game) return "";
   const p = game.players.find((p) => p.field.some((u) => u?.id === c.id));
   if (!p) return "";
-  return info(c)
-    .skills.filter((a) => a.limit === "copy-turn")
+  return skillsFor(c,!!p.roundTwo).filter((a) => a.limit === "copy-turn")
     .map(
       (a) =>
         "<small>" +
@@ -3452,6 +3520,8 @@ root.addEventListener("pointerdown", (e) => {
     hold = window.setTimeout(() => {
       if (game !== s) return;
       playing = false;
+      inspectMode = false;
+      inspectReturn = key;
       preview = card;
       ignoreClick = performance.now() + 600;
       render(s);

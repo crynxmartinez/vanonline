@@ -1,5 +1,6 @@
 import normal, { createTransport } from "./transport";
 import { handle } from "./store";
+import { privatePolicy } from "./ranked";
 
 async function temporaryServer() {
   const { isolated } = await import("./isolated");
@@ -7,7 +8,9 @@ async function temporaryServer() {
   console.log(
     "Isolated in-memory PostgreSQL. No external database will be used.",
   );
-  return createTransport((input) => handle(input, database)).server;
+  const policy =
+    process.env.VANONLINE_PRIVATE_RANKED === "1" ? privatePolicy : undefined;
+  return createTransport((input) => handle(input, database, policy)).server;
 }
 const temporary = process.env.VANONLINE_ISOLATED === "1";
 const server = temporary ? await temporaryServer() : normal;

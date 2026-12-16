@@ -1,3 +1,4 @@
+import { lookBonus } from "./review-effects";
 import { recordReveal } from "./reveals";
 import { observeStand, bounce } from "./expansions";
 import { canFlip, event, retire, type Effect, type Mode } from "./bt01";
@@ -220,7 +221,7 @@ export function revealTop(s: State) {
       c = e.source!,
       top = p.deck.at(-1);
     if (!top) continue;
-    recordReveal(s,e.seat,c.key,top.key);
+    recordReveal(s, e.seat, c.key, top.key);
     s.log.push(info(c).name + " revealed " + info(top).name + ".");
     if (
       !isOrder(top) &&
@@ -519,6 +520,7 @@ export function resolve02(s: State, e: Effect, i?: number, copy?: string) {
     case "draw":
       return draw(i);
     case "look":
+      if (i) lookBonus(p);
       return next("search02", i, true, {
         pool: p.deck.slice(p.deck.length - i).map((x) => x.id),
       });

@@ -154,6 +154,28 @@ export function buildsFor(saved: Deck[]) {
   return { decks, labels, warning };
 }
 type Builds = ReturnType<typeof buildsFor>;
+export function draftComparison(draft: Deck, saved: Deck[]) {
+  const issue = problem(draft);
+  if (issue) throw Error(issue);
+  const builds = buildsFor(saved);
+  const compare = builds.decks.findIndex((d) => d.id === draft.id);
+  const route = routes.findIndex((r) => r.boss === draft.ride[3]);
+  // A guaranteed Ride alone says little. Include a spare when the deck runs one.
+  const spare = draft.units.some(([key]) => key === draft.ride[3]);
+  const settings: Settings =
+    route >= 0
+      ? preset(route)
+      : {
+          ...preset(0),
+          boss: 0,
+          pieces: [{ zone: "Persona", keys: [draft.ride[3]], count: 1 }],
+        };
+  const selected = builds.decks.push(structuredClone(draft)) - 1;
+  if (route < 0 && spare)
+    settings.pieces.push({ zone: "hand", keys: [draft.ride[3]], count: 1 });
+  builds.labels.push("Draft · " + draft.name);
+  return { ...builds, selected, compare, settings };
+}
 function select(
   label: string,
   name: string,
@@ -184,6 +206,7 @@ export function analyzerView(
   builds: Builds,
   index: number,
   settings: Settings,
+  compare = -1,
 ) {
   const ids = builds.decks.map((_, i) => i),
     label = (v: string | number) =>
@@ -197,7 +220,7 @@ export function analyzerView(
   return `<div class="comboSetup">
     <div class="comboGrid">
       ${select("Build A", "build", ids, index, label)}
-      ${select("Build B", "compare", [-1, ...ids], -1, label)}
+      ${select("Build B", "compare", [-1, ...ids], compare, label)}
     </div>
     <small>Only legal builds and revisions are listed. Both use the same settings and seeds. ${builds.warning}</small>
     <div class="comboGrid">
@@ -282,6 +305,7 @@ export function reportView(report: Report, label: string, settings: Settings) {
 }
 
 type Hooks = {
+  draft?: Deck;
   saved: Deck[];
   exit: () => void;
   copy: (deck: Deck) => void;
@@ -297,8 +321,9 @@ export function mountRecommendations(
   page.className = "console comboPage";
   root.className = "menuRoot";
   root.replaceChildren(page);
-  const builds = buildsFor(hooks.saved);
-  let analyzing = false,
+  const draft = hooks.draft && draftComparison(hooks.draft, hooks.saved);
+  const builds = draft ?? buildsFor(hooks.saved);
+  let analyzing = !!draft,
     run: AbortController | undefined;
   const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
     page.querySelector<T>(selector)!;
@@ -324,7 +349,12 @@ export function mountRecommendations(
       <h2>${analyzing ? "Combo Analyzer" : "Recommended decks"}</h2></div>
       ${
         analyzing
-          ? analyzerView(builds, index, preset(index))
+          ? analyzerView(
+              builds,
+              draft?.selected ?? index,
+              draft?.settings ?? preset(index),
+              draft?.compare,
+            )
           : `
       <div class="comboLibrary"><div class="comboList">${recommendations
         .map(
@@ -348,7 +378,7 @@ export function mountRecommendations(
     page.remove();
   }
   function back() {
-    if (analyzing) {
+    if (analyzing && !draft) {
       analyzing = false;
       paint();
     } else {
@@ -424,7 +454,7 @@ export function mountRecommendations(
           ),
         )
         .join("");
-      find(".comboResults").scrollIntoView({block:"start"});
+      find(".comboResults").scrollIntoView({ block: "start" });
     } catch {
       if (!job.signal.aborted)
         status("Could not finish these trials. Check the build and settings.");

@@ -430,6 +430,28 @@
 .workFoot .key:first-of-type {
   margin-left: auto;
 }
+.draftCurve {
+  min-width: 0;
+  line-height: 1.2;
+}
+.draftCurve small {
+  display: block;
+  font-size: max(11px, 1.35cqw);
+}
+.draftActions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .6cqw;
+  margin-bottom: 1cqw;
+}
+.draftActions .key {
+  min-height: max(36px, 3.2cqw);
+}
+.swapPair small {
+  color: #bee4ff;
+  font-size: max(12px,1.42cqw);
+}
 .editorNav {
   display: none;
 }

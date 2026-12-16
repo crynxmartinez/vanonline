@@ -17,7 +17,7 @@ export const objectives = [
   ],
   [
     "Choose Ride Deck and discard one card.",
-    "Resolve the starter or keep it in Soul.",
+    "Call your starter or draw a card.",
     "Call a grade 0 or 1 from hand to an Ally circle.",
   ],
   [
@@ -40,6 +40,11 @@ export type Training = {
   tip: string;
 };
 export function position(t: Training) {
+  const s=initialLesson(t);
+  for(const p of s.players)p.roundTwo=true;
+  return s;
+}
+function initialLesson(t: Training){
   if (t.index < 0) return practice(t.card, t.seed);
   if (!t.index) return start("Royal Paladin", t.seed, 0);
   if (t.index === 1) {

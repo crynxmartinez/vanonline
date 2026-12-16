@@ -43,7 +43,9 @@ export const defaults = {
   warnLethal: false,
 };
 export type Profile = { name: string; art: number };
+import { remember, summarize, type Career, type Recap } from "./journey";
 export type Run = {
+  recap?: Recap;
   test?: boolean;
   anchor?: number;
   difficulty?: number;
@@ -97,6 +99,7 @@ export type LessonSave = {
   target: boolean;
 };
 export type Data = {
+  career?: Career;
   checkpoints?: Record<number, LessonSave>;
   version: 1;
   profile: Profile;
@@ -216,6 +219,7 @@ export function loadData(
     throw Error("Invalid draft record");
   d.prefs = { ...defaults, ...d.prefs };
   migrateCatalog(d, raw);
+  for (const r of d.history) remember(d,r);
   original.set(d, raw);
   return d;
 }
@@ -249,6 +253,7 @@ export function beginRun(
   return {
     setup: {
       timing: 2,
+      roundTwo: true,
       id: crypto.randomUUID(),
       team: human.team,
       seed,
@@ -299,7 +304,9 @@ export function finish(data: Data, r: Run, s: State) {
       damage: s.players[0].damage.length,
       finished: Date.now(),
     };
+    r.recap = summarize(r,s);
     if (!r.test) data.history.unshift(r);
+    remember(data,r);
   }
   if (data.active?.setup.id === r.setup.id) delete data.active;
 }

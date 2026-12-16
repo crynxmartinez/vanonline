@@ -19,6 +19,7 @@ import {
   keys,
   cover,
   eligible,
+  improvesIssue,
   quantity,
   propose,
   review,
@@ -38,6 +39,7 @@ import {
   toggleFavorite,
 } from "./lab";
 import { HandLab } from "./lab-hand";
+import { mountRecommendations } from "./recommendations-ui";
 import {
   compareDecks,
   downloadList,
@@ -80,6 +82,7 @@ const image = (d: Deck) =>
 const named = (k: number, n = 0, status = "") =>
   cards[k] ? portrait(sample(k), n, status, "deck") : "Unknown card " + k;
 type Callbacks = {
+  toolOpen?: (value: boolean) => void;
   save: () => boolean;
   test: (d: Deck) => void;
   use: (id: string) => void;
@@ -108,6 +111,8 @@ export class Studio {
   private favoritesOnly = false;
   private hand?: HandLab;
   private compare?: Deck;
+  private baseline?: Deck;
+  private repair?: ReturnType<typeof review>[number];
   private pendingImport?: Deck;
   private importText = "";
   private snapshots: ReturnType<typeof revisions> = [];
@@ -148,12 +153,18 @@ export class Studio {
       this.data.draft && !picker && !preview ? "Recover unsaved deck?" : "";
   }
   copyRecommendation(deck: Deck) {
-    const next={...structuredClone(deck),id:id(),name:deck.name.slice(0,31)+" copy"};
-    this.open(false,next.id);
-    if(this.put(next)){
-      if(!this.data.draft)this.edit(next);
-      else this.notice="Copy saved. Recover or discard your earlier draft before editing.";
-    }else this.target=this.preview="";
+    const next = {
+      ...structuredClone(deck),
+      id: id(),
+      name: deck.name.slice(0, 31) + " copy",
+    };
+    this.open(false, next.id);
+    if (this.put(next)) {
+      if (!this.data.draft) this.edit(next);
+      else
+        this.notice =
+          "Copy saved. Recover or discard your earlier draft before editing.";
+    } else this.target = this.preview = "";
   }
   private clearFilters() {
     this.folder = "All";
@@ -213,7 +224,7 @@ export class Studio {
         this.picker ? "Choose deck" : "Decks",
         "Legacy Prem",
         (this.deleted ? button("restore", "Undo delete") : "") +
-          button("combos","Combo decks") +
+          button("combos", "Combo decks") +
           button("importList", "Import") +
           button("new", "+ New deck", "cta"),
       ) +
@@ -295,12 +306,17 @@ export class Studio {
       issues = review(d, t),
       ride = this.slot.startsWith("Ride"),
       g = this.slot === "G";
+    const repair = this.repair;
     const results = filterAdvanced(
       findCards(this.filters),
       this.advanced,
-    ).filter(
-      (k) => eligible(d, this.slot, k) && (!this.inDeck || keys(d).includes(k)),
-    );
+    ).filter((k) => {
+      if (!eligible(d, this.slot, k) || (this.inDeck && !keys(d).includes(k)))
+        return false;
+      if (!repair) return true;
+      const next = propose(d, this.slot, k, this.out, issues).next;
+      return !!next && improvesIssue(next, repair);
+    });
     const availableG = allCards.some((c) => eligible(d, "G", c.key));
     const activeFilters =
       Object.keys(this.filters).filter(
@@ -331,7 +347,7 @@ export class Studio {
         status,
         button("undo", "Undo", "flat", !this.history.past.length) +
           button("redo", "Redo", "flat", !this.history.future.length) +
-          button("analysis", "Analysis") +
+          button("analysis", "Analyze") +
           button("hand", "Test Hand", "", !!issues.length) +
           button("save", saveLabel, "cta") +
           button("manage", "Manage"),
@@ -358,7 +374,15 @@ export class Studio {
            : "Choose a card to add.") +
          "</div>"
  }</div></section></main>
- <div class="workFoot">${this.out ? "<b>Swap one · " + esc(cards[this.out]?.name ?? "Unknown") + "</b>" + button("cancelSwap", "Cancel") : `<span>${esc(d.nation)}</span><b>Triggers ${t.triggers}/16</b><span>Heal ${t.heals}/4 · Sentinels ${t.sentinels}/4</span>`}
+ <div class="workFoot">${
+   this.out
+     ? "<b>Swap one · " +
+       esc(cards[this.out]?.name ?? "Unknown") +
+       "</b>" +
+       button("cancelSwap", "Cancel")
+     : `<div class="draftCurve" aria-live="polite"><b>${esc(d.nation)}　${[0, 1, 2, 3].map((n) => "G" + n + " " + (t.grades.get(n) ?? 0)).join(" · ")}</b>
+ <small>Triggers ${t.triggers}/16 · ${[...t.types].map(([type, n]) => type.slice(0, 2) + " " + n).join(" · ") || "None"} · Sentinels ${t.sentinels}/4</small></div>`
+ }
  ${button("review", issues.length ? "Review · " + issues.length + " issues" : "✓ Review", issues.length ? "attention" : "flat")}${button("test", "Test vs AI", "", !!issues.length)}${button("equip", "Save & equip", "cta", !!issues.length)}</div>`
     );
   }
@@ -394,8 +418,14 @@ export class Studio {
       "cta",
     );
     switch (this.modal) {
-      case "Analysis":
-        return analysisView(d);
+      case "Analysis": {
+        const why = problem(d);
+        return (
+          `<div class="draftActions">${button("draftAnalyze", "Combo Analyzer", "cta", !!why)}${button("practiceDraft", "Practice Combo", "", !!why)}${button("test", "Try vs AI", "", !!why)}${button("review", why ? "Fix deck" : "Review changes")}</div>` +
+          (why ? "<p>" + esc(why) + "</p>" : "") +
+          analysisView(d)
+        );
+      }
       case "Test Hand":
         return this.hand!.html();
       case "Organize deck":
@@ -505,8 +535,12 @@ export class Studio {
         );
       case "Swap out":
         return (
-          '<p>Choose one card to replace.</p><div class="album">' +
+          (this.repair
+            ? "<p>Choose a non-trigger to replace with a trigger.</p>"
+            : "<p>Choose one card to replace.</p>") +
+          '<div class="album">' +
           sorted(d, this.slot)
+            .filter((k) => !this.repair || !cards[k]?.trigger)
             .map((k) =>
               button("swap:" + k, named(k, quantity(d, this.slot, k)), "photo"),
             )
@@ -562,14 +596,18 @@ export class Studio {
       case "Review deck": {
         const t = totals(d),
           issues = review(d, t);
-        return `<p>${esc(nationPoolNote(d.nation))}</p><p>Main · ${
+        const illegal = keys(d).filter(
+          (k) => nation(cards[k].clan) !== d.nation,
+        );
+        return `<p>${esc(d.nation)} · ${illegal.length ? illegal.length + " outside nation" : "Nation legal"}</p><p>${esc(nationPoolNote(d.nation))}</p><p>Main · ${
           [...t.grades]
             .sort()
             .map(([g, n]) => "G" + g + " ×" + n)
             .join("  ·  ") || "Empty"
         }<br>Triggers · ${[...t.types].map(([type, n]) => type + " ×" + n).join("  ·  ") || "None"}</p>
  <p>${t.main}/50 Main · ${d.ride.filter(Boolean).length}/4 Ride · ${d.g.length}/16 G<br>${t.triggers}/16 triggers · ${t.heals}/4 Heals · ${t.sentinels}/4 Sentinels</p>
- ${issues.map((issue, i) => button("fix:" + i, esc(issue.message) + " ›", "repair")).join("") || "<h3>Ready to play</h3>"}`;
+ ${issues.map((issue, i) => button("fix:" + i, esc(issue.message) + " ›", "repair")).join("") || "<h3>Ready to play</h3>"}
+ ${this.dirty ? "<h3>Unsaved changes</h3>" + compareDecks(this.baseline, d) : ""}`;
       }
       case "Card details": {
         const c = cards[this.cursor],
@@ -586,7 +624,7 @@ export class Studio {
         return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · ${esc(c.clan)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>
  <p>${number(c.power)} power${c.grade === 3 && !c.guard ? "" : " · " + number(c.guard) + " shield"}${c.trigger ? " · " + c.trigger : ""}</p>
  ${skillList(c.skills)}
- <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>
+ <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name · ${Math.max(0, rules.limit - used)} remaining${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>
  ${selected && !this.slot.startsWith("Ride") && !this.out ? button("swap", "Swap one", "cta") : ""}
  ${this.editing && !why ? button("plus:" + c.key, this.out ? "Swap in" : this.slot.startsWith("Ride") ? "Use for Grade " + this.slot.slice(4) : "Add to " + this.slot, "cta") : ""}${favoriteButton(c.key)}${relatedCards(c.key, true)}`;
       }
@@ -594,7 +632,9 @@ export class Studio {
         const next = propose(d, this.slot, this.cursor, this.out).next!;
         const a = totals(d),
           b = totals(next);
-        return `<div class="swapPair">${named(this.out!)}<b>→</b>${named(this.cursor)}</div><p>Triggers  ${a.triggers} → ${b.triggers}　·　Main shield  ${number(a.shield)} → ${number(b.shield)}</p><p>${esc(problem(next) || "Ready to play")}</p>${button("confirmSwap", "Swap one", "cta")}`;
+        const side = (k: number, t: ReturnType<typeof totals>) =>
+          `<div>${named(k)}<small>G${cards[k].grade} ×${t.grades.get(cards[k].grade) ?? 0} in Main<br>${t.triggers} triggers · ${t.sentinels} sentinels<br>${number(t.shield)} Main shield</small></div>`;
+        return `<div class="swapPair">${side(this.out!, a)}<b>→</b>${side(this.cursor, b)}</div><p>${esc(problem(next) || "Ready to play")}</p>${button("confirmSwap", "Swap one", "cta")}`;
       }
     }
   }
@@ -714,6 +754,7 @@ export class Studio {
   }
 
   private resetPool() {
+    this.repair = undefined;
     this.advanced = [];
     this.filters = pickerFilters(this.editing!, this.slot);
     this.inDeck = false;
@@ -738,6 +779,7 @@ export class Studio {
     this.savedDraft = this.persist({ draft: this.editing });
   }
   private edit(d: Deck, newDeck = false) {
+    this.baseline = this.lists.find((x) => x.id === d.id);
     this.editing = structuredClone(d);
     this.target = d.id;
     this.preview = "";
@@ -779,7 +821,7 @@ export class Studio {
     this.starters = false;
     this.clearFilters();
     this.dirty = false;
-    if (this.editing) this.editing = deck;
+    if (this.editing) this.editing = this.baseline = deck;
     if (this.preview) this.preview = deck.id;
     return true;
   }
@@ -796,8 +838,42 @@ export class Studio {
       this.notice = "";
     }
   }
+  private async openDraftTool(analyze: boolean, draft: Deck) {
+    const exit = () => {
+      this.hooks.toolOpen?.(false);
+      this.paint();
+      this.root
+        .querySelector<HTMLElement>('[data-ui="analysis"]')
+        ?.focus({ preventScroll: true });
+    };
+    this.hooks.toolOpen?.(true);
+    const saved = this.data.decks.slice();
+    if (this.baseline && !saved.includes(this.baseline))
+      saved.unshift({ ...this.baseline, id: draft.id });
+    this.root.replaceChildren();
+    try {
+      if (analyze) {
+        mountRecommendations(this.root, {
+          draft,
+          saved,
+          exit,
+          tryAI: this.hooks.test,
+          copy: (deck) => this.copyRecommendation(deck),
+        });
+      } else {
+        this.root.textContent = "Loading practice…";
+        const { mountSandbox } = await import("./sandbox");
+        mountSandbox(this.root, exit, -1, [...saved, draft], draft);
+      }
+    } catch (err) {
+      this.notice =
+        err instanceof Error ? err.message : "Unable to open draft.";
+      exit();
+    }
+  }
   private onBack() {
     if (this.modal) {
+      if (this.modal === "Swap out") this.repair = undefined;
       this.modal = "";
       this.leaving = false;
       return;
@@ -805,6 +881,7 @@ export class Studio {
     if (this.editing) {
       if (this.out) {
         this.out = undefined;
+        this.repair = undefined;
         return;
       }
       if (this.dirty) {
@@ -892,6 +969,14 @@ export class Studio {
           break;
         case "analysis":
           this.modal = "Analysis";
+          break;
+        case "draftAnalyze":
+        case "practiceDraft":
+          if (this.editing && !problem(this.editing))
+            return void this.openDraftTool(
+              op === "draftAnalyze",
+              structuredClone(this.editing),
+            );
           break;
         case "hand":
         case "newHand":
@@ -1000,6 +1085,7 @@ export class Studio {
           break;
         }
         case "cancel":
+          if (oldModal === "Swap out") this.repair = undefined;
           this.leaving = false;
           break;
         case "back":
@@ -1057,6 +1143,7 @@ export class Studio {
           const from = list(v),
             fresh = op === "copy" || builtins.includes(from);
           this.edit(fresh ? copy(from) : from, fresh);
+          if (fresh) this.baseline = from;
           break;
         }
         case "duplicate": {
@@ -1139,10 +1226,24 @@ export class Studio {
         case "fix": {
           const issue = review(d!)[k];
           this.section(issue.slot);
-          if (issue.filter === "Trigger") this.filters.type = "Trigger";
-          if (issue.filter === "Heal") this.filters.trigger = "Heal";
-          this.tab = issue.excess > 0 ? "list" : "cards";
-
+          const remove =
+            (issue.id === "main" || issue.slot === "G") &&
+            issue.excess > 0 &&
+            !issue.focus;
+          this.tab = remove ? "list" : "cards";
+          if (remove) {
+            this.notice = issue.message;
+            break;
+          }
+          this.repair = issue;
+          if (
+            issue.id === "trigger" &&
+            issue.excess < 0 &&
+            totals(d!).main >= rules.main
+          )
+            this.modal = "Swap out";
+          else if (!issue.slot.startsWith("Ride") && issue.focus)
+            this.out = issue.focus;
           break;
         }
         case "browse":
@@ -1180,14 +1281,19 @@ export class Studio {
           break;
         }
         case "swapMenu":
+          this.repair = undefined;
           this.modal = "Swap out";
           break;
-        case "swap":
+        case "swap": {
+          const repair = this.repair;
           this.out = v ? k : this.cursor;
           this.tab = "cards";
           this.resetPool();
+          if (oldModal === "Swap out") this.repair = repair;
           break;
+        }
         case "cancelSwap":
+          this.repair = undefined;
           this.out = undefined;
           break;
         case "plus":
@@ -1201,11 +1307,14 @@ export class Studio {
             break;
           }
           this.replace(proposal.next);
+          this.repair = undefined;
           this.out = undefined;
           break;
         }
         case "minus":
         case "clearRide": {
+          this.repair = undefined;
+          this.out = undefined;
           const next = structuredClone(d!);
           editCard(
             next,
@@ -1218,6 +1327,7 @@ export class Studio {
         }
         case "undo":
         case "redo": {
+          this.repair = undefined;
           this.editing = this.history.move(d!, op === "redo");
           this.out = undefined;
           this.checkpoint();

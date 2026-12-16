@@ -12,6 +12,7 @@ import {
   type Seat,
   type Unit,
 } from "./game";
+import {lookBonus} from "./review-effects";
 import { grant, power } from "./battle";
 import { payments, faceUp } from "./abilities";
 import { named, occupied, has } from "./expansion-power";
@@ -507,6 +508,7 @@ function execute(s: State, e: Effect, i?: number) {
       pickCard("hand");
       break;
     case "peek":
+      lookBonus(p);
       if (j) p.deck.unshift(p.deck.pop()!);
       break;
     case "order":
@@ -525,9 +527,11 @@ function execute(s: State, e: Effect, i?: number) {
       s.seed = shuffle(p.deck, s.seed);
       break;
     case "look":
+      if(j)lookBonus(p);
       seq.ids = p.deck.slice(p.deck.length - j).map((v) => v.id);
       break;
     case "top":
+      if(n&&p.deck.length)lookBonus(p);
       seq.ids = p.deck.slice(-n).map((v) => v.id);
       break;
     case "power":

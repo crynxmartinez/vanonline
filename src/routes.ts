@@ -1,6 +1,6 @@
 import { ready, start, type Player, type State } from "./game";
 import { recommendations } from "./recommendations";
-import { builtins } from "./workshop";
+import { builtins, type Deck } from "./workshop";
 
 type Setup = {
   allies: [slot: number, key: number][];
@@ -81,11 +81,12 @@ const defender: Setup = {
   top: [22, 23, 48, 13],
 };
 
+export class MissingRouteCard extends Error {}
 function arrange(p: Player, setup: Setup) {
   p.deck.push(...p.hand.splice(0));
   const take = (key: number) => {
     const index = p.deck.findIndex((c) => c.key === key);
-    if (index < 0) throw Error("Missing route card " + key);
+    if (index < 0) throw new MissingRouteCard("Missing route card " + key);
     return p.deck.splice(index, 1)[0];
   };
   const persona = p.ride.pop()!;
@@ -101,13 +102,20 @@ function arrange(p: Player, setup: Setup) {
 }
 
 /** Fresh offline battle boundary with both lists validated by start(). */
-export function routePosition(index: number): State {
-  const deck = recommendations[index];
-  if (!Number.isInteger(index) || !deck)
+export function routePosition(
+  index: number,
+  deck: Deck = recommendations[index],
+): State {
+  if (
+    !Number.isInteger(index) ||
+    !recommendations[index] ||
+    deck.ride[3] !== recommendations[index].ride[3]
+  )
     throw new RangeError("Unknown combo route");
   const setup = setups[deck.ride[3]];
   if (!setup) throw new RangeError("Missing combo setup for " + deck.name);
   const s = start(deck.team, 7400 + index, 0, [deck, builtins[1]]);
+  for(const p of s.players)p.roundTwo=true;
   arrange(s.players[0], setup);
   arrange(s.players[1], defender);
   s.turn = 7;

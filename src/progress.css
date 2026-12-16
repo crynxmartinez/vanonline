@@ -1,0 +1,39 @@
+.menuRoot .progressChip { font-size:clamp(11px,1.4cqw,24px); padding:.35cqw 1cqw; background:#11304a; color:#89f5ff }
+.menuRoot .veil:has(.journey) section[role=dialog] { width:92cqw; max-width:95%; padding:1.5cqw 2cqw; max-height:96%; overflow:auto }
+.journey { display:grid; grid-column:1/-1; width:100%; grid-template-columns:1fr 1fr; gap:2cqw; text-align:left; font-size:max(12px,1.6cqw) }
+.journey h3 { margin:.4cqw 0; color:#85efff; font-size:max(14px,1.9cqw) }
+.journey p,.journey small { display:block; margin:.45cqw 0; font-size:max(11px,1.4cqw); color:#cbdbef }
+.menuRoot .journey .key, .menuRoot .playerInfo .key { min-height:28px; height:auto; padding:.62cqw 1cqw; margin:.25cqw; font-size:max(11px,1.4cqw) }
+.journey .key.current {color:#02152b; background:#75ebff}
+.journey .items { display:grid; grid-template-columns:repeat(2,1fr) }
+.dailyRow { display:grid; grid-template-columns:1fr 23% auto; gap:.7cqw; padding:.7cqw 0; border-bottom:1px solid #29436b; align-items:center }
+.dailyRow progress { width:100%; accent-color:#53f7d1 }
+.previewItem { display:flex; align-items:center; justify-content:center; gap:1cqw; background:#1a3350; margin:.5cqw; min-height:4cqw; color:#ffe885 }
+.previewItem.reward-sunburst { background:repeating-conic-gradient(#712137 0 10deg,#b54a2e 10deg 20deg); text-shadow:1px 2px 2px black }
+.previewItem.reward-aurora {background:linear-gradient(130deg,#02ffd24f,#131443,#803bff94)}
+.previewItem.reward-champion, .previewItem.reward-ace {letter-spacing:.12em; text-transform:uppercase}
+.previewItem.reward-polar,.reward-polar .profile.side0,.reward-polar .playerCard,.reward-polar .cap .identity {background:linear-gradient(110deg,#007e86,#22427f,#552b81)}
+.previewItem .seal {display:none}
+.previewItem.reward-fox .seal { display:inline-block;position:relative; width:4cqw;height:4cqw }
+.arena .openingNames { position:absolute;left:30%;width:40%;top:1%;z-index:200;display:flex;align-items:center;justify-content:center;gap:1cqw;background:#041225f5;color:#fff;padding:.6cqw;font-size:max(12px,1.8cqw);border-bottom:2px solid #5bdeff;pointer-events:none }
+.arena .openingNames button {pointer-events:auto;color:#80ffff;background:#133256;font:inherit;padding:.5cqw 1cqw}
+.menuRoot .versus .ridePortrait { position:relative; width:12cqw;height:16cqw;display:block;overflow:hidden;border:1px solid #78eaff; border-radius:1cqw }
+.menuRoot .versus .ridePortrait img {width:100%;height:100%;object-fit:cover}
+.menuRoot .versus.outcome>div:last-child { overflow:auto;max-height:96%;padding:1.5cqw }
+.menuRoot .versus.outcome .finishStats {color:#8feaff;font-size:max(12px,1.5cqw)}
+.versus.staticIntro *, .versus.staticIntro::after {animation:none!important;transition:none!important}
+.menuRoot .versus .entrant,.menuRoot .versus .resultArt {position:relative;isolation:isolate;overflow:hidden}
+.introBackdrop {position:absolute;inset:0;opacity:.27;z-index:-1;mask-image:linear-gradient(black,transparent 94%)}
+.introBackdrop img,.resultArt img { width:100%;height:100%;object-fit:cover;object-position:center 35% }
+.menuRoot .versus .ridePortrait {width:15cqw;height:20cqw;box-shadow:0 .8cqw 3cqw #0009}
+.menuRoot .versus .versusAvatar {position:relative;display:block;width:5cqw;aspect-ratio:1;margin:-3.1cqw 0 .35cqw}
+.menuRoot .versus .versusAvatar .seal {width:100%; height:100%;border:2px solid white;border-radius:50%;overflow:hidden}
+.menuRoot .versus .resultArt { margin:0; width:49%; height:100%;clip-path:polygon(0 0,100% 0,86% 100%,0 100%) }
+.menuRoot .resultArt img { mask-image:linear-gradient(black 58%,#0005);position:absolute;inset:0 }
+.menuRoot .resultArt b { position:absolute;left:6%;bottom:6%;text-shadow:0 2px 8px #000;font-size:2.6cqw;font-style:italic }
+.menuRoot .versus > .key { min-height:32px;z-index:3 }
+.menuRoot .veil:has(.journey) section[role=dialog] {position:relative;overflow:hidden}
+.menuRoot .veil:has(.journey) section[role=dialog]>[data-ui=cancel] {position:absolute;top:0;right:1cqw;min-height:28px;background:#21476c}
+.journey>div { max-height: min(36cqw,72vh);overflow:auto;overscroll-behavior:contain;padding-right:.5cqw;scrollbar-width:thin }
+.menuRoot .journey .items .key {padding:.4cqw;min-height:max(24px,2.35cqw)}
+.journey .previewItem {min-height:3cqw}

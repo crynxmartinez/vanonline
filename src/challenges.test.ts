@@ -86,7 +86,7 @@ it("recovers five or six cards depending on the number of Flip payments", () => 
   expect(play(3, battle, strike(1))[0]).toBe("lost");
 });
 it("resolves both simultaneous ride effects in either order", () => {
-  expect(play(4, pick(1), pick(1), pick(4))).toEqual(["won", true]);
+  expect(play(4, pick(1), pick(1), pick(1), pick(4))).toEqual(["won", true]);
   expect(play(4, pick(0), pick(4), pick(0))).toEqual(["won", false]);
-  expect(play(4, pick(1), pick(1), { kind: "skip" })[0]).toBe("lost");
+  expect(play(4, pick(1), pick(1), pick(1), { kind: "skip" })[0]).toBe("lost");
 });

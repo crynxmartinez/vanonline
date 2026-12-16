@@ -98,10 +98,12 @@ window.qaStart=(name,speed=1,reduced=false)=>{
 };
 `;
 (async () => {
+  const journey = process.argv.includes("journey");
+  const port=journey?5249:5237;
   const { createServer } = await import("vite");
   const server = await createServer({
     envFile:false,
-    server: { port: 5237, host: "127.0.0.1", strictPort: true },
+    server: { port, host: "127.0.0.1", strictPort: true, hmr:false, watch:null },
     plugins: [
       {
         name: "only-in-test",
@@ -133,8 +135,68 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     p.on("console", (m) => {
       if (m.type() === "error") console.log(m.text().slice(0, 240));
     });
-    await p.goto("http://127.0.0.1:5237");
+    await p.goto("http://127.0.0.1:"+port);
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
+    if (journey) {
+      const output="qa-temp/nine/visual";
+      fs.mkdirSync(output,{recursive:true});
+      p.setDefaultTimeout(12000);
+      const tap=ui=>p.locator('[data-ui="'+ui+'"]').first().tap();
+      const act=id=>p.locator('[data-action="'+id+'"]').first();
+      for(const [width,height] of [[568,320],[667,375],[844,390],[1440,810]]){
+        const snap=name=>p.screenshot({path:output+"/"+width+"-"+name+".png"});
+        await p.setViewportSize({width,height});
+        await p.emulateMedia({reducedMotion:width===667?"reduce":"no-preference"});
+        await p.evaluate(async()=>{
+          const {fresh}=await import("/src/records.ts");
+          const data=fresh();data.prefs.mute=true;data.equipped="starter1";
+          localStorage.setItem("vanonline.local.1",JSON.stringify(data));
+          localStorage.setItem("vanonline.campaign.1",JSON.stringify({cleared:2,equipped:[0],stars:[]}));
+        });
+        await p.reload();
+        await tap("Home");
+        await p.waitForTimeout(360);
+        await snap("home");
+        await tap("Player");await tap("progress");
+        await tap("scope:1");await tap("sampleReward:3");
+        assert(await p.locator('[data-ui="equipReward"]').isDisabled());
+        await snap("collection");
+        await tap("sampleReward:5");await tap("equipReward");
+        await tap("cancel");await tap("Home");await tap("quick");
+        await p.waitForSelector(".versus");
+        await snap("intro");
+        await tap("skipIntro");
+        await p.waitForSelector(".arena");
+        await p.evaluate(()=>{qaMode("Cinematic");qaStart("crowd")});
+        await act("inspectMode").tap();
+        await act("unit:0:1").tap();
+        await p.waitForSelector(".readCard");
+        await snap("inspect");
+        await p.keyboard.press("Escape");
+        await act("unit:0:1").focus();
+        await p.keyboard.press("i");
+        await p.waitForSelector(".readCard");
+        await p.locator('.readCard [data-action="close"]').tap();
+        await act("options").tap();
+        assert(await act("resumePlay").isVisible());
+        await p.reload();await tap("Home");await tap("resume");
+        await p.waitForSelector(".arena");
+        const choose=act("first:0");
+        if(await choose.isVisible())await choose.tap();
+        await act("keepAll").tap({timeout:25000});
+        await p.waitForSelector(".matchGear",{timeout:25000});
+        await p.keyboard.press("Escape");
+        await act("quit").tap();await act("forfeit").tap();
+        await p.waitForSelector(".finishStats");
+        await snap("result");
+        await tap("Home");await tap("Player");
+        await tap("progress");
+        assert.match(await p.locator(".journey").innerText(),/1 offline finish/i);
+        console.log("PASS journey",width);
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("arrivals")) {
       // This page belongs to the disposable browser context above.
       await p.evaluate(async () => {

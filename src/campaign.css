@@ -86,7 +86,8 @@
 .reward-fox :is(.identity, .profile.side0) .seal > * {
   display: none;
 }
-.reward-fox :is(.identity, .profile.side0) .seal::after {
+.reward-fox :is(.identity, .profile.side0) .seal::after,
+.previewItem.reward-fox .seal::after {
   content: "";
   position: absolute;
   inset: 4%;

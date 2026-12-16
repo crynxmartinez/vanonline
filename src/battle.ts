@@ -55,6 +55,15 @@ export function grant(
 
 const sum = (rows: PowerLine[]) => rows.reduce((n, r) => n + r.amount, 0);
 const battle = "This battle";
+export function sisterBonus(p: Player, guards: Card[] = []) {
+  if (!p.roundTwo) return 0;
+  const names = new Set(
+    [...p.field, ...guards].flatMap((c) =>
+      c && info(c).name.includes("Battle Sister") ? [info(c).name] : [],
+    ),
+  );
+  return names.size >= 3 ? 5 : 0;
+}
 export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
   const p = s.players[id],
     u = p.field[i];
@@ -85,7 +94,7 @@ export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
   if (u.key === 6 && i === 1 && s.active === id && p.hand.length >= 4)
     add("Amaterasu · four or more in hand", 4);
   if (
-    [8, 20, 2001].includes(u.key) &&
+    (p.roundTwo ? [2001] : [8, 20, 2001]).includes(u.key) &&
     !p.field.some((v) => v && v !== u && info(v).nation === info(u).nation)
   )
     add(info(u).name + " · only unit on your field", -2);
@@ -101,6 +110,20 @@ export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
     if (u.key === 2013 && p.drop.some((x) => x.key === 2013))
       add("Nightmist · copy in Drop", 3);
   }
+  if (u.key === 18)
+    add(
+      "Mocha · Battle Sisters",
+      sisterBonus(p, id !== s.active ? s.attack?.guards : undefined),
+    );
+  if (
+    p.roundTwo &&
+    u.key === 21 &&
+    i !== 1 &&
+    id === s.active &&
+    s.attack?.from === i &&
+    s.attack.boost
+  )
+    add("Gallatin · Boosted", 3, battle);
   if (info(u).mechanic === "dress" && u.under?.length) add("overDress", 3);
   if (i === 1) advancedPower(p, u, s.active === id, add);
   if (i === 1 && s.active === id && u.key === 1) {
@@ -209,7 +232,9 @@ export function strikeBonus(s: State, i: number, to?: number) {
     key = p.field[i]?.key;
   if (key === 2004 && i === 1 && to === 1) return 3;
   if (key === 33 && i === 1) return 5;
-  if (key === 18 && p.hand.length >= 4) return 3;
+  if (!p.roundTwo && key === 18 && p.hand.length >= 4) return 3;
+  if (p.roundTwo && key === 23 && i !== 1 && to !== undefined && to >= 3)
+    return 3;
   if (
     (key === 41 || key === 68 || (key === 35 && i === 1)) &&
     p.hand.length > s.players[1 - s.active].hand.length
@@ -247,6 +272,8 @@ function attackLines(s: State, i: number, boost: boolean, to?: number) {
       amount: 2,
       duration: "This turn",
     });
+  if (!s.attack && p.roundTwo && boost && p.field[i]?.key === 21 && i !== 1)
+    rows.push({ source: "Gallatin · Boosted", amount: 3, duration: battle });
   if (boost) rows.push(...supportLines(s, i));
   if (boost && s.attack?.from === i && s.attack.shadeBoost)
     rows.push({ source: "Evil Shade · boost", amount: 4, duration: battle });
@@ -287,7 +314,8 @@ export function shieldLines(s: State): PowerLine[] {
       " · " +
       info(c).name,
     amount: a.intercepts?.includes(c.id)
-      ? interceptShield(s.players[1 - s.active], c)
+      ? interceptShield(s.players[1 - s.active], c) +
+        (a.shieldBonuses?.[c.id] ?? 0)
       : info(c).guard + (a.shieldBonuses?.[c.id] ?? 0),
     duration: battle,
   }));
@@ -326,6 +354,12 @@ export function compareBattle(s: State, m: Pairing = s.attack!): Comparison {
     target: info(target).name,
     critical:
       front.critical +
+      (s.players[active].roundTwo &&
+      front.key === 2 &&
+      m.from === 1 &&
+      s.players[active].field.filter(Boolean).length >= 5
+        ? 1
+        : 0) +
       extraCritical(s.players[active], m.from) +
       (m.from === 1
         ? thresholdCritical(

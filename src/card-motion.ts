@@ -131,7 +131,9 @@ export function fly(
     return `translate3d(${x}px,${y}px,0) translate(-50%,-50%) perspective(${width * 7}px) rotate(${angle}deg) rotateY(${ry}deg) scale(${size / width})`;
   }
   const landing = frame(b.x, b.y, b.width, b.angle, finish);
+  const retire = m.from.zone === "field" && m.to.zone === "drop";
   const endInPile =
+    retire ||
     [
       "soul",
       "guard",
@@ -158,6 +160,7 @@ export function fly(
       { transform: frame(a.x, a.y, a.width, a.angle, flip), opacity: 1 },
       {
         transform: arc,
+        ...(retire ? {filter:"drop-shadow(0 .24cqw .24cqw #ffb576) drop-shadow(0 .7cqw .42cqw #f9593277)"} : {}),
         offset: inPlace ? 0.5 : turn ? 0.36 : 0.48,
         opacity: 1,
       },

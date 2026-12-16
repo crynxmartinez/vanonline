@@ -1,0 +1,477 @@
+print_id,decision,disposition,skill_ids
+BT01/001,Approve,Updated,1.CONT.0 1.recruit
+BT01/002,Approve,Updated,2.AUTO.0 2.CONT.1
+BT01/003,Approve,Updated,3.AUTO.0 3.scout
+BT01/004,Approve,Updated,4.ignite 4.AUTO.1
+BT01/005,Approve,Updated,5.fury 5.AUTO.1
+BT01/006,Approve,Updated,6.CONT.0 6.insight
+BT01/007,Approve,Updated,7.AUTO.0 7.AUTO.1
+BT01/008,Approve,Updated,8.AUTO.0 8.AUTO.1
+BT01/009,Approve,Updated,9.AUTO.0 9.AUTO.1
+BT01/010,Approve,Updated,10.exchange 10.focus
+BT01/011,Approve,Unchanged,11.CONT.0 11.AUTO.1
+BT01/012,Approve,Updated,12.TRIG.0 12.ascend
+BT01/013,Approve,Updated,13.AUTO.0 13.vortex
+BT01/014,Approve,Updated,14.supply
+BT01/015,Approve,Unchanged,15.CONT.0 15.AUTO.1
+BT01/016,Approve,Updated,16.AUTO.0 16.search
+BT01/017,Approve,Updated,17.AUTO.0
+BT01/018,Approve,Updated,18.CONT.0 18.AUTO.1
+BT01/019,Approve,Unchanged,19.CONT.0 19.AUTO.1
+BT01/020,Approve,Updated,20.AUTO.0 20.AUTO.1
+BT01/021,Approve,Updated,21.CONT.0
+BT01/022,Approve,Updated,22.AUTO.0
+BT01/023,Approve,Updated,23.CONT.0 23.AUTO.1
+BT01/024,Approve,Updated,24.TRIG.0 24.supply
+BT01/025,Approve,Updated,25.AUTO.0 25.AUTO.1
+BT01/026,Approve,Updated,26.AUTO.0
+BT01/027,Approve,Updated,27.TRIG.0 27.AUTO.1 27.AUTO.2
+BT01/028,Pending,Pending,28.AUTO.0 28.AUTO.1
+BT01/029,Pending,Pending,29.AUTO.0
+BT01/030,Pending,Pending,No skills
+BT01/031,Pending,Pending,31.AUTO.0
+BT01/032,Pending,Pending,32.AUTO.0 32.AUTO.1 32.TRIG.2
+BT01/033,Pending,Pending,33.AUTO.0 33.AUTO.1
+BT01/034,Pending,Pending,34.AUTO.0
+BT01/035,Pending,Pending,35.AUTO.0 35.AUTO.1
+BT01/036,Pending,Pending,36.AUTO.0 36.AUTO.1
+BT01/037,Pending,Pending,37.revive
+BT01/038,Pending,Pending,No skills
+BT01/039,Pending,Pending,39.CONT.0 39.AUTO.1
+BT01/040,Pending,Pending,No skills
+BT01/041,Pending,Pending,41.AUTO.0
+BT01/042,Pending,Pending,No skills
+BT01/043,Pending,Pending,43.cycle
+BT01/044,Pending,Pending,44.AUTO.0
+BT01/045,Pending,Pending,45.TRIG.0
+BT01/046,Pending,Pending,46.TRIG.0
+BT01/047,Pending,Pending,47.TRIG.0
+BT01/048,Pending,Pending,No skills
+BT01/049,Pending,Pending,49.cycle
+BT01/050,Pending,Pending,50.AUTO.0
+BT01/051,Pending,Pending,51.TRIG.0
+BT01/052,Pending,Pending,52.TRIG.0
+BT01/053,Pending,Pending,53.TRIG.0
+BT01/054,Pending,Pending,No skills
+BT01/055,Pending,Pending,55.AUTO.0
+BT01/056,Pending,Pending,56.TRIG.0
+BT01/057,Pending,Pending,57.TRIG.0
+BT01/058,Pending,Pending,58.TRIG.0
+BT01/059,Pending,Pending,59.AUTO.0
+BT01/060,Pending,Pending,No skills
+BT01/061,Pending,Pending,61.cycle
+BT01/062,Pending,Pending,62.AUTO.0
+BT01/063,Pending,Pending,63.TRIG.0
+BT01/064,Pending,Pending,64.TRIG.0
+BT01/065,Pending,Pending,65.TRIG.0
+BT01/066,Pending,Pending,No skills
+BT01/067,Pending,Pending,No skills
+BT01/068,Pending,Pending,68.AUTO.0
+BT01/069,Pending,Pending,69.AUTO.0
+BT01/070,Pending,Pending,70.AUTO.0
+BT01/071,Pending,Pending,71.AUTO.0
+BT01/072,Pending,Pending,72.AUTO.0
+BT01/073,Pending,Pending,73.AUTO.0
+BT01/074,Pending,Pending,74.AUTO.0
+BT01/075,Pending,Pending,No skills
+BT01/076,Pending,Pending,76.AUTO.0
+BT01/077,Pending,Pending,No skills
+BT01/078,Pending,Pending,78.AUTO.0 78.mill
+BT01/079,Pending,Pending,79.AUTO.0
+BT01/080,Pending,Pending,No skills
+BT02/001,Pending,Pending,2001.CONT.0 2001.AUTO.1
+BT02/002,Pending,Pending,2002.ACT.0
+BT02/003,Pending,Pending,2003.AUTO.0
+BT02/004,Pending,Pending,2004.AUTO.0 2004.AUTO.1
+BT02/005,Pending,Pending,2005.AUTO.0 2005.ACT.1
+BT02/006,Pending,Pending,2006.CONT.0
+BT02/007,Pending,Pending,2007.CONT.0 2007.AUTO.1
+BT02/008,Pending,Pending,2008.AUTO.0 2008.AUTO.1
+BT02/009,Pending,Pending,2009.AUTO.0 2009.AUTO.1
+BT02/010,Pending,Pending,2010.CONT.0 2010.AUTO.1
+BT02/011,Pending,Pending,2011.AUTO.0 2011.ACT.1
+BT02/012,Pending,Pending,2012.AUTO.0
+BT02/013,Pending,Pending,2013.CONT.0 2013.ACT.1
+BT02/014,Pending,Pending,2014.CONT.0 2014.AUTO.1
+BT02/015,Pending,Pending,2015.AUTO.0
+BT02/016,Pending,Pending,2016.AUTO.0
+BT02/017,Pending,Pending,2017.CONT.0
+BT02/018,Pending,Pending,2018.AUTO.0
+BT02/019,Pending,Pending,2019.CONT.0 2019.AUTO.1
+BT02/020,Pending,Pending,2020.AUTO.0
+BT02/021,Pending,Pending,2021.AUTO.0 2021.AUTO.1
+BT02/022,Pending,Pending,No skills
+BT02/023,Pending,Pending,2023.AUTO.0
+BT02/024,Pending,Pending,2024.AUTO.0 2024.ACT.1
+BT02/025,Pending,Pending,2025.AUTO.0
+BT02/026,Pending,Pending,2026.AUTO.0
+BT02/027,Pending,Pending,2027.AUTO.0
+BT02/028,Pending,Pending,2028.AUTO.0
+BT02/029,Pending,Pending,2029.AUTO.0
+BT02/030,Pending,Pending,2030.ACT.0
+BT02/031,Pending,Pending,2031.ACT.0
+BT02/032,Pending,Pending,2032.ACT.0
+BT02/033,Pending,Pending,2033.AUTO.0
+BT02/034,Pending,Pending,2034.AUTO.0
+BT02/035,Pending,Pending,2035.AUTO.0 2035.AUTO.1
+BT02/036,Pending,Pending,No skills
+BT02/037,Pending,Pending,2037.AUTO.0
+BT02/038,Pending,Pending,2038.AUTO.0 2038.AUTO.1
+BT02/039,Pending,Pending,2039.ACT.0
+BT02/040,Pending,Pending,No skills
+BT02/041,Pending,Pending,2041.AUTO.0
+BT02/042,Pending,Pending,2042.AUTO.0
+BT02/043,Pending,Pending,2043.AUTO.0
+BT02/044,Pending,Pending,2044.AUTO.0
+BT02/045,Pending,Pending,2045.TRIG.0
+BT02/046,Pending,Pending,2046.TRIG.0
+BT02/047,Pending,Pending,2047.TRIG.0
+BT02/048,Pending,Pending,2048.ACT.0 2048.TRIG.0
+BT02/049,Pending,Pending,2049.AUTO.0
+BT02/050,Pending,Pending,2050.ACT.0
+BT02/051,Pending,Pending,2051.AUTO.0
+BT02/052,Pending,Pending,2052.TRIG.0
+BT02/053,Pending,Pending,2053.TRIG.0
+BT02/054,Pending,Pending,2054.TRIG.0
+BT02/055,Pending,Pending,2055.ACT.0 2055.TRIG.0
+BT02/056,Pending,Pending,2056.AUTO.0
+BT02/057,Pending,Pending,2057.ACT.0
+BT02/058,Pending,Pending,2058.TRIG.0
+BT02/059,Pending,Pending,2059.ACT.0 2059.TRIG.0
+BT02/060,Pending,Pending,2060.AUTO.0
+BT02/061,Pending,Pending,2061.ACT.0
+BT02/062,Pending,Pending,2062.AUTO.0
+BT02/063,Pending,Pending,2063.TRIG.0
+BT02/064,Pending,Pending,2064.ACT.0 2064.TRIG.0
+BT02/065,Pending,Pending,2065.AUTO.0
+BT02/066,Pending,Pending,2066.AUTO.0
+BT02/067,Pending,Pending,2067.TRIG.0
+BT02/068,Pending,Pending,2068.ACT.0 2068.TRIG.0
+BT02/069,Pending,Pending,2069.ACT.0
+BT02/070,Pending,Pending,2070.AUTO.0 2070.AUTO.1
+BT02/071,Pending,Pending,2071.AUTO.0
+BT02/072,Pending,Pending,2072.AUTO.0
+BT02/073,Pending,Pending,2073.TRIG.0
+BT02/074,Pending,Pending,2074.ACT.0 2074.TRIG.0
+BT02/075,Pending,Pending,2075.AUTO.0
+BT02/076,Pending,Pending,2076.AUTO.0
+BT02/077,Pending,Pending,No skills
+BT02/078,Pending,Pending,2078.AUTO.0
+BT02/079,Pending,Pending,No skills
+BT02/080,Pending,Pending,2080.ACT.0
+BT03/001,Pending,Pending,3001.AUTO.0 3001.ACT.1
+BT03/002,Pending,Pending,3002.CONT.0 3002.ACT.1
+BT03/003,Pending,Pending,3003.AUTO.0
+BT03/004,Pending,Pending,3004.AUTO.0
+BT03/005,Pending,Pending,3005.AUTO.0
+BT03/006,Pending,Pending,3006.CONT.0 3006.ACT.1
+BT03/007,Pending,Pending,3007.AUTO.0 3007.AUTO.1
+BT03/008,Pending,Pending,3008.ACT.0
+BT03/009,Pending,Pending,3009.ACT.0 3009.ACT.1
+BT03/010,Pending,Pending,3010.AUTO.0
+BT03/011,Pending,Pending,3011.CONT.0 3011.AUTO.1
+BT03/012,Pending,Pending,3012.AUTO.0
+BT03/013,Pending,Pending,3013.AUTO.0 3013.ACT.1
+BT03/014,Pending,Pending,3014.CONT.0
+BT03/015,Pending,Pending,3015.AUTO.0
+BT03/016,Pending,Pending,3016.CONT.0 3016.AUTO.1
+BT03/017,Pending,Pending,3017.CONT.0 3017.AUTO.1
+BT03/018,Pending,Pending,3018.CONT.0 3018.ACT.1
+BT03/019,Pending,Pending,3019.AUTO.0
+BT03/020,Pending,Pending,3020.AUTO.0
+BT03/021,Pending,Pending,3021.CONT.0 3021.ACT.1 3021.AUTO.2
+BT03/022,Pending,Pending,No skills
+BT03/023,Pending,Pending,3023.CONT.0
+BT03/024,Pending,Pending,3024.AUTO.0
+BT03/025,Pending,Pending,3025.AUTO.0
+BT03/026,Pending,Pending,3026.AUTO.0
+BT03/027,Pending,Pending,3027.CONT.0 3027.AUTO.1
+BT03/028,Pending,Pending,No skills
+BT03/029,Pending,Pending,3029.AUTO.0
+BT03/030,Pending,Pending,3030.AUTO.0
+BT03/031,Pending,Pending,3031.CONT.0
+BT03/032,Pending,Pending,3032.AUTO.0
+BT03/033,Pending,Pending,3033.AUTO.0
+BT03/034,Pending,Pending,No skills
+BT03/035,Pending,Pending,3035.AUTO.0
+BT03/036,Pending,Pending,3036.AUTO.0
+BT03/037,Pending,Pending,3037.AUTO.0
+BT03/038,Pending,Pending,3038.AUTO.0
+BT03/039,Pending,Pending,3039.AUTO.0
+BT03/040,Pending,Pending,3040.AUTO.0
+BT03/041,Pending,Pending,3041.AUTO.0
+BT03/042,Pending,Pending,3042.AUTO.0
+BT03/043,Pending,Pending,3043.AUTO.0
+BT03/044,Pending,Pending,No skills
+BT03/045,Pending,Pending,3045.CONT.0
+BT03/046,Pending,Pending,3046.TRIG.0
+BT03/047,Pending,Pending,3047.TRIG.0
+BT03/048,Pending,Pending,3048.TRIG.0
+BT03/049,Pending,Pending,3049.AUTO.0 3049.TRIG.0
+BT03/050,Pending,Pending,3050.AUTO.0
+BT03/051,Pending,Pending,3051.AUTO.0
+BT03/052,Pending,Pending,No skills
+BT03/053,Pending,Pending,3053.TRIG.0
+BT03/054,Pending,Pending,3054.TRIG.0
+BT03/055,Pending,Pending,3055.TRIG.0
+BT03/056,Pending,Pending,3056.AUTO.0 3056.TRIG.0
+BT03/057,Pending,Pending,3057.AUTO.0
+BT03/058,Pending,Pending,3058.AUTO.0
+BT03/059,Pending,Pending,3059.AUTO.0
+BT03/060,Pending,Pending,3060.TRIG.0
+BT03/061,Pending,Pending,3061.TRIG.0
+BT03/062,Pending,Pending,3062.TRIG.0
+BT03/063,Pending,Pending,3063.AUTO.0 3063.TRIG.0
+BT03/064,Pending,Pending,3064.AUTO.0 3064.AUTO.1
+BT03/065,Pending,Pending,3065.CONT.0
+BT03/066,Pending,Pending,3066.AUTO.0
+BT03/067,Pending,Pending,3067.AUTO.0
+BT03/068,Pending,Pending,3068.CONT.0
+BT03/069,Pending,Pending,3069.TRIG.0
+BT03/070,Pending,Pending,3070.AUTO.0
+BT03/071,Pending,Pending,3071.AUTO.0
+BT03/072,Pending,Pending,3072.AUTO.0
+BT03/073,Pending,Pending,3073.AUTO.0
+BT03/074,Pending,Pending,3074.AUTO.0
+BT03/075,Pending,Pending,3075.TRIG.0
+BT03/076,Pending,Pending,3076.AUTO.0
+BT03/077,Pending,Pending,3077.AUTO.0
+BT03/078,Pending,Pending,3078.TRIG.0
+BT03/079,Pending,Pending,3079.TRIG.0
+BT03/080,Pending,Pending,3080.AUTO.0
+BT03/081,Pending,Pending,No skills
+BT03/082,Pending,Pending,No skills
+BT04/001,Pending,Pending,4001.CONT.0 4001.ACT.1
+BT04/002,Pending,Pending,4002.AUTO.0
+BT04/003,Pending,Pending,4003.AUTO.0
+BT04/004,Pending,Pending,4004.AUTO.0 4004.CONT.1
+BT04/005,Pending,Pending,4005.CONT.0 4005.AUTO.1
+BT04/006,Pending,Pending,4006.CONT.0 4006.ACT.1
+BT04/007,Pending,Pending,4007.AUTO.0
+BT04/008,Pending,Pending,4008.CONT.0 4008.AUTO.1
+BT04/009,Pending,Pending,4009.AUTO.0
+BT04/010,Pending,Pending,4010.AUTO.0
+BT04/011,Pending,Pending,4011.CONT.0 4011.AUTO.1
+BT04/012,Pending,Pending,4012.AUTO.0 4012.CONT.1
+BT04/013,Pending,Pending,4013.AUTO.0
+BT04/014,Pending,Pending,4014.CONT.0 4014.AUTO.1
+BT04/015,Pending,Pending,4015.AUTO.0
+BT04/016,Pending,Pending,4016.CONT.0 4016.AUTO.1
+BT04/017,Pending,Pending,4017.CONT.0 4017.AUTO.1
+BT04/018,Pending,Pending,4018.CONT.0 4018.AUTO.1
+BT04/019,Pending,Pending,4019.CONT.0 4019.AUTO.1
+BT04/020,Pending,Pending,4020.CONT.0 4020.AUTO.1
+BT04/021,Pending,Pending,4021.ACT.0
+BT04/022,Pending,Pending,4022.AUTO.0
+BT04/023,Pending,Pending,No skills
+BT04/024,Pending,Pending,4024.CONT.0 4024.AUTO.1
+BT04/025,Pending,Pending,4025.AUTO.0
+BT04/026,Pending,Pending,4026.AUTO.0
+BT04/027,Pending,Pending,4027.AUTO.0
+BT04/028,Pending,Pending,No skills
+BT04/029,Pending,Pending,4029.AUTO.0
+BT04/030,Pending,Pending,4030.ACT.0
+BT04/031,Pending,Pending,4031.AUTO.0
+BT04/032,Pending,Pending,4032.AUTO.0 4032.ACT.1
+BT04/033,Pending,Pending,4033.AUTO.0
+BT04/034,Pending,Pending,4034.AUTO.0
+BT04/035,Pending,Pending,4035.AUTO.0
+BT04/036,Pending,Pending,4036.AUTO.0
+BT04/037,Pending,Pending,4037.AUTO.0
+BT04/038,Pending,Pending,4038.AUTO.0
+BT04/039,Pending,Pending,4039.AUTO.0
+BT04/040,Pending,Pending,4040.AUTO.0 4040.AUTO.1
+BT04/041,Pending,Pending,4041.AUTO.0
+BT04/042,Pending,Pending,4042.AUTO.0
+BT04/043,Pending,Pending,4043.CONT.0 4043.AUTO.1
+BT04/044,Pending,Pending,4044.AUTO.0
+BT04/045,Pending,Pending,No skills
+BT04/046,Pending,Pending,4046.ACT.0
+BT04/047,Pending,Pending,4047.AUTO.0
+BT04/048,Pending,Pending,4048.CONT.0 4048.AUTO.1
+BT04/049,Pending,Pending,No skills
+BT04/050,Pending,Pending,4050.TRIG.0
+BT04/051,Pending,Pending,4051.TRIG.0
+BT04/052,Pending,Pending,4052.TRIG.0
+BT04/053,Pending,Pending,4053.TRIG.0
+BT04/054,Pending,Pending,4054.AUTO.0
+BT04/055,Pending,Pending,4055.CONT.0 4055.AUTO.1
+BT04/056,Pending,Pending,4056.CONT.0 4056.AUTO.1
+BT04/057,Pending,Pending,4057.AUTO.0
+BT04/058,Pending,Pending,4058.TRIG.0
+BT04/059,Pending,Pending,4059.TRIG.0
+BT04/060,Pending,Pending,4060.TRIG.0
+BT04/061,Pending,Pending,4061.TRIG.0
+BT04/062,Pending,Pending,4062.CONT.0 4062.AUTO.1
+BT04/063,Pending,Pending,4063.CONT.0
+BT04/064,Pending,Pending,4064.CONT.0 4064.AUTO.1
+BT04/065,Pending,Pending,4065.AUTO.0
+BT04/066,Pending,Pending,4066.TRIG.0
+BT04/067,Pending,Pending,4067.TRIG.0
+BT04/068,Pending,Pending,4068.TRIG.0
+BT04/069,Pending,Pending,4069.TRIG.0
+BT04/070,Pending,Pending,4070.AUTO.0
+BT04/071,Pending,Pending,4071.CONT.0 4071.AUTO.1
+BT04/072,Pending,Pending,4072.CONT.0 4072.AUTO.1
+BT04/073,Pending,Pending,4073.TRIG.0
+BT04/074,Pending,Pending,4074.AUTO.0 4074.TRIG.0
+BT04/075,Pending,Pending,4075.CONT.0 4075.AUTO.1
+BT04/076,Pending,Pending,4076.AUTO.0
+BT04/077,Pending,Pending,4077.CONT.0 4077.AUTO.1
+BT04/078,Pending,Pending,4078.AUTO.0
+BT04/079,Pending,Pending,4079.TRIG.0
+BT04/080,Pending,Pending,4080.AUTO.0 4080.TRIG.0
+BT04/081,Pending,Pending,4081.CONT.0
+BT04/082,Pending,Pending,4082.CONT.0 4082.AUTO.1
+BT05/001,Pending,Pending,5001.CONT.0 5001.AUTO.1
+BT05/002,Pending,Pending,5002.CONT.0 5002.AUTO.1
+BT05/003,Pending,Pending,5003.AUTO.0
+BT05/004,Pending,Pending,5004.CONT.0 5004.CONT.1 5004.AUTO.2
+BT05/005,Pending,Pending,5005.CONT.0 5005.CONT.1 5005.AUTO.2
+BT05/006,Pending,Pending,5006.AUTO.0
+BT05/007,Pending,Pending,5007.CONT.0 5007.AUTO.1
+BT05/008,Pending,Pending,5008.CONT.0 5008.AUTO.1
+BT05/009,Pending,Pending,5009.CONT.0 5009.AUTO.1
+BT05/010,Pending,Pending,5010.AUTO.0
+BT05/011,Pending,Pending,5011.CONT.0 5011.AUTO.1
+BT05/012,Pending,Pending,5012.AUTO.0
+BT05/013,Pending,Pending,5013.CONT.0 5013.AUTO.1
+BT05/014,Pending,Pending,5014.AUTO.0
+BT05/015,Pending,Pending,5015.AUTO.0
+BT05/016,Pending,Pending,5016.AUTO.0 5016.AUTO.1
+BT05/017,Pending,Pending,5017.AUTO.0
+BT05/018,Pending,Pending,5018.AUTO.0
+BT05/019,Pending,Pending,5019.AUTO.0
+BT05/020,Pending,Pending,5020.AUTO.0
+BT05/021,Pending,Pending,5021.AUTO.0
+BT05/022,Pending,Pending,5022.AUTO.0
+BT05/023,Pending,Pending,5023.AUTO.0 5023.AUTO.1
+BT05/024,Pending,Pending,No skills
+BT05/025,Pending,Pending,5025.AUTO.0
+BT05/026,Pending,Pending,5026.AUTO.0 5026.AUTO.1
+BT05/027,Pending,Pending,5027.AUTO.0 5027.AUTO.1
+BT05/028,Pending,Pending,5028.AUTO.0
+BT05/029,Pending,Pending,No skills
+BT05/030,Pending,Pending,5030.AUTO.0
+BT05/031,Pending,Pending,5031.AUTO.0
+BT05/032,Pending,Pending,5032.AUTO.0
+BT05/033,Pending,Pending,5033.AUTO.0
+BT05/034,Pending,Pending,5034.AUTO.0 5034.ACT.1
+BT05/035,Pending,Pending,5035.AUTO.0
+BT05/036,Pending,Pending,5036.AUTO.0 5036.AUTO.1
+BT05/037,Pending,Pending,5037.AUTO.0
+BT05/038,Pending,Pending,5038.AUTO.0
+BT05/039,Pending,Pending,5039.AUTO.0
+BT05/040,Pending,Pending,5040.AUTO.0
+BT05/041,Pending,Pending,5041.AUTO.0
+BT05/042,Pending,Pending,5042.AUTO.0
+BT05/043,Pending,Pending,5043.AUTO.0
+BT05/044,Pending,Pending,5044.AUTO.0
+BT05/045,Pending,Pending,5045.AUTO.0
+BT05/046,Pending,Pending,No skills
+BT05/047,Pending,Pending,5047.ACT.0
+BT05/048,Pending,Pending,5048.ACT.0
+BT05/049,Pending,Pending,5049.AUTO.0
+BT05/050,Pending,Pending,5050.AUTO.0
+BT05/051,Pending,Pending,No skills
+BT05/052,Pending,Pending,5052.TRIG.0
+BT05/053,Pending,Pending,5053.TRIG.0
+BT05/054,Pending,Pending,5054.TRIG.0
+BT05/055,Pending,Pending,5055.ACT.0 5055.TRIG.0
+BT05/056,Pending,Pending,5056.AUTO.0
+BT05/057,Pending,Pending,No skills
+BT05/058,Pending,Pending,5058.AUTO.0
+BT05/059,Pending,Pending,5059.TRIG.0
+BT05/060,Pending,Pending,5060.TRIG.0
+BT05/061,Pending,Pending,5061.TRIG.0
+BT05/062,Pending,Pending,5062.ACT.0 5062.TRIG.0
+BT05/063,Pending,Pending,5063.AUTO.0
+BT05/064,Pending,Pending,5064.AUTO.0
+BT05/065,Pending,Pending,5065.ACT.0 5065.TRIG.0
+BT05/066,Pending,Pending,5066.AUTO.0
+BT05/067,Pending,Pending,5067.ACT.0
+BT05/068,Pending,Pending,5068.TRIG.0
+BT05/069,Pending,Pending,5069.AUTO.0
+BT05/070,Pending,Pending,5070.AUTO.0
+BT05/071,Pending,Pending,5071.TRIG.0
+BT05/072,Pending,Pending,5072.ACT.0
+BT05/073,Pending,Pending,5073.AUTO.0
+BT05/074,Pending,Pending,5074.ACT.0
+BT05/075,Pending,Pending,5075.TRIG.0
+BT05/076,Pending,Pending,5076.AUTO.0
+BT05/077,Pending,Pending,5077.ACT.0 5077.TRIG.0
+BT05/078,Pending,Pending,5078.AUTO.0
+BT05/079,Pending,Pending,5079.ACT.0 5079.TRIG.0
+BT05/080,Pending,Pending,5080.AUTO.0
+BT05/081,Pending,Pending,5081.AUTO.0
+BT05/082,Pending,Pending,5082.ACT.0 5082.TRIG.0
+EB01/001,Pending,Pending,6001.CONT.0 6001.CONT.1 6001.CONT.2 6001.AUTO.3
+EB01/002,Pending,Pending,6002.CONT.0 6002.AUTO.1
+EB01/003,Pending,Pending,6003.CONT.0
+EB01/004,Pending,Pending,6004.CONT.0 6004.ACT.1 6004.CONT.2 6004.AUTO.3
+EB01/005,Pending,Pending,6005.AUTO.0
+EB01/006,Pending,Pending,6006.CONT.0 6006.ACT.1 6006.CONT.2
+EB01/007,Pending,Pending,6007.AUTO.0
+EB01/008,Pending,Pending,6008.AUTO.0
+EB01/009,Pending,Pending,6009.ACT.0
+EB01/010,Pending,Pending,6010.AUTO.0
+EB01/011,Pending,Pending,6011.AUTO.0
+EB01/012,Pending,Pending,6012.AUTO.0
+EB01/013,Pending,Pending,6013.AUTO.0
+EB01/014,Pending,Pending,6014.AUTO.0
+EB01/015,Pending,Pending,6015.ACT.0
+EB01/016,Pending,Pending,6016.AUTO.0
+EB01/017,Pending,Pending,6017.CONT.0
+EB01/018,Pending,Pending,6018.TRIG.0
+EB01/019,Pending,Pending,6019.AUTO.0
+EB01/020,Pending,Pending,6020.AUTO.0 6020.AUTO.1 6020.TRIG.0
+EB01/021,Pending,Pending,6021.AUTO.0
+EB01/022,Pending,Pending,6022.AUTO.0
+EB01/023,Pending,Pending,6023.AUTO.0
+EB01/024,Pending,Pending,6024.TRIG.0
+EB01/025,Pending,Pending,6025.AUTO.0
+EB01/026,Pending,Pending,6026.AUTO.0
+EB01/027,Pending,Pending,6027.CONT.0
+EB01/028,Pending,Pending,6028.CONT.0
+EB01/029,Pending,Pending,6029.AUTO.0
+EB01/030,Pending,Pending,6030.AUTO.0
+EB01/031,Pending,Pending,6031.AUTO.0
+EB01/032,Pending,Pending,6032.TRIG.0
+EB01/033,Pending,Pending,6033.AUTO.0 6033.AUTO.1 6033.TRIG.0
+EB01/034,Pending,Pending,6034.CONT.0 6034.AUTO.1 6034.AUTO.2
+EB01/035,Pending,Pending,6035.AUTO.0
+EB02/001,Pending,Pending,7001.CONT.0 7001.AUTO.1 7001.AUTO.2
+EB02/002,Pending,Pending,7002.CONT.0 7002.AUTO.1
+EB02/003,Pending,Pending,7003.CONT.0 7003.AUTO.1
+EB02/004,Pending,Pending,7004.AUTO.0
+EB02/005,Pending,Pending,7005.AUTO.0
+EB02/006,Pending,Pending,7006.AUTO.0
+EB02/007,Pending,Pending,7007.CONT.0 7007.AUTO.1
+EB02/008,Pending,Pending,7008.AUTO.0
+EB02/009,Pending,Pending,7009.AUTO.0
+EB02/010,Pending,Pending,No skills
+EB02/011,Pending,Pending,7011.CONT.0 7011.AUTO.1
+EB02/012,Pending,Pending,7012.CONT.0
+EB02/013,Pending,Pending,7013.AUTO.0
+EB02/014,Pending,Pending,7014.AUTO.0 7014.ACT.1
+EB02/015,Pending,Pending,7015.AUTO.0 7015.AUTO.1
+EB02/016,Pending,Pending,7016.AUTO.0
+EB02/017,Pending,Pending,7017.AUTO.0
+EB02/018,Pending,Pending,7018.AUTO.0
+EB02/019,Pending,Pending,7019.AUTO.0
+EB02/020,Pending,Pending,7020.AUTO.0
+EB02/021,Pending,Pending,No skills
+EB02/022,Pending,Pending,7022.AUTO.0
+EB02/023,Pending,Pending,7023.AUTO.0
+EB02/024,Pending,Pending,7024.CONT.0 7024.AUTO.1
+EB02/025,Pending,Pending,7025.AUTO.0
+EB02/026,Pending,Pending,7026.AUTO.0
+EB02/027,Pending,Pending,7027.TRIG.0
+EB02/028,Pending,Pending,7028.TRIG.0
+EB02/029,Pending,Pending,7029.TRIG.0
+EB02/030,Pending,Pending,7030.CONT.0 7030.TRIG.0
+EB02/031,Pending,Pending,7031.CONT.0 7031.TRIG.0
+EB02/032,Pending,Pending,7032.CONT.0 7032.TRIG.0
+EB02/033,Pending,Pending,7033.CONT.0 7033.TRIG.0
+EB02/034,Pending,Pending,7034.AUTO.0 7034.ACT.1
+EB02/035,Pending,Pending,7035.AUTO.0

@@ -1,4 +1,5 @@
 import { effectChoices02, galleryCopies, retired02 } from "./bt02";
+import { reviewChoices, type ReviewOp } from "./review-effects";
 import { grant } from "./battle";
 import { cards, info, type Card } from "./cards";
 import type { Seat, State, Move, Player } from "./game";
@@ -39,6 +40,7 @@ const labels = {
 };
 export type Mode = keyof typeof labels;
 export type Effect = {
+  review?: ReviewOp;
   announced?: boolean;
   identity?: {
     card: Card;
@@ -77,6 +79,7 @@ export function event(
   return { kind: "effect", seat, key, mode, remaining, optional };
 }
 export function effectMoves(s: State, e: Effect): Move[] {
+  if (e.review) return reviewChoices(s, e);
   if (e.sequence) return choices(s, e);
   const p = s.players[e.seat],
     q = s.players[1 - e.seat];
@@ -144,7 +147,7 @@ export function placed(s: State, slot: number) {
     p = s.players[seat],
     key = p.field[slot]!.key;
   const nation = info(p.field[1]!).nation;
-  if (key === 7 && nation === "Keter Sanctuary" && p.deck.length)
+  if (!p.roundTwo && key === 7 && nation === "Keter Sanctuary" && p.deck.length)
     return event(seat, key, "peek");
   if (
     (key === 59 || key === 62) &&
@@ -163,9 +166,14 @@ export function onHit(s: State) {
     q = s.players[1 - seat];
   const key = p.field[a.from]!.key,
     nation = info(p.field[1]!).nation;
-  if ((key === 6 || key === 28) && p.soul.length >= 8 && canFlip(p, 5))
+  if (
+    ((!p.roundTwo && key === 6) || key === 28) &&
+    p.soul.length >= 8 &&
+    canFlip(p, 5)
+  )
     s.steps.push(event(seat, key, "flip", 5, true));
   if (
+    !p.roundTwo &&
     (key === 25 || (key === 17 && nation === "Keter Sanctuary")) &&
     canFlip(p, 2)
   )

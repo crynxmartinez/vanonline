@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { choose, decision } from "./ai";
 import {
   applyRewards,
+  collection,
+  deckReward,
   campaignPage,
   campaignStage,
   campaignTitle,
@@ -22,6 +24,20 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+it("deck preferences inherit, reject locked previews and can revert without losing unlocks",()=>{
+  deckReward("blue",3);
+  expect(collection("blue").equipped).toEqual([]);
+  recordCampaignWin(0);
+  chooseReward(0);
+  expect(collection("blue").equipped).toContain(0);
+  deckReward("blue",0);
+  expect(collection("blue").equipped).not.toContain(0);
+  expect(collection("red").equipped).toContain(0);
+  deckReward("blue");
+  expect(collection("blue").equipped).toContain(0);
+  expect(collection().cleared).toBe(1);
+});
 
 it("unlocks in order and lets cleared fights be replayed without skipping ahead", () => {
   recordCampaignWin(8);

@@ -34,6 +34,7 @@ function position(changes: Record<number, number>, opening = false) {
   state.openingGrade = opening ? 0 : 3;
   state.log = ["Challenge · Fixed position"];
   for (const p of state.players) {
+    p.roundTwo=true;
     p.deck.unshift(...p.hand.splice(0));
     if (opening) continue;
     const [one, two, three] = p.ride.splice(0);
@@ -161,7 +162,7 @@ export const challenges: Challenge[] = [
     name: "First in line",
     objective:
       "Resolve Cocoa and call Barcgal behind your Persona. ★ Put the grade 3 on the bottom.",
-    hint: "Choose either skill first. Cocoa can move the top card. Place Barcgal on Back C.",
+    hint: "Choose either skill first. If Cocoa puts the card on the bottom, grant +3,000 to a unit. Call Barcgal on Back C.",
     setup() {
       const s = position({ 43: 7 }, true);
       const p = s.players[0];

@@ -252,6 +252,7 @@ export function decision(s: State) {
           case "sweep":
           case "vortex":
             return q.field.filter(Boolean).length > 1 ? 62 : -1;
+          case "bladeCall":
           case "recruit":
             return p.field.every(Boolean) ? -1 : 24;
           case "scout":

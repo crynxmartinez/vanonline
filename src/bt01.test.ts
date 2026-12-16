@@ -63,14 +63,10 @@ it("distinguishes printed vanilla units from missing abilities", () => {
     Object.values(cards)
       .filter((c) => c.key <= 80 && !c.skills.length)
       .map((c) => c.key),
-  ).toEqual([21, 22, 26, 30, 38, 40, 42, 48, 54, 60, 66, 67, 75, 77, 80]);
+  ).toEqual([30, 38, 40, 42, 48, 54, 60, 66, 67, 75, 77, 80]);
   for (const k of [11, 15, 19])
     expect(cards[k].skills.map((x) => x.timing)).toEqual(["CONT", "AUTO"]);
-  expect(cards[6].skills.map((x) => x.timing)).toEqual([
-    "CONT",
-    "AUTO",
-    "AUTO",
-  ]);
+  expect(cards[6].skills.map((x) => x.timing)).toEqual(["CONT", "ACT"]);
 });
 it("lets Llew use a second copy as material", () => {
   const s = setup(42),

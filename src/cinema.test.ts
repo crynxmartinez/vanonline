@@ -247,6 +247,20 @@ it("groups one public grant then separates the next and ignores a replacement", 
   b.players[0].field[1]!.id = "replacement";
   expect(kinds(a, b)).not.toContain("source");
 });
+it("retires the replaced copy before landing an identical Ally once", () => {
+  const a = duel();
+  a.active = 0;
+  a.phase = "main";
+  a.players[0].field[2] = ready({ key: 42, id: "old-copy" });
+  a.players[0].hand.push({ key: 42, id: "new-copy" });
+  const move = { kind: "deploy", id: "new-copy", slot: 2 } as const;
+  const b = apply(a, move);
+  const run = plan(a, b, move);
+  expect(run.steps.map(x => x.kind).slice(0, 2)).toEqual(["retire", "call"]);
+  expect([...run.played.owned]).toEqual(["old-copy", "new-copy"]);
+  expect(b.players[0].drop.at(-1)?.id).toBe("old-copy");
+  expect(b.players[0].field[2]?.id).toBe("new-copy");
+});
 it("lands the summoned card once before presenting its on-place decision", () => {
   const a = duel();
   a.active = 0;

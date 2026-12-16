@@ -155,7 +155,8 @@ it("revises a target and payment without mutating either board until confirm", (
 it("keeps Alfred’s continuous formation effect live after his activated call", () => {
   const s = main();
   expect(cards[1].skills.map((a) => a.timing)).toEqual(["CONT", "ACT"]);
-  expect(cards[12].skills.map((a) => a.timing)).toEqual(["ACT", "TRIG"]);
+  expect(cards[12].legacySkills.map((a) => a.timing)).toEqual(["ACT", "TRIG"]);
+  expect(cards[12].skills.map((a) => a.timing)).toEqual(["TRIG", "ACT"]);
   s.players[0].deck.push(c(44));
   const draft = new SkillDraft(skills(s, 1));
   for (const i of [1, 3, 0]) draft.togglePayment(i);

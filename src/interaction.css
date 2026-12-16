@@ -1,4 +1,4 @@
-.arena .matchGear {
+.arena .matchGear, .arena .readMode {
   position: absolute;
   /* Center under Bind, in the gap above the player's portrait. */
   left: 3.9%;
@@ -20,6 +20,33 @@
   width: 64%;
   height: 64%;
 }
+.arena .readMode {
+  left: 10.2%;
+  width: 5.6cqw;
+  font-size: max(10px,1.35cqw);
+}
+.arena .readMode.armed { color:#061225; background:var(--ice) }
+.arena .readMode:focus-visible { outline:2px solid var(--gold) }
+.arena .inspectShade { grid-template-columns:100%; justify-items:end; background:#01091f75 }
+.arena .dialog.readCard {
+  width:min(65cqw,100%); max-height:100%; height:100%; text-align:left;
+  border-left:2px solid var(--cyan); padding:0 1.5cqw 1.5cqw;
+  overflow:auto; overscroll-behavior:contain;
+}
+.readCard header {
+  position:sticky; top:0; z-index:5; background:#0f2541;
+  display:flex; align-items:center; gap:1cqw; color:#90f2ff;
+  padding:.4cqw; font-size:max(13px,1.65cqw)
+}
+.arena .readCard .inspect { align-items:flex-start }
+.arena .readCard .inspect .picture { position:sticky;top:7cqw }
+.arena .readCard .inspect > div { max-width:42cqw }
+.arena .readCard header button { min-height:30px; font-size:max(12px,1.5cqw) }
+.arena .readCard :is(p,small) {font-size:max(11px,1.45cqw)}
+.readCard .conditions { border-top:1px solid #497895; margin-top:1cqw }
+.readCard .conditions b { color:#80f3ff }
+.arena .openingNames .seal {width:3.2cqw;height:3.2cqw;position:relative;flex:none}
+.cardFlight[data-route="field-drop"] { filter:drop-shadow(0 .3cqw .45cqw #ff9066) }
 .arena .matchGear:focus-visible,
 .arena .matchGear:hover {
   color: #fff;

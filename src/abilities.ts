@@ -1,15 +1,22 @@
 import { type Effect, effectMoves, effectTitle, placed } from "./bt01";
+import { reviewPlacement } from "./review-effects";
 import { placement02 } from "./bt02";
 import { isOrder } from "./cards";
 import { cards, info, type Card, type Activation } from "./cards";
 import type { State, Move, Player, SkillMove } from "./game";
 
 export type Search =
-  "recruit" | "search" | "scout" | "exchange" | "bladeRide" | "alephRide";
+  | "bladeCall"
+  | "recruit"
+  | "search"
+  | "scout"
+  | "exchange"
+  | "bladeRide"
+  | "alephRide";
 export type RideTrigger = (
   | { kind: "sweep"; slot: number; key?: number }
   | Effect
-  | { kind: "starter"; id: string }
+  | { kind: "starter"; id: string; draw?: boolean }
   | { kind: "inspire" }
   | { kind: "retire"; slot: number }
 ) & { identity?: Effect["identity"] };
@@ -17,11 +24,11 @@ export type Step =
   | { kind: "priority"; options: RideTrigger[]; seat?: 0 | 1; timing?: string }
   | RideTrigger
   | { kind: "legion"; remaining: number }
-  | { kind: "find"; search: Search }
-  | { kind: "call"; key: number; copy: string }
+  | { kind: "find"; search: Search; origin?: Card }
+  | { kind: "call"; key: number; copy: string; powered?: boolean }
   | { kind: "soul"; remaining: number; effect: "vortex" | "sweep" }
   | { kind: "vortex"; remaining: number }
-  | { kind: "material"; keys: number[]; search: Search };
+  | { kind: "material"; keys: number[]; search: Search; origin?: Card };
 
 export const allies = [0, 2, 3, 4, 5];
 const named = (list: (Card | null)[], keys: number[]) =>
@@ -37,7 +44,7 @@ export function payments(up: number[], cost: number): number[][] {
 }
 export const faceUp = (p: Player) =>
   p.damage.flatMap((d, i) => (d.up ? [i] : []));
-export function skills(p: Player, moves: Move[]) {
+export function skills(p: Player, moves: Move[], q?: Player) {
   const up = faceUp(p);
   if (info(p.field[1]!).grade === 2 && up.length >= 3)
     p.drop.forEach((c, target) => {
@@ -64,8 +71,12 @@ export function skills(p: Player, moves: Move[]) {
   p.field.forEach((u, slot) => {
     if (!u) return;
     function add(effect: Activation, cost = 0, target = -1) {
-      const skill = info(u!).skills.find(
-        (a) => a.timing === "ACT" && a.effect === effect,
+      const rows =
+        !p.roundTwo && u!.key <= 27 ? info(u!).legacySkills : info(u!).skills;
+      const skill = rows.find(
+        (a) =>
+          a.timing === "ACT" &&
+          a.effect === (effect === "bladeCall" ? "recruit" : effect),
       );
       if (
         !skill ||
@@ -82,6 +93,34 @@ export function skills(p: Player, moves: Move[]) {
         moves.push({ kind: "skill", effect, slot, target, payment });
     }
     if (info(u).mechanic === "rally") add("rally", 1);
+    if (p.roundTwo) {
+      switch (u.key) {
+        case 1:
+          add("recruit", 2);
+          if (slot === 1) add("bladeCall", 1);
+          return;
+        case 4:
+          if (p.soul.length) add("ignite");
+          return;
+        case 5:
+          add("fury", 3);
+          return;
+        case 6:
+          if (p.deck.length) add("insight");
+          return;
+        case 10:
+          add("focus", 2);
+          return;
+        case 13:
+          if (p.soul.length >= 2 && (!q || allies.some((i) => q.field[i])))
+            add("vortex", 2);
+          return;
+        case 14:
+        case 24:
+          add("supply");
+          return;
+      }
+    }
     switch (u.key) {
       case 1:
         add("recruit", 3);
@@ -157,6 +196,7 @@ function eligible(search: Search, key: number) {
     case "search":
       return c.grade <= 1 && c.nation === "Dragon Empire";
     case "exchange":
+    case "bladeCall":
     case "bladeRide":
       return key === 2;
     case "alephRide":
@@ -193,8 +233,9 @@ export function pendingMoves(s: State, step: Step): Move[] {
         .sort((a, b) => a - b);
       return [
         ...ids.flatMap((value) =>
-          searchCopies(p, value).map((copy, i): Move =>
-            i ? { kind: "pick", value, copy } : pick(value),
+          searchCopies(p, value).map(
+            (copy, i): Move =>
+              i ? { kind: "pick", value, copy } : pick(value),
           ),
         ),
         skip,
@@ -228,18 +269,27 @@ export function queuePlacement(s: State, slot: number, previous?: Card) {
   const p = s.players[s.active];
   if (
     previous &&
-    [3, 16, 27, 32, 78, 2024, 2035].includes(previous.key) &&
+    ([3, 16, 27, 32, 78, 2024, 2035].includes(previous.key) ||
+      (p.roundTwo && previous.key === 7)) &&
     info(previous).nation === info(p.field[1]!).nation
   )
-    batch.push({ kind: "starter", id: previous.id });
+    batch.push({
+      kind: "starter",
+      id: previous.id,
+      ...(p.roundTwo && [3, 16, 27].includes(previous.key)
+        ? { draw: true }
+        : {}),
+    });
   if (previous && p.field[1] && info(p.field[1]).mechanic === "rally")
     batch.push({ kind: "inspire" });
   if (
+    !p.roundTwo &&
     p.field[slot]?.key === 2 &&
     (slot === 1 || info(p.field[1]!).nation === "Keter Sanctuary") &&
     faceUp(p).length >= 2
   )
     batch.push({ kind: "retire", slot });
+  if (p.roundTwo) batch.push(...reviewPlacement(s, slot, previous));
   const placement = placed(s, slot) ?? placement02(s, slot);
   if (placement) batch.push(placement);
   if (batch.length > 1) s.steps.unshift({ kind: "priority", options: batch });
@@ -256,7 +306,7 @@ export const stepTitle = (step: Step) => {
     case "legion":
       return "Return " + step.remaining + " from Drop";
     case "starter":
-      return "Call your starter";
+      return step.draw ? "Call your starter or draw 1" : "Call from Soul";
     case "find":
       return "Search your deck";
     case "call":

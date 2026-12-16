@@ -72,7 +72,7 @@ export function recordSkills(
     before.phase !== "main" &&
     s.phase === "main" &&
     active.deck.length &&
-    [6, 28].includes(s.players[s.active].field[1]!.key)
+    (active.roundTwo ? [28] : [6, 28]).includes(s.players[s.active].field[1]!.key)
   )
     mark(s.players[s.active].field[1]?.id);
   for (const id of immediate) if (id !== previous?.card.id) mark(id);

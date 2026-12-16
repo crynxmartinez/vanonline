@@ -1,6 +1,7 @@
 import {
   Sandbox,
   scenario,
+  draftPractice,
   changeDeck,
   restore,
   relocate,
@@ -31,6 +32,7 @@ export function mountSandbox(
   exit: () => void,
   index = 2,
   decks: Deck[] = [],
+  practiceDeck?: Deck,
 ): () => void {
   const lists = [
     ...new Map(
@@ -41,7 +43,10 @@ export function mountSandbox(
       ].map((d) => [d.id, d]),
     ).values(),
   ];
-  let game = new Sandbox(scenario(index));
+  const initial = practiceDeck ? draftPractice(practiceDeck) : scenario(index);
+  if (practiceDeck) index = -1;
+  let game = new Sandbox(initial);
+  const initialGame = game;
   const shell = document.createElement("section");
   shell.className = "sb";
   root.replaceChildren(shell);
@@ -216,6 +221,11 @@ export function mountSandbox(
               ? "AI deciding…"
               : (game.rows.at(-1)?.text ??
                 hints[index] ??
+                (practiceDeck &&
+                game === initialGame &&
+                initial.phase === "main"
+                  ? "Draft · Custom Main • Grade 3, two face-up damage per player. Use Setup to arrange your combo."
+                  : undefined) ??
                 "Offline practice · Both hands visible.")
             : ""),
       ) +

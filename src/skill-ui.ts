@@ -60,7 +60,12 @@ export function skillList(skills: readonly Skill[]) {
       // Keep the original ability for rules checks, but omit impossible penalties in single-nation play.
       .filter((a) => !("offNationOnly" in a && a.offNationOnly))
       .map((a) => {
-        const zone = a.zone === "Field" ? "Persona / Ally" : a.zone;
+        const zone =
+          a.id === "18.CONT.0"
+            ? "Persona / Ally / Guardian"
+            : a.zone === "Field"
+              ? "Persona / Ally"
+              : a.zone;
         const [text, granted] = a.text.split("\n[AUTO] ");
         const limit =
           a.limit === "copy-turn"

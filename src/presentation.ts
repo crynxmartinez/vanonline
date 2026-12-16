@@ -686,6 +686,7 @@ export function preparePresentation(
     const circle = unit(seat, slot);
     const card = after.players[seat].field[slot];
     if (!circle || !card) return;
+    circle.classList.remove("spentGuard");
     circle.classList.add("spotlit");
     circle.replaceChildren();
     const physical = tag(circle, card.rest ? "physical rest" : "physical");
@@ -697,6 +698,11 @@ export function preparePresentation(
     role.textContent = slot === 1 ? "P" : "A";
     circle.append(total, role);
     if (!reduced) {
+      circle.animate([
+        {boxShadow:"0 0 0 0 #abffff"},
+        {boxShadow:"0 0 1.2cqw .45cqw #39e7ffb0",offset:.32},
+        {boxShadow:"0 0 1.6cqw .8cqw transparent"},
+      ], {delay, duration: 270 / travelRate(mode,speed)});
       for (const child of circle.children)
         child.animate([{ opacity: 0 }, { opacity: 1 }], {
           delay, duration: 65 / speed, fill: "backwards",
@@ -706,6 +712,24 @@ export function preparePresentation(
   function calls() {
     const arrivals = travel.filter(m => m.kind === "call" && m.face && !played.owned.has(m.id));
     if (!arrivals.length) return;
+    // A replacement has to vacate the circle before stageUnit reuses its DOM.
+    const displaced = travel.filter(m => m.from.zone === "field" && m.to.zone === "drop" &&
+      !played.owned.has(m.id) && arrivals.some(x =>
+        x.to.index === m.from.index && x.to.seat === m.from.seat));
+    if (displaced.length) {
+      for (const m of displaced) played.owned.add(m.id);
+      step("retire", long ? 390 : 250, ms => {
+        status("Retire · " + displaced.map(m => m.face ? short(m.face) : "Ally").join(" · ") + " → Drop");
+        for (const m of displaced) {
+          const from = anchor(arena, m.from, m.id);
+          if (!reduced) {
+            fly(arena, m, from, anchor(arena, m.to, m.id), 0, tile)
+              .effect?.updateTiming({duration: ms});
+            unit(m.from.seat, m.from.index)?.classList.add("spentGuard");
+          }
+        }
+      });
+    }
     for (const m of arrivals) played.owned.add(m.id);
     step("call", (long ? 780 : 510) + 90 * (arrivals.length - 1), ms => {
       const stagger = ms * 90 / ((long ? 780 : 510) + 90 * (arrivals.length - 1));

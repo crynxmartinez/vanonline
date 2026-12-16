@@ -15,8 +15,8 @@ import {
 } from "./game";
 import { exportList, importList } from "./lab-lists";
 import { recommendations } from "./recommendations";
-import { routePosition } from "./routes";
-import { builtins, type Deck } from "./workshop";
+import { routePosition, MissingRouteCard } from "./routes";
+import { builtins, checkDeck, type Deck } from "./workshop";
 
 const id = z.string().min(1).max(32);
 const ids = z.array(id).max(54);
@@ -36,6 +36,7 @@ const side = z.strictObject({
 const schema = z.strictObject({
   format: z.literal("vanonline.sandbox"),
   version: z.literal(1),
+  roundTwo: z.boolean().optional(),
   rules: z.literal(rules.version),
   seed: z.int().min(0).max(4294967295),
   turn: z.int().min(1).max(999),
@@ -75,20 +76,58 @@ function layout(p: Player, d: Deck): Layout {
   };
 }
 
-export function scenario(index: number): Setup {
-  const s = routePosition(index);
+export function scenario(
+  index: number,
+  deck: Deck = recommendations[index],
+): Setup {
+  const s = routePosition(index, deck);
   return {
     format: "vanonline.sandbox",
     version: 1,
+    roundTwo: true,
     rules: rules.version,
     seed: s.seed,
     turn: s.turn,
     active: s.active,
     phase: "battle",
-    players: [
-      layout(s.players[0], recommendations[index]),
-      layout(s.players[1], builtins[1]),
-    ],
+    players: [layout(s.players[0], deck), layout(s.players[1], builtins[1])],
+  };
+}
+
+// Preserve the actual list, even when the edit removed a lesson's required copy.
+export function draftPractice(deck: Deck): Setup {
+  checkDeck(deck);
+  const route = recommendations.findIndex((d) =>
+    d.ride.every((key, i) => key === deck.ride[i]),
+  );
+  if (route >= 0) {
+    try {
+      return scenario(route, deck);
+    } catch (err) {
+      if (!(err instanceof MissingRouteCard)) throw err;
+    }
+  }
+  const s = start(deck.team, 721, 0, [deck, builtins[1]]);
+  for (const player of s.players) {
+    const persona = player.ride.pop()!;
+    player.history.push(...player.ride.splice(0));
+    player.soul.push(...player.history);
+    player.history.push(persona);
+    player.field[1] = ready(persona);
+    player.damage = player.deck
+      .splice(-2)
+      .map((card) => ({ ...card, up: true }));
+  }
+  return {
+    format: "vanonline.sandbox",
+    version: 1,
+    roundTwo: true,
+    rules: rules.version,
+    seed: s.seed,
+    turn: 7,
+    active: 0,
+    phase: "main",
+    players: [layout(s.players[0], deck), layout(s.players[1], builtins[1])],
   };
 }
 
@@ -96,7 +135,9 @@ function initial(setup: Setup) {
   const [a, b] = setup.players.map((p, i) =>
     importList(p.list, "sandbox-" + i),
   );
-  return start(a.team, setup.seed, 0, [a, b]);
+  const s=start(a.team, setup.seed, 0, [a, b]);
+  if(setup.roundTwo)for(const p of s.players)p.roundTwo=true;
+  return s;
 }
 
 export function changeDeck(setup: Setup, seat: Seat, d: Deck) {

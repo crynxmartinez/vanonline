@@ -27,25 +27,23 @@ describe("Legacy Prem skill presentation", () => {
     expect(skillText("Counter Flip all")).toContain('class="amount">all<');
     expect(skillText("Turn a G card face up")).not.toContain("mechanic");
   });
-  it("keeps each location, optional cost, and the granted ability separate", () => {
+  it("keeps alternate costs and separate once-per-turn activations visible", () => {
     const blade = skillList(cards[2].skills);
     expect(blade.match(/data-rule="Flip"/g)).toHaveLength(2);
-    expect(blade.match(/you may pay/g)).toHaveLength(2);
-    expect(blade).toContain("grade 2 or greater");
-    expect(blade).toContain(
-      "When this unit is placed on an Ally circle, you may pay",
-    );
+    expect(blade).toContain('data-rule="Vent"');
+    expect(blade).toContain("four or more Allies");
+    expect(blade).not.toContain("grade 2 or greater");
     expect(cards[1].skills.map((a) => a.timing)).toEqual(["CONT", "ACT"]);
-    expect(cards[4].skills.map((a) => a.timing)).toEqual(["ACT"]);
+    expect(cards[4].skills.map((a) => a.timing)).toEqual(["ACT", "AUTO"]);
     for (const c of Object.values(cards))
       for (const a of c.skills)
         expect(a.text).not.toMatch(/\b(?:clan|Royal Paladin|Kagero)\b/i);
     const overlord = skillList(cards[4].skills);
-    expect(overlord).toContain('class="granted"');
+    expect(overlord).toContain("discard two cards");
     expect(overlord).toContain("t-AUTO");
     expect(overlord).toContain('data-rule="Stand"');
     expect(overlord).toContain("Power +5,000");
-    expect(overlord).not.toContain("1/Turn");
+    expect(overlord.match(/1\/Turn/g)).toHaveLength(2);
   });
   it("omits redundant nation checks from all skill panels without losing meaningful restrictions", () => {
     for (const c of Object.values(cards)) {
@@ -72,9 +70,9 @@ describe("Legacy Prem skill presentation", () => {
     expect(aleph).toContain('data-rule="Counter Flip"');
     const vortex = skillList(cards[13].skills);
     expect(vortex.match(/class="amount">\d+/g)).toEqual(
-      [1, 5, 8].map((n) => 'class="amount">' + n),
+      [1, 2, 2, 4].map((n) => 'class="amount">' + n),
     );
-    expect(vortex).toContain("up to three");
+    expect(vortex).toContain("up to two more");
     expect(skillText("COST [Flip 1 & <script>]")).toContain(
       "&amp; &lt;script&gt;",
     );

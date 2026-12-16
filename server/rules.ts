@@ -27,7 +27,7 @@ const profile = z.object({
     .trim()
     .min(1)
     .max(32)
-    .regex(/^[^<>&\x00-\x1f]+$/),
+    .regex(/^[^<>&\x00-\x1f\uD800-\uDFFF]+$/u),
   art: key,
 });
 export const entry = z.object({
@@ -56,6 +56,9 @@ export type Table = {
   at: number;
   time: [number, number];
   events?: Row[];
+  rules?: string;
+  season?: string;
+  progress?: { calls: number; blocks: number; miracle: boolean }[];
 };
 
 const circle = z.number().int().min(0).max(5);
@@ -84,15 +87,37 @@ const record = z.object({
   target: z.number().int().optional(),
   origin: guardOrigin.optional(),
   healSlot: z.number().int().min(0).max(5).optional(),
-  arrival: z.enum(["deck","ride","g","hand"]).optional(),
-  transfer:z.object({from:z.enum(["hand","deck","check"]),to:z.enum(["hand","soul","drop"]),count:z.number().int().min(1).max(80)}).optional(),
-  combat: z.object({
-    from:circle, to:circle, attack:z.number(), defense:z.number(), shield:z.number(),
-    lock:z.boolean(), outcome:z.enum(["Perfect guard","Blocked","Hit","Ally retired"]).optional(),
-    guards:z.array(z.object({
-      key, shield:z.number(), source:guardOrigin, dest:z.enum(["hold","drop","soul","g"])
-    })).max(80)
-  }).optional(),
+  arrival: z.enum(["deck", "ride", "g", "hand"]).optional(),
+  transfer: z
+    .object({
+      from: z.enum(["hand", "deck", "check"]),
+      to: z.enum(["hand", "soul", "drop"]),
+      count: z.number().int().min(1).max(80),
+    })
+    .optional(),
+  combat: z
+    .object({
+      from: circle,
+      to: circle,
+      attack: z.number(),
+      defense: z.number(),
+      shield: z.number(),
+      lock: z.boolean(),
+      outcome: z
+        .enum(["Perfect guard", "Blocked", "Hit", "Ally retired"])
+        .optional(),
+      guards: z
+        .array(
+          z.object({
+            key,
+            shield: z.number(),
+            source: guardOrigin,
+            dest: z.enum(["hold", "drop", "soul", "g"]),
+          }),
+        )
+        .max(80),
+    })
+    .optional(),
 });
 function append(t: Table, events: PublicEvent[]) {
   if (!events.length) return;
@@ -128,6 +153,7 @@ export function begin(t: Table, now: number) {
   s.active = randomInt(2) as Seat;
   s.redrawSeat = 0;
   for (const p of s.players) {
+    p.roundTwo = true;
     for (let i = p.deck.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [p.deck[i], p.deck[j]] = [p.deck[j], p.deck[i]];
@@ -137,6 +163,7 @@ export function begin(t: Table, now: number) {
     p.field[1]!.id = p.history[0].id;
   }
   t.state = s;
+  t.progress = s.players.map(() => ({ calls: 0, blocks: 0, miracle: false }));
   t.at = now;
 }
 export function advance(t: Table, who: Seat, moves: Move[], now: number) {
@@ -179,7 +206,33 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
           }
         : command(state, m);
     const next = apply({ ...state, seed: randomInt(2 ** 32) }, play);
-    events.push(...publicEvents(state, next, play));
+    const committed = publicEvents(state, next, play);
+    events.push(...committed);
+    if (t.progress) {
+      for (const seat of [0, 1] as const) {
+        const before = state.players[seat],
+          after = next.players[seat];
+        t.progress[seat].calls += after.field.filter(
+          (unit, slot) =>
+            slot !== 1 && unit && !before.field.some((c) => c?.id === unit.id),
+        ).length;
+        if (
+          state.phase === "damage" &&
+          before.damage.length === 5 &&
+          committed.some((e) => e.seat === seat && e.healSlot !== undefined)
+        )
+          t.progress[seat].miracle = true;
+      }
+      for (const event of committed) {
+        const battle = event.combat;
+        if (
+          event.kind === "battle" &&
+          battle?.guards.length &&
+          (battle.outcome === "Perfect guard" || battle.outcome === "Blocked")
+        )
+          t.progress[other(event.seat)].blocks++;
+      }
+    }
     state = next;
   }
   append(t, events);

@@ -14,6 +14,7 @@ import {
 // Private local match record. Only view() may cross a future player boundary.
 type Setup = {
   timing?: 2;
+  roundTwo?: boolean;
   id: string;
   team: Team;
   seed: number;
@@ -30,6 +31,7 @@ export function newMatch(setup: Setup): Match {
       `This match requires another ruleset. Only ${rules.version} is supported.`,
     );
   const state = opening(setup.team, setup.seed, setup.lists);
+  if (setup.roundTwo) for (const p of state.players) p.roundTwo = true;
   if (setup.timing !== 2) state.legacyQueue = true;
   state.redrawSeat = 0;
   return { setup: { ...setup, format: rules.version }, events: [], state };

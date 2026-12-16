@@ -10,6 +10,7 @@ export function payment(s: State) {
       e.kind === "soul" ||
       (e.kind === "effect" && (e.mode === "flip" || e.mode === "vent"))
     ) ||
+    (e.kind==="effect" && e.review==="alephVent") ||
     e.remaining < 2
   )
     return;
