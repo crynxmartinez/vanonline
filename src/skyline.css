@@ -371,39 +371,75 @@
 }
 .hero {
   position: absolute;
-  top: 47%;
-  left: 70%;
+  top: 50%;
+  left: 71.5%;
   transform: translate(-50%, -50%);
   width: 64cqw;
   pointer-events: none;
 }
 .hero .seal {
   width: 100%;
-  opacity: 0.82;
-  transform: rotate(8deg);
+  opacity: 0.64;
+  mask-image: linear-gradient(black 60%, transparent 72%);
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% + 14cqw) 5% auto;
+  height: 6cqw;
+  background: radial-gradient(ellipse at top, #01091eed 20%, transparent 70%);
+  z-index: -1;
 }
 .fan {
   position: absolute;
-  inset: 50% auto auto 50%;
-  transform: rotate(12deg);
-  filter: drop-shadow(1cqw 2cqw 1cqw #001334ae);
+  inset: auto 0 calc(50% - 12.3cqw);
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  isolation: isolate;
+}
+/* The back row sits further up the plinth, behind the featured card. */
+.fan::before,
+.fan::after {
+  content: "";
+  position: absolute;
+  width: 52cqw;
+}
+.fan::before {
+  bottom: -1cqw;
+  height: 3.2cqw;
+  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
+  background:
+    radial-gradient(ellipse 23% 40% at 50% 66%, #000916 62%, transparent),
+    radial-gradient(ellipse 19% 38% at 18% 35%, #000916 50%, transparent),
+    radial-gradient(ellipse 19% 38% at 82% 35%, #000916 50%, transparent),
+    linear-gradient(90deg, #82eeff, #1564a5 7%, #09224e 28% 72%, #1564a5 93%, #82eeff);
+}
+.fan::after {
+  top: calc(100% + 1cqw - 1px);
+  height: 1.65cqw;
+  clip-path: polygon(0 0, 100% 0, 97% 74%, 71% 74%, 70% 100%, 30% 100%, 29% 74%, 3% 74%);
+  background:
+    linear-gradient(90deg, transparent 30%, #ffe198 31% 69%, transparent 70%) top / 100% 0.22cqw no-repeat,
+    linear-gradient(#c8ffff, #4ae6ff 0.16cqw, #0b5390 0.24cqw, #071a3c 30%, #020a1e 72%, #24649b 75%, #0a1f40);
 }
 .fan .face {
-  position: absolute;
-  width: 17cqw;
-  transform: translate(-51%, -54%) scale(1.16);
+  width: 18.6cqw;
   z-index: 2;
   box-shadow:
-    0 0 2cqw #38d7ff98,
-    0 0 0 0.2cqw #ccfdff;
+    0 0.35cqw 0.45cqw #02091c,
+    0 0 0 0.1cqw #fff4cb,
+    0 0 2.4cqw #53dcff85;
 }
-.fan .face:first-child {
-  transform: translate(-122%, -47%) rotate(-26deg) scale(0.95);
+.fan .face:is(:first-child, :last-child) {
+  width: 15.4cqw;
+  margin-bottom: 1.2cqw;
+  transform: perspective(52cqw) rotateY(-19deg);
+  box-shadow: 0 0.4cqw 0.55cqw #000919, 0 0 1.2cqw #49ceff66;
   z-index: 1;
 }
 .fan .face:last-child {
-  transform: translate(21%, -47%) rotate(25deg) scale(0.95);
-  z-index: 1;
+  transform: perspective(52cqw) rotateY(19deg);
 }
 .face {
   display: block;
@@ -813,19 +849,11 @@
   html:not(.still) .console {
     animation: enterHub 0.19s ease-out;
   }
-  html:not(.still) .hero .fan {
-    animation: floatFan 7s ease-in-out infinite alternate;
-  }
 }
 @keyframes enterHub {
   from {
     opacity: 0.6;
     transform: translateY(0.5cqw);
-  }
-}
-@keyframes floatFan {
-  to {
-    transform: translateY(-1cqw) rotate(9deg);
   }
 }
 .still * {
