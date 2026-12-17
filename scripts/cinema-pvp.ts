@@ -20,6 +20,7 @@ const web = await createServer({
   server: {
     host: "127.0.0.1",
     port: 5219,
+    hmr:false, watch:null,
     strictPort: true,
     proxy: { "/api/": { target: "http://127.0.0.1:5218", ws: true } },
   },
