@@ -12,7 +12,7 @@ import {
   type Move,
 } from "../src/game";
 import { phantomAct } from "../src/payment";
-import { automaticCheck } from "../src/match";
+import { automaticCheck, AutomaticRun } from "../src/match";
 import { checkDeck, type Deck } from "../src/workshop";
 import { teams, cards } from "../src/cards";
 import { publicEvents, type PublicEvent, type Row } from "../src/events";
@@ -246,6 +246,8 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
       }
     }
     state = next;
+    // A mandatory draw from a retirement can exhaust the deck mid-cost.
+    if (phantom && state.phase === "over") break;
   }
   append(t, events);
   if (!auto) t.time[who] -= Math.max(0, now - t.at);
@@ -280,10 +282,14 @@ export function wakeAt(t: Table) {
 export function tick(t: Table, now: number) {
   // Reconstruct elapsed checks at their scheduled instants. Reconnecting
   // after a suspended tab cannot restart the next decision clock.
+  const forced = new AutomaticRun();
   for (let due = wakeAt(t); due !== null && due <= now; due = wakeAt(t)) {
     const who = actor(t.state!),
       auto = automaticCheck(t.state!);
-    if (auto) advance(t, who, [auto], due);
+    if (auto) {
+      if (!forced.accept(t.state!,auto)) return;
+      advance(t, who, [auto], due);
+    }
     else {
       t.time[who] = 0;
       finish(t, who, "Time expired");

@@ -172,7 +172,10 @@ export class PhantomDraft {
     const events: { state: State; move: Move }[] = [];
     for (const move of moves) {
       events.push({ state, move });
-      if (!onlineMoves.has(s)) state = apply(state, move);
+      if (!onlineMoves.has(s)) {
+        state = apply(state, move);
+        if (state.phase === "over") break;
+      }
     }
     return { state, events };
   }

@@ -83,7 +83,10 @@ export function personaFeedback(
     now = after.players[seat];
   const id = old.field[1]?.id;
   const victim = before.phase === "damage" ? (impacted.get(before) ?? id) : id;
-  if (after.phase === "damage" && victim) impacted.set(after, victim);
+  // A snapshot can enter a different attacker's damage step directly.
+  // Never carry the previous defender's fracture across that boundary.
+  if (after.phase === "damage" && before.active === after.active && victim)
+    impacted.set(after, victim);
   const same = victim && victim === now.field[1]?.id;
   const check =
     before.phase === "damage" && before.attack?.to === 1

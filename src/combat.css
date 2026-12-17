@@ -303,3 +303,24 @@
 .reveal:has(.picture) .revealCard {
   filter: drop-shadow(0 0 0.5cqw #f7cc7588);
 }
+
+/* Keep the field readable during direct selection without rotating cards. */
+.arena.choosing:not([data-beat]):has(.unit.target,.payable,.discardHand)
+  .unit:not(.target,.attacking,.targeted,.boosting,.pick,:focus-visible) .physical {
+  filter: brightness(.72) saturate(.68);
+}
+.arena.choosing .unit.target.pick .physical,
+.arena.choosing .discardHand .pick {
+  outline: max(2px,.23cqw) solid #79ffcf;
+  outline-offset: 1px;
+}
+.arena.choosing .discardHand .pick > span:last-child::before { content: "✓ "; }
+.arena .unit strong.raisedPower { color: #96ffdc; }
+.arena .unit strong.lowerPower { color: #ffa392; }
+.arena .forecastText b { font-size: 1.42cqw; }
+.arena.choosing :is(.unit,.payable,.mini,.handCard):focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.arena[data-beat] .skillNote { visibility: hidden; }
+.arena[data-beat] [data-turning] { visibility: hidden; }

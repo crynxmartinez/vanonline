@@ -105,12 +105,27 @@ export class GuardDraft {
   }
 }
 
+// Bound only consecutive automatic operations. A real decision starts a new run.
+export class AutomaticRun {
+  private seen = new Set<string>();
+  reset() { this.seen.clear(); }
+  accept(s: State, move: Move) {
+    const key = JSON.stringify([s.turn,s.phase,s.active,s.attack?.drive,s.attack?.damage,
+      s.check?.id,s.secondary,s.effectDone,move.kind]);
+    if (this.seen.size >= 64 || this.seen.has(key)) return false;
+    this.seen.add(key);
+    return true;
+  }
+}
+
 export function automaticCheck(s: State) {
   if (s.steps.length) return;
   if (s.phase !== "drive" && s.phase !== "damage") return;
   const [next, alternative] = legal(s);
   if (alternative) return;
   if (next?.kind === "reveal" || next?.kind === "collect") return next;
+  // Once Power was assigned, Draw has no remaining ordering choice.
+  if (next?.kind === "drawTrigger" && s.secondary && s.check && info(s.check).trigger === "Draw") return next;
 }
 
 export function fieldChoice(moves: Move[], id: Seat, slot: number) {

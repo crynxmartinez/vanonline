@@ -109,13 +109,16 @@ export function comparison(s: State, f?: Focus): Comparison | undefined {
   )
     return last;
 }
+function assignableChecks(s: State) {
+  const spent = s.check && (s.secondary || !info(s.check).trigger || info(s.check).trigger === "Front");
+  return Math.max(0,(s.attack?.drive ?? 0) - (spent ? 1 : 0));
+}
 export function liveForecast(s: State, c: Comparison) {
   if (c.blocked) return "Perfect guard";
   if (c.attack === c.defense) return "Equal Power · Would hit";
   if (c.attack > c.defense) return "Would hit";
   // The current check counts in drive until collection, even after assignment.
-  const available = (s.attack?.drive ?? 0) -
-    (s.check && (s.secondary || !info(s.check).trigger || info(s.check).trigger === "Front") ? 1 : 0);
+  const available = assignableChecks(s);
   return available > 0 ? passCount(c.attack, c.defense, available)
     : ((c.defense - c.attack) * 1000).toLocaleString("en-US") + " short";
 }
@@ -151,7 +154,7 @@ export function score(
             "★" +
             c.critical +
             " · " +
-            s.attack!.drive +
+            assignableChecks(s) +
             " drive";
   const total = (side: "attack" | "defense") => {
     const atk = side === "attack",

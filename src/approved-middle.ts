@@ -1,3 +1,4 @@
+import { fieldActivation } from "./skill-events";
 import { drawEffect } from "./effect-draw";
 // BT03 and BT04 approved ACT/AUTO rules. Decisions carry only plain data.
 // A queue entry owns the entire payment and continuation, including any
@@ -1933,7 +1934,10 @@ function retired(s: State, id: Seat, i: number, c: Card, source?: Card) {
   }
   if (c.key === 4049 && source.id === v.id && named(v, "Blaster"))
     grant(v, 5, c, "Retired");
-  if (c.key === 4050 && mark(p, limit(c, 1, true))) draw(p);
+  if (c.key === 4050 && mark(p, limit(c, 1, true))) {
+    fieldActivation(s,c.id);
+    draw(p);
+  }
 }
 
 // Pure forecast used only before declaration. Once committed, these contributions

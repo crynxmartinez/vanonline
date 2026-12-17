@@ -11,7 +11,7 @@ import { recordCampaignWin, saveStars, applyRewards } from "./campaign";
 import { sourceOf } from "./timing";
 import { suggestGuards } from "./guard-help";
 import { compareBattle } from "./battle";
-import { payment, preparePayment, restorePayment } from "./payment";
+import { PhantomDraft, phantomAct, payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
@@ -120,7 +120,7 @@ import {
   type Slide,
 } from "./zones";
 import {
-  automaticCheck,
+  automaticCheck, AutomaticRun,
   fieldChoice,
   guardLabel,
   handGuardLabel,
@@ -142,6 +142,7 @@ function shieldInPlay(s: State, c: Card) {
 let strideDraft: StrideDraft | undefined;
 let guardDraft: GuardDraft | undefined;
 let discard: { draft: DiscardDraft; title: string; cost: Move } | undefined;
+let phantom: PhantomDraft | undefined;
 let skillDraft: SkillDraft | undefined;
 let skillMenu: SkillMove[] = [];
 let game: State | undefined,
@@ -214,6 +215,13 @@ function stepTarget(s: State, moves: Move[], id: Seat, i: number) {
   if (id !== (step.kind === "vortex" ? 1 : 0)) return;
   return moves.find((m) => m.kind === "pick" && m.value === i);
 }
+// Retiring an Ally can open a rescue window. Review one pick at a time
+// rather than submitting speculative targets beyond that decision.
+function reviewFieldPick(s: State) {
+  const step=s.steps[0];
+  return step?.kind==="effect" && (step.remaining>1 || (step.identity?.initial ?? 0)>1)
+    && ["retire","enemy","freeze","sacrifice"].includes(step.mode);
+}
 function paymentBadges(move: SkillMove) {
   const flip = move.payment.length ? mechanic("Flip", move.payment.length) : "";
   const vent =
@@ -229,10 +237,10 @@ function stepControls(s: State, moves: Move[]) {
     const batch = !train && payment(s);
     if (batch && batch.flip)
       return promptBar(
-        "Flip · " + paymentIds.length + " / " + batch.count,
+        "Choose damage · " + paymentIds.length + "/" + batch.count,
         stepTitle(step) + " · " + resourceCost(s, "Flip " + batch.count).changes,
         "<div>" +
-          (moves.some((m) => m.kind === "skip")
+          (paymentIds.length ? action("clearCost","Back","mini") : moves.some((m) => m.kind === "skip")
             ? action("skip", "Decline", "mini")
             : "") +
           (batch.count === paymentIds.length
@@ -240,19 +248,32 @@ function stepControls(s: State, moves: Move[]) {
             : "") +
           "</div>",
       );
+    const forcedRetire = step.approved?.op === "forceRetire";
+    const initial = forcedRetire ? step.remaining : Math.max(step.identity?.initial ?? 0, step.remaining);
+    const staged = reviewFieldPick(s) && selected.startsWith("unit:");
+    const progress = forcedRetire ? " · " + Math.min(step.remaining,moves.filter(m=>m.kind==="pick").length) + " left" : initial > 1 ? " · " + (initial - step.remaining + (staged?1:0)) + "/" + initial : "";
+    const instructions: Record<string,string> = {
+      flip: "Choose face-up damage", counter: "Choose face-down damage",
+      discard: "Choose a card to discard", return: "Choose a hand card", handSoul: "Choose a card for Soul",
+      circle: "Choose an Ally circle", handCall: "Choose a card to call",
+      retire: "Choose an Ally", sacrifice: "Choose an Ally",
+      freeze: "Choose an opposing Ally", enemy: "Choose an opposing Ally",
+      stand: "Choose a unit to Stand", bounce: "Choose an Ally to return",
+      grant: "Choose a highlighted unit",
+    };
+    const range = moves.some(m=>m.kind==="skip") && step.remaining>1;
+    const group = range && ["enemy","freeze","retire"].includes(step.mode)
+      ? "Choose up to " + step.remaining + (step.mode==="retire"?" Allies":" opposing Allies") : undefined;
     const hint =
       moves.length === 1 && moves[0].kind === "skip"
         ? "No eligible choice"
-        : step.mode === "flip" || step.mode === "counter"
-          ? "Tap highlighted damage"
-          : ["discard", "return", "handSoul", "handCall"].includes(step.mode)
-            ? "Tap a hand card"
-            : "Tap a highlighted Ally";
+        : (group ?? instructions[step.mode] ?? "Choose a highlighted card") + progress;
     return promptBar(
       hint,
-      stepTitle(step),
-      moves.some((m) => m.kind === "skip")
-        ? action("skip", moves.length === 1 ? "Continue" : "Decline", "mini")
+      esc(stepTitle(step)),
+      staged ? "<div>" + action("clearTarget","Back","mini") + action("applyTarget","Confirm","mini confirm") + "</div>"
+        : moves.some((m) => m.kind === "skip")
+        ? action("skip", moves.length === 1 ? "Continue" : initial > step.remaining ? "Done" : "Decline", "mini")
         : "",
     );
   }
@@ -394,6 +415,7 @@ function resetUI() {
   choices = [];
   skillMenu = [];
   skillDraft = undefined;
+  phantom = undefined;
   discard = undefined;
 }
 let folded = false;
@@ -468,11 +490,11 @@ function findMatch(decks: Deck[], selectedDeck: string, ranked = false) {
     const recover=!!online?.recovered||!sameMatch||!!(recent.length&&recent[0].seq!==lastSequence+1);
     burst=previous&&!recover ? recent : [];
     lastSequence=Math.max(seq,lastSequence);
-    if(base&&sameDecision(base,state)){
+    if(sameMatch&&base&&sameDecision(base,state)){
       if(!inSettings&&zone==="Fight log")render(previous!);
       return;
     }
-    staleDraft=!!(guardDraft||discard||selected||paymentIds.length)&&!!previous&&!online?.busy;
+    staleDraft=!!(guardDraft||phantom||discard||selected||paymentIds.length)&&!!previous&&!online?.busy;
     resetUI();
     guardDraft = undefined;
     redraw.clear();
@@ -518,6 +540,7 @@ let options = false,
 let pendingAttack: Extract<Move, { kind: "strike" }> | undefined;
 let resumeZone = "";
 function resetMatch() {
+  forcedRun.reset();
   silenceScene();
   waitingCheck=undefined;
   waitingResult=undefined;
@@ -780,6 +803,7 @@ function commit(
   storeSession();
   render(game, guardDraft?s:visualBase, m.kind === "reveal");
 }
+const forcedRun = new AutomaticRun();
 function pending(s: State, presented=false) {
   if (online) return;
   if (
@@ -796,6 +820,7 @@ function pending(s: State, presented=false) {
   )
     return;
   const automatic = automaticCheck(s);
+  if (!automatic) forcedRun.reset();
   if (
     s.phase === "over" ||
     (!automatic && actor(s) !== 1) ||
@@ -817,6 +842,10 @@ function pending(s: State, presented=false) {
         playback
       )
         return;
+      if (automatic && (!forcedRun.accept(s,automatic) || automaticCheck(s)?.kind!==automatic.kind)) {
+        receipt();
+        return;
+      }
       commit(
         s,
         automatic ??
@@ -1119,6 +1148,7 @@ function custom(key: string, s: State) {
     !preview &&
     !choices.length &&
     !discard &&
+    !phantom && !paymentIds.length &&
     !skillMenu.length &&
     !skillDraft &&
     !strideDraft &&
@@ -1168,7 +1198,7 @@ function resources(s: State, id: Seat, moves: Move[]) {
     n = p.damage.length;
   const heal = !id && moves.some((m) => m.kind === "heal");
   const paying =
-    !id && skillDraft && !skillDraft.needsTarget && skillDraft.cost > 0;
+    !id && (phantom?.route === 'flip' || (skillDraft && !skillDraft.needsTarget && skillDraft.cost > 0));
   const step = s.steps[0];
   const effectPay =
     !id &&
@@ -1188,7 +1218,7 @@ function resources(s: State, id: Seat, moves: Move[]) {
         stepTitle(step) + " · damage " + (i + 1),
       );
     if (d && (heal || (paying && d.up))) {
-      const on = skillDraft?.paid.includes(i);
+      const on = phantom?.resources.includes(d.id) || skillDraft?.paid.includes(i);
       return action(
         (heal ? "heal:" : "pay:") + i,
         d.up ? tile(d) : "",
@@ -1248,7 +1278,7 @@ function formation(
           ? "+" + number(interceptShield(p, u))
           : undefined;
       const pendingTarget = stepTarget(s, moves, id, i);
-      const target = skillDraft
+      const target = phantom ? !id && phantom.eligible('ally', i) : skillDraft
         ? skillDraft.accepts(id, i)
         : !!pendingTarget ||
           !!direct ||
@@ -1267,11 +1297,19 @@ function formation(
       const candidate = target && id !== s.active && focus?.preview && !combat;
       const label = u ? info(u).name : "empty";
       const role = i === 1 ? "Persona" : "Ally";
-      const focused = skillDraft?.side === id && skillDraft.target === i;
+      const focused = (pick && reviewFieldPick(s) && pendingTarget) || (skillDraft?.side === id && skillDraft.target === i) || (!id && u && phantom?.allies.includes(u.id));
+      const current = s.steps[0];
+      const operation = current?.kind === "effect" ? current.approved?.op : undefined;
+      const specific = current?.kind==="effect" && operation==="enemy"
+        ? current.key===3013 ? "Soul" : [3010,3026].includes(current.key) ? "Choose" : "Retire"
+        : operation ? ({
+        rest: "Rest", restEnemy: "Rest", forceRide: "Ride", allySoul: "Soul",
+        relocate: "Move", moveFront: "Move", moveBack: "Move", shift: "Move",
+      } as Record<string,string>)[operation] : undefined;
       const hint = target
-        ? pendingTarget
+        ? phantom ? 'Retire' : pendingTarget
           ? s.steps[0].kind === "effect"
-            ? ((
+            ? specific ?? ((
                 {
                   circle: u ? "Replace" : "Call",
                   material02: "Soul",
@@ -1316,10 +1354,11 @@ function formation(
               : i === 1 && p.mate && !p.heart
                 ? "LEGION"
                 : "");
+      const bonus = u && !intercept ? power(s,id,i) - info(u).power : 0;
       const area = action(
         `unit:${id}:${i}`,
         (u
-          ? `<span class="physical ${u.rest ? "rest" : ""}">${tile(u, "field")}</span><span class="unitName">${short(u)}</span><strong>${intercept ? shieldBadge(intercept) : number(power(s, id, i))}</strong>${active ? "<small>" + active + "</small>" : ""}<em>${i === 1 ? "P" : "A"}</em>`
+          ? `<span class="physical ${u.rest ? "rest" : ""}">${tile(u, "field")}</span><span class="unitName">${short(u)}</span><strong class="${bonus>0?"raisedPower":bonus<0?"lowerPower":""}">${intercept ? shieldBadge(intercept) : number(power(s, id, i))}</strong>${active ? "<small>" + active + "</small>" : ""}<em>${i === 1 ? "P" : "A"}</em>`
           : i === 1
             ? "P"
             : "A") +
@@ -1330,7 +1369,7 @@ function formation(
             : ""),
         `unit side${id} ${i === 1 ? "lead" : ""} ${pick || focused ? "pick" : ""} ${target ? "target" : ""} ${combat} ${candidate ? "candidate" : ""}`,
         pos(x, y),
-        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label}${critical >= 2 ? " Critical " + critical : ""} ${combat} ${hint}${intercept ? " " + intercept + " shield" : ""}`,
+        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label}${critical >= 2 ? " Critical " + critical : ""} ${combat} ${focused ? "Selected " : ""}${hint}${intercept ? " " + intercept + " shield" : ""}`,
       );
       return (
         area +
@@ -1367,6 +1406,14 @@ function hand(s: State, moves: Move[]) {
   if (strideDraft) return discardHand(s.players[0].hand, strideDraft);
   if (discard) return discardHand(s.players[0].hand, discard.draft);
   const h = s.players[0].hand;
+  if (phantom?.route === "copy") {
+    const draft = phantom;
+    return '<div class="handStrip discardHand">' + h.map((c,i) =>
+      draft.eligible("copy",i)
+        ? action("hand:" + c.id, tile(c) + "<span>" + short(c) + "</span>",
+          "handCard" + (draft.resources.includes(c.id) ? " pick" : ""))
+        : '<button disabled class="handCard">' + tile(c) + "</button>").join("") + "</div>";
+  }
   const step = s.steps[0];
   if (
     !actor(s) &&
@@ -1555,6 +1602,17 @@ const isExerciseMove = (m: Move) =>
     m.kind,
   );
 function controls(s: State, moves: Move[]) {
+  if (phantom) {
+    const d = phantom;
+    const flip = d.route === "flip";
+    if (!d.route) return promptBar("Flip 2 or discard a copy", "Phantom Blaster · Also retire 3 Allies",
+      "<div>" + action("phantom:flip","Flip 2","mini") + action("phantom:copy","Copy","mini") + action("close","Back","mini") + "</div>");
+    const cost = flip ? "Flip 2" : "Discard 1 copy";
+    const instruction = d.paid ? "Retire 3 Allies · " + d.allies.length + "/3"
+      : flip ? "Choose damage · " + d.resources.length + "/2" : "Choose a copy to discard";
+    return promptBar(instruction, cost + (d.paid ? " · +10K / ★ +1 this turn" : " · Retire 3 Allies"),
+      "<div>" + action("close","Back","mini") + (d.ready ? action("phantom:confirm","Pay & retire","mini confirm") : "") + "</div>");
+  }
   if (choices[0]?.kind === "strike") {
     const restriction = boostRestriction(s, choices[0].from);
     const buttons = pendingAttack
@@ -1601,7 +1659,7 @@ function controls(s: State, moves: Move[]) {
       (c) => c.id === discard!.draft.selected,
     );
     return promptBar(
-      chosen ? "Discard " + short(chosen) + "?" : "Tap a card to discard",
+      chosen ? "Discard " + short(chosen) + "?" : "Choose a card to discard",
       discard.title,
       `<div>${action("close", "Cancel", "mini")}${chosen ? action("confirmDiscard", "Confirm", "mini confirm") : ""}</div>`,
     );
@@ -1621,7 +1679,7 @@ function controls(s: State, moves: Move[]) {
       stand: mechanic("Stand") + " · Choose a unit",
       heal: "Tap damage to heal",
     };
-    const effects = actor(s) ? [] : [...new Set(legal(s).map((m) => m.kind))];
+    const effects = actor(s) || automaticCheck(s) ? [] : [...new Set(legal(s).map((m) => m.kind))];
     const buttons =
       effects.length > 1 || effects.includes("drawTrigger")
         ? "<div>" +
@@ -1636,7 +1694,7 @@ function controls(s: State, moves: Move[]) {
             .join("") +
           "</div>"
         : "";
-    hints.drawTrigger = "Draw a card";
+    hints.drawTrigger = "Draw 1";
     return promptBar(
       hints[moves[0]?.kind] ?? (s.check ? "Resolving…" : "Revealing…"),
       s.check ? label + " · " + short(s.check) : label,
@@ -2233,6 +2291,7 @@ function flipCheck(id: Seat, s: State, timing: ReturnType<typeof checkTiming>) {
   return flip;
 }
 function render(s: State, previous?: State, flipped = false, undo = false) {
+  if(undo) forcedRun.reset();
   silenceScene();
   // The server can collect damage while this client is still showing the
   // strike or turning the sixth card. Queue only the terminal paint. A
@@ -2282,7 +2341,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
   const frame = burst.find((e) => e.combat)?.combat;
   const mode=presentation();
   const reduced=mode==="Reduced Motion";
-  const playbackOptions={mode,offline:!online && !inReplayVideo,manual:data.prefs.stepEffects && !inReplayVideo,sound:cueSound,silence:silenceScene};
+  const playbackOptions={mode,skipped:()=>{ignoreClick=performance.now()+260},offline:!online && !inReplayVideo,manual:data.prefs.stepEffects && !inReplayVideo,sound:cueSound,silence:silenceScene};
   if (
     previous &&
     arena?.querySelector(".middle") &&
@@ -2312,10 +2371,14 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
       // A placement decision belongs to the new board. Keep it out of the DOM
       // until the card lands, and keep the live response window short.
       if (decision && arriving && s.steps.length)
-        for (const step of plan.steps) step.ms = Math.min(step.ms, 680);
+        {
+          const total = plan.steps.reduce((n, step)=>n+step.ms,0);
+          for (const step of plan.steps) step.ms *= Math.min(1, 680 / total);
+        }
       if (
         decision &&
         !arriving &&
+        !plan.steps.some(step=>step.kind==="sacrifice") &&
         (s.steps.length || s.check || (frame && !frame.outcome))
       ) {
         drawBoard(s, previous, flipped, undo);
@@ -2488,6 +2551,9 @@ function drawBoard(
       .catch((error) => console.error("Card animation failed", error))
       .finally(after);
   };
+  const focused = !previous && document.activeElement instanceof HTMLElement &&
+    root.contains(document.activeElement) ? document.activeElement.dataset.action : undefined;
+  const lastPrompt = !previous && root.querySelector(".actionBox.resolving")?.textContent;
   const handScroll = root.querySelector(".handStrip")?.scrollLeft ?? 0;
   clearTimeout(timer);
   const moves = actor(s) === 0 && !discard ? visibleMoves(s) : [],
@@ -2538,6 +2604,8 @@ function drawBoard(
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}
  ${!overlay ? panel(s) : ""}${zoneButtons(s)}${overlay}${aux}${powerPanel}${challenge !== undefined && !overlay && !zone ? challengeNotice() : ""}${abilityNotice(s, overlay)}</div>`;
   const board=root.querySelector<HTMLElement>(".arena")!;
+  const prompt=board.querySelector(".actionBox.resolving");
+  if (prompt && lastPrompt && prompt.textContent === lastPrompt) prompt.setAttribute("aria-live","off");
   if (previous && !undo && !guardDraft && previous.phase !== s.phase && s.phase !== "over") {
     const label = board.querySelector<HTMLElement>(".turn")!;
     label.setAttribute("role","status");
@@ -2547,6 +2615,10 @@ function drawBoard(
       {filter:"brightness(1)",translate:"0"},
     ], {duration:450/speed});
   }
+  if (!overlay && !zone && !playback && !actor(s) && (phantom || skillDraft || s.steps.length || s.check))
+    board.classList.add("choosing");
+  for(const item of board.querySelectorAll<HTMLElement>(".payable,.unit.target,.discardHand .handCard:not(:disabled)"))
+    item.setAttribute("aria-pressed",String(item.matches(".paid,.pick,.chosen")));
   mountGuards(board, s);
   mountPersona(board,s,undo?undefined:previous,speed,reduced);
   if(played?.shattered && !reduced && s.winner!==undefined)
@@ -2564,6 +2636,8 @@ function drawBoard(
   if (preview) board.querySelector<HTMLElement>('.readCard [data-action="close"]')?.focus({preventScroll:true});
   const strip = root.querySelector(".handStrip");
   if (strip) strip.scrollLeft = handScroll;
+  if (focused && !overlay && !preview && !powerPanel && !zone)
+    board.querySelector<HTMLElement>('[data-action="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});
   if (powerPanel) {
     for (const child of root.querySelectorAll<HTMLElement>(".arena > *"))
       child.inert = !child.matches(".breakdown,.dismissPower");
@@ -2611,6 +2685,10 @@ function beginSkill(s: State, options: SkillMove[]) {
   if (!options.length) return;
   const first = options[0];
   if (options.some((m) => m.effect !== first.effect)) skillMenu = options;
+  else if (!train && phantomAct(s, first)) {
+    phantom = new PhantomDraft(s,first);
+    selected = "";
+  }
   else if (first.effect === "cycle") beginDiscard(s, options);
   else if (targetSide(first) !== undefined || first.payment.length)
     skillDraft = new SkillDraft(options);
@@ -2661,6 +2739,12 @@ function interact(key: string, owner?: Seat) {
   if(key==="options"&&!playback&&!options)return openOptions(s);
   if(zone==="Fight log"&&type==="filterEvents"){turnOnly=!turnOnly;return render(s);}
   if(zone==="Fight log"&&type==="eventCard"){preview=sample(Number(value));return render(s);}
+  if ((key === "clearCost" || key === "close") && paymentIds.length && !options && !preview && !zone && !inspectingPower) {
+    paymentIds = [];
+    if (picker) picker.selected = undefined;
+    storeSession();
+    return render(s);
+  }
   if (extraInput(key, s)) return;
   if (inspectingPower) {
     const was = inspectingPower;
@@ -2730,6 +2814,19 @@ function interact(key: string, owner?: Seat) {
         ?.scrollIntoView({ block: "nearest" });
     return;
   }
+  if (phantom && !options && !preview && !zone && !["zone","buff","effectCard"].includes(type)) {
+    if (key === "close") {
+      if (phantom.route && phantom.routes.length > 1) phantom = new PhantomDraft(s, legal(s).find(m=>phantomAct(s,m))!);
+      else resetUI();
+    } else if (type==="phantom" && (value==="flip" || value==="copy")) phantom.choose(value);
+    else if (key==="phantom:confirm") {
+      const batch = phantom.prepare(s);
+      if(batch) return commit(s,batch.events[0].move,true,batch);
+    } else if (type==="pay") phantom.toggle("flip",+value);
+    else if (type==="hand") phantom.toggle("copy",s.players[0].hand.findIndex(c=>c.id===value));
+    else if (type==="unit" && value==="0") phantom.toggle("ally",+index);
+    return render(s);
+  }
   if (custom(key, s)) return;
   const moves = visibleMoves(s);
   if (type === "close") {
@@ -2746,7 +2843,7 @@ function interact(key: string, owner?: Seat) {
   } else if (type === "zone") {
     zoneOwner = owner ?? (isSlide(zone) && isSlide(value) ? zoneOwner : 0);
     zone = zone === value ? "" : value;
-    if (!skillDraft && zone !== "Fight log" && choices[0]?.kind !== "strike")
+    if (!skillDraft && !reviewFieldPick(s) && zone !== "Fight log" && choices[0]?.kind !== "strike")
       selected = "";
   } else if (type === "owner" && isSlide(zone)) {
     const next = value === "1" ? 1 : 0;
@@ -2861,7 +2958,14 @@ function interact(key: string, owner?: Seat) {
         );
       if (type === "unit") {
         const step = stepTarget(s, moves, +value as Seat, +index);
-        if (step) return commit(s, step);
+        if (step && reviewFieldPick(s)) selected = selected===key ? "" : key;
+        else if (step) return commit(s, step);
+      }
+      if (type==="clearTarget") selected="";
+      if (type==="applyTarget" && reviewFieldPick(s) && selected.startsWith("unit:")) {
+        const [,side,slot]=selected.split(":");
+        const move=stepTarget(s,moves,+side as Seat,+slot);
+        if(move) return commit(s,move);
       }
       return render(s);
     }
@@ -2883,7 +2987,7 @@ function interact(key: string, owner?: Seat) {
     }
     if (skillDraft) {
       if (type === "unit" && skillDraft.accepts(+value as Seat, +index))
-        skillDraft.target = +index;
+        skillDraft.target = skillDraft.target === +index ? undefined : +index;
       if (type === "pay") skillDraft.togglePayment(+value);
       if (type === "confirmSkill" && skillDraft.confirmed)
         return commit(s, skillDraft.confirmed);
@@ -3023,8 +3127,14 @@ root.addEventListener("click", (event) => {
   if (!button) return;
   const { action: id, owner } = button.dataset;
   if (id) {
+    if (event.detail>1 && game === committedBoard && performance.now()<commitUntil &&
+      !/^(options|zone|inspectMode|buff|power|close)/.test(id)) return;
     const previous = game;
     interact(id, owner === "1" ? 1 : owner === "0" ? 0 : undefined);
+    if (game && previous !== game) {
+      committedBoard=game;
+      commitUntil=performance.now()+310;
+    }
     if (run && game === previous && !options && actor(game!) === 0)
       storeSession();
   }
@@ -3200,6 +3310,8 @@ function abilityNotice(s: State, overlay: string) {
     ["flip", "counter"].includes(step.mode)
   )
     return "";
+  // The decision footer already carries the source, instruction and count.
+  if (s.steps.length === 1) return "";
   const src = step.identity?.card ?? step.source ?? step.sequence?.card;
   const count = step.identity?.initial ?? step.remaining;
   return (
@@ -3210,8 +3322,7 @@ function abilityNotice(s: State, overlay: string) {
     " · " +
     esc(step.mode) +
     "</b><br>" +
-    esc(stepTitle(step)) +
-    "<br>" +
+    "Step " +
     Math.max(1, count - step.remaining + 1) +
     " / " +
     count +
@@ -3537,8 +3648,9 @@ function feedback(old: State, s: State) {
     }
   });
 }
-bindDrags(root,()=>game&&!cancelScene&&!options&&!playback&&!zone&&!preview&&!discard&&!skillDraft&&!strideDraft&&!game.steps.length&&!actor(game)&&!root.querySelector(".shade")?game:undefined,
+bindDrags(root,()=>game&&!cancelScene&&!options&&!playback&&!zone&&!preview&&!discard&&!phantom&&!skillDraft&&!strideDraft&&!game.steps.length&&!actor(game)&&!root.querySelector(".shade")?game:undefined,
  key=>{if(key.startsWith("hand:"))selected="";interact(key);},()=>{ignoreClick=performance.now()+180;});
+let committedBoard: State | undefined, commitUntil=0;
 let hold = 0,
   ignoreClick = 0;
 root.addEventListener("pointerdown",()=>{

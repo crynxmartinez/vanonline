@@ -16,6 +16,15 @@ export type SkillCue = {
 const identity = (step?: Step) =>
   step && "identity" in step ? step.identity : undefined;
 
+// Synchronous AUTO effects with no pending choice or modifier still have a
+// public field source. Keep these facts local to the current transition.
+const immediateField = new WeakMap<State, Set<string>>();
+export function fieldActivation(state:State,id:string) {
+  const ids = immediateField.get(state) ?? new Set<string>();
+  ids.add(id);
+  immediateField.set(state,ids);
+}
+
 export function recordSkills(
   before: State,
   s: State,
@@ -76,6 +85,8 @@ export function recordSkills(
   )
     mark(s.players[s.active].field[1]?.id);
   for (const id of immediate) if (id !== previous?.card.id) mark(id);
+  for (const id of immediateField.get(s) ?? []) mark(id);
+  immediateField.delete(s);
 
   // Power grants can resolve instantly without a choice window. Use the
   // granting card's physical id, never the recipient or a matching copy.

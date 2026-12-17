@@ -457,8 +457,10 @@ export function preparePresentation(
   };
   let featured = false;
   let special = false;
-  function sources() {
-    if (continuation && long) {
+  const wholePayment = !frame && !continuation && changed("cost") &&
+    cues.some(c => c.key === 4001 && c.kind === "ACT" && c.slot === 1);
+  function sources(retired = false) {
+    if (!retired && continuation && long) {
       const sourceId =
         continuation.identity?.card.id ??
         continuation.sequence?.card.id ??
@@ -508,6 +510,7 @@ export function preparePresentation(
       }
     }
     for (const c of cues) {
+      if ((wholePayment && !!c.departed) !== retired) continue;
       const prior = before.players[c.seat].field[c.slot];
       if (
         c.slot >= 0 &&
@@ -534,7 +537,7 @@ export function preparePresentation(
         featured = true;
         special = true;
       }
-      const onSource = () => unit(c.seat, c.slot)?.querySelector(".physical");
+      const onSource = () => retired ? undefined : unit(c.seat, c.slot)?.querySelector(".physical");
       if (hero) {
         step("focus", 250, () => {
           subject(c.key);
@@ -579,7 +582,9 @@ export function preparePresentation(
               : info({ key: c.key }).skills.filter(
                   (sk) => sk.timing === c.kind,
                 );
-          const summary = skills.length === 1 ? skills[0].target : "";
+          const summary = c.key===4001 && c.kind==="ACT" ? "Retire 3 Allies"
+            : c.key===4050 && c.kind==="AUTO" ? "Draw 1"
+            : skills.length === 1 ? skills[0].target : "";
           tag(
             title,
             "effectSummary",
@@ -836,6 +841,29 @@ export function preparePresentation(
       ], { duration: ms, fill: "forwards" });
     });
   }
+  function paidRetirements() {
+    // A confirmed whole payment arrives as one revision. Flights are owned
+    // here so the generic board repaint cannot play them again after Power.
+    const source = cues.find(c => c.key === 4001 && c.kind === "ACT" && c.slot === 1);
+    if (!source || frame || continuation || !changed("cost")) return;
+    const allies = travel.filter(m => m.from.seat === source.seat &&
+      m.from.zone === "field" && m.from.index !== 1 && m.to.zone === "drop" &&
+      !played.owned.has(m.id)).sort((a,b)=>a.to.index-b.to.index);
+    if (!allies.length) return;
+    for (const m of allies) played.owned.add(m.id);
+    step("sacrifice", long ? 780 : 420, ms => {
+      status("Retire " + allies.length + (allies.length===1 ? " Ally" : " Allies") + " → Drop");
+      for (const [i,m] of allies.entries()) {
+        const el = unit(source.seat,m.from.index);
+        el?.classList.add("spotlit");
+        if (reduced) { el?.classList.add("spentGuard"); continue; }
+        const delay=Math.min(i*90/speed,ms*.38);
+        fly(arena,m,anchor(arena,m.from,m.id),anchor(arena,m.to,m.id),delay,tile)
+          .effect?.updateTiming({duration:ms-delay});
+        el?.classList.add("spentGuard");
+      }
+    });
+  }
   function costs() {
     const paid = events.filter((e) => e.kind === "cost");
     if (!paid.length) return;
@@ -847,22 +875,37 @@ export function preparePresentation(
           (m.from.zone === "soul" || m.from.zone === "hand")),
     );
     const payment = motions.filter((m) => !played.owned.has(m.id));
-    if (!reduced) for (const m of payment) played.owned.add(m.id);
+    for (const m of payment) played.owned.add(m.id);
     step("cost", long ? 600 : 250, (ms) => {
-      status(paid.map((e) => e.text).join(" · "));
-      if (reduced) return;
+      const flips = payment.filter(m=>m.kind==="flip" && m.to.hidden);
+      status(flips.length > 1 && flips.length === paid.length && paid.every(e=>e.seat===paid[0].seat)
+        ? "Flip " + flips.length : paid.map((e) => e.text).join(" · "));
+      for (const seat of [0,1] as const) {
+        const paidDamage=payment.filter(m=>m.kind==="flip" && m.from.seat===seat);
+        if (!paidDamage.length) continue;
+        const total=arena.querySelector(".damage.side"+seat+" strong span");
+        if(total) total.textContent="↑ "+after.players[seat].damage.filter(c=>c.up).length;
+      }
       for (const m of payment) {
         const from = anchor(arena, m.from, m.id),
           to = anchor(arena, m.to, m.id);
+        if (m.kind==="flip" && from.node) {
+          from.node.classList.remove("paid","payable");
+          from.node.classList.toggle("back",m.to.hidden);
+          from.node.innerHTML=m.to.hidden || !m.face ? "" : tile(m.face);
+          if (!reduced) from.node.dataset.turning = "";
+        }
+        if(reduced) continue;
         const delay = long
           ? Math.min((payment.indexOf(m) * 90) / speed, ms * 0.45)
           : 0;
         const anim = fly(arena, m, from, to, delay, tile);
         anim.effect?.updateTiming({ duration: ms - delay });
-        if (
-          m.from.zone === "damage" ||
-          (m.from.zone === "hand" && !m.from.seat)
-        )
+        if (m.kind === "flip") {
+          const flight = (anim.effect as KeyframeEffect).target;
+          flight?.setAttribute("data-transient","");
+        }
+        if (m.from.zone === "hand" && !m.from.seat)
           from.node?.classList.add("inTransit");
       }
     });
@@ -1291,6 +1334,10 @@ export function preparePresentation(
               if (personaHit && target) {
                 target.classList.remove("shielded");
                 scatterGlass(target, ms);
+                if (barrier && guards.length) motion(barrier, [
+                  {scale:"1",opacity:1},{scale:".88",opacity:.9,offset:.2},
+                  {scale:"1.28",opacity:0},
+                ],ms,"forwards");
                 break;
               }
               const reaction = tag(
@@ -1421,7 +1468,18 @@ export function preparePresentation(
         );
         el.dataset.transient = "";
         at(el, x.seat, x.from);
-        if (x.expire) motion(el, [{ opacity: 1 }, { opacity: 0.3 }], ms);
+        const affected = unit(x.seat,x.from);
+        affected?.classList.add("spotlit");
+        if (x.expire) {
+          const value = affected?.querySelector("strong");
+          const id = before.players[x.seat].field[x.from]?.id;
+          const slot = after.players[x.seat].field.findIndex(c=>c?.id===id);
+          if (value && slot >= 0) {
+            value.textContent=number(power(after,x.seat,slot));
+            value.classList.remove("raisedPower","lowerPower");
+          }
+          motion(el, [{ opacity: 1 }, { opacity: 0.3 }], ms);
+        }
         const action = before.steps[0];
         if (x.stand && action?.kind === "effect" && action.key === 8) {
           const surge = tag(arena, "signatureStage surge");
@@ -1446,6 +1504,8 @@ export function preparePresentation(
   // cannot generate two hand-to-Drop flights for the same card.
   const rest = steps.splice(costIndex);
   costs();
+  paidRetirements();
+  if (wholePayment) sources(true);
   ride();
   calls();
   steps.push(...rest);
@@ -1539,6 +1599,7 @@ export type PlaybackOptions = {
   manual?: boolean;
   sound?: (cue: string) => void;
   silence?: () => void;
+  skipped?: () => void;
 };
 const descriptions: Record<string, string> = {
   declare: "Attacker rests. Boost adds to attack only.",
@@ -1553,6 +1614,7 @@ const descriptions: Record<string, string> = {
   cleanup: "Move resolved guardians",
   source: "Skill activated",
   cost: "Resources changed",
+  sacrifice: "Retire Allies as the cost",
   power: "Apply Power changes",
   status: "Update effects",
   energy: "Resolve skill",
@@ -1577,16 +1639,11 @@ export function playSteps(
     holding = 0;
   const learning = opts.mode === "Learning",
     manual = learning && opts.manual && opts.offline;
-  const queue = steps.filter((s) =>
-    ["source", "cost", "power", "ride", "call", "status"].includes(s.kind),
-  );
-  const rail = queue.length > 1 ? tag(arena, "resolutionList") : null;
+
   const helper = learning ? tag(arena, "learnBeat") : null;
   const button = opts.offline ? document.createElement("button") : null;
   // Confirm and Skip share the same corner on phones.
-  const skipAfter = steps.some((s) => s.kind === "lock")
-    ? performance.now() + 380
-    : 0;
+  const skipAfter = performance.now() + (steps.some(s => s.kind === "lock") ? 380 : 240);
   if (button) {
     button.type = "button";
     button.className = "sceneNext";
@@ -1622,6 +1679,7 @@ export function playSteps(
       }
       if (!manual) {
         if (performance.now() < skipAfter) return;
+        opts.skipped?.();
         return stop();
       }
       clearTimeout(timer);
@@ -1645,7 +1703,6 @@ export function playSteps(
     document.removeEventListener("visibilitychange", hidden);
     clearTimeout(holding);
     button?.remove();
-    rail?.remove();
     helper?.remove();
     opts.silence?.();
     if (arena.isConnected)
@@ -1663,6 +1720,10 @@ export function playSteps(
       arena
         .querySelectorAll("[data-transient],.beatBanner")
         .forEach((n) => n.remove());
+      if (["cost","sacrifice","power","source","status","call","ride"].includes(step.kind)) {
+        for (const el of arena.querySelectorAll(".unit.spotlit")) el.classList.remove("spotlit");
+      }
+      for(const card of arena.querySelectorAll("[data-turning]")) card.removeAttribute("data-turning");
       arena.dataset.beat = step.kind;
       const duration = fast
         ? Math.max(
@@ -1674,22 +1735,7 @@ export function playSteps(
       if (helper)
         helper.textContent =
           descriptions[step.kind] ?? "Watch the highlighted card";
-      if (rail) {
-        rail.replaceChildren();
-        const first = queue.findIndex((x) => steps.indexOf(x) >= index - 1);
-        const start = Math.max(0, (first < 0 ? queue.length : first) - 1);
-        for (const item of queue.slice(start, start + 3)) {
-          const now = item === step,
-            past = steps.indexOf(item) < index - 1;
-          tag(
-            rail,
-            now ? "current" : past ? "past" : "pending",
-            (now ? "▶ " : past ? "✓ " : "○ ") +
-              (descriptions[item.kind] ?? item.kind),
-          );
-        }
-        rail.hidden = first < 0;
-      }
+
       if (!fast)
         opts.sound?.(
           step.kind === "reaction" ||

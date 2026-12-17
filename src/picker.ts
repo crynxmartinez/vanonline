@@ -176,6 +176,7 @@ export class CardPicker {
      : "<div>No eligible cards.</div>")
  }</div>
  <div class="pickBottom">${legal(s).some((m) => m.kind === "skip") ? `<button class="key" data-action="skip">${step.kind === "effect" && step.mode === "vent" ? "Decline" : step.kind === "effect" && step.sequence ? "Done" : step.kind === "effect" && step.mode === "drop02" ? "Finish" : step.kind === "effect" && step.key === 2021 ? "Finish &amp; shuffle" : "Take none &amp; shuffle"}</button>` : ""}
+ ${this.batch && this.staged.length ? '<button class="key" data-action="clearCost">Back</button>' : ""}
  <span aria-live="polite">${this.batch ? this.staged.length + " / " + this.batch.count + " selected" : selected ? "✓ " + esc(info(selected.card).name) : "Select a card"}</span>
  ${selected && filtered.length && !filtered.includes(selected) ? clear : ""}
  <button class="key" data-action="gallery:detail" ${!selected ? "disabled" : ""}>Details</button>
