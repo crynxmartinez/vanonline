@@ -13,7 +13,7 @@ export const bossButton = (key: number) =>
   bossKeys.has(key) ? btn("buildBoss:" + key, "Build Around", true) : "";
 export function bossPicker() {
   return (
-    `<section class="bossLab"><p>Select a Persona to start a new draft. Other Grade 3s remain available in the editor.</p>` +
+    `<div class="bossLab"><p>Select a Persona to start a new draft. Other Grade 3s remain available in the editor.</p>` +
     [...new Set([...bossKeys].map((k) => cards[k].nation))]
       .map(
         (n) =>
@@ -26,7 +26,7 @@ export function bossPicker() {
             .join("")}</details>`,
       )
       .join("") +
-    "</section>"
+    "</div>"
   );
 }
 export function resourcePanel(d: Deck) {
@@ -42,10 +42,10 @@ export function guide(d: Deck) {
     c = cards[b];
   const rows = partners(d),
     plan = bossPlan(b);
-  return `<section class="bossLab"><h3>${esc(c.name)}</h3>
+  return `<div class="bossLab"><div class="bossHero">${portrait(b)}<div><h3>${esc(c.name)}</h3>
  ${chainFor(b) ? btn("viewChain", "Complete Ride Chain") : ""} ${btn("packagePreview", "Preview full list", true)} ${btn("inspect:" + b, "Read skills")}
  ${plan ? `<p>${esc([plan.setup, plan.ride, plan.resources, plan.targets, plan.finish].join(" "))}</p>` : ""}
- ${resourcePanel(d)}
+ </div></div>${resourcePanel(d)}
  <details><summary>Strategy · ${esc(c.clan)}</summary>${c.skills.map((a) => "<p>" + esc(a.text) + "</p>").join("")}</details>
  <p>Suggestions by effect and copies missing. Review costs before adding.</p>
  ${[...new Set(rows.map((r) => r.group))]
@@ -60,7 +60,7 @@ export function guide(d: Deck) {
          })
          .join("")}</details>`,
    )
-   .join("")}</section>`;
+   .join("")}</div>`;
 }
 export function packagePreview(d: Deck) {
   const { next, warning } = fillPackage(d);
@@ -74,8 +74,8 @@ import { chainPreview } from "./boss-workshop";
 export function chainPanel(d: Deck) {
   const plan = chainPreview(d, true),
     empty = chainPreview(d);
-  return `<section class="bossLab"><p>Review your Ride slots. Fill empty keeps all custom choices. Replace applies all four links.</p>
- ${plan.steps
+  return `<div class="bossLab"><p>Review your Ride slots. Fill empty keeps all custom choices. Replace applies all four links.</p>
+ <div class="bossLinks">${plan.steps
    .map(
      (
        { key, current, status, reason },
@@ -86,7 +86,7 @@ export function chainPanel(d: Deck) {
  <details><summary>Link effects</summary>${cards[key].skills.map((s) => "<p>" + esc(s.text) + "</p>").join("")}</details></span></div>`,
    )
    .join("")}
- <p>${plan.copy ? "Main has a boss copy." : "No spare boss in Main. Add one to enable its discard option."} The copy must be in hand when paying.</p>
+ </div><p>${plan.copy ? "Main has a boss copy." : "No spare boss in Main. Add one to enable its discard option."} The copy must be in hand when paying.</p>
  ${empty.change && !empty.blocked ? btn("fillChain", "Fill empty", true) : ""}
- ${plan.change && !plan.blocked ? btn("replaceChain", "Apply reviewed replacements") : ""}</section>`;
+ ${plan.change && !plan.blocked ? btn("replaceChain", "Apply reviewed replacements") : ""}</div>`;
 }

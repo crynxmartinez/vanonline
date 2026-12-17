@@ -38,18 +38,20 @@ import {
   relatedCards,
   toggleFavorite,
 } from "./lab";
+import {performanceRows} from "./match-report";
+import {versionOf} from "./deck-version";
 import { HandLab } from "./lab-hand";
 import { mountRecommendations } from "./recommendations-ui";
 import {
   compareDecks,
   downloadList,
   importList,
-  listCode,
+  shareCode,
   revisions,
   snapshot,
 } from "./lab-lists";
 
-import {chainPanel,bossPicker,guide,bossButton,packagePreview} from "./boss-ui";
+import {resourcePanel,chainPanel,bossPicker,guide,bossButton,packagePreview} from "./boss-ui";
 import {bossKeys} from "./eligibility";
 import {chainPreview,startBoss,fillPackage} from "./boss-workshop";
 const button = (
@@ -248,7 +250,7 @@ export class Studio {
         d.name,
         d.nation,
         button("duplicate", "Duplicate") +
-          button("exportList", "Export", "", !!issues.length) +
+          button("exportList", "Share", "", !!issues.length) +
           (custom ? button("manage:" + d.id, "Manage") : ""),
       ) +
       `<div class="bodyGrid"><div class="deckPreview" data-scroll="preview">${[
@@ -452,13 +454,13 @@ export class Studio {
         );
       case "Revisions":
         return (
-          `<p>Up to 20 snapshots on this device, including previous versions on save.</p>` +
+          `<p>Up to 20 snapshots on this device, including previous versions on save.</p><label>Version label <input id="versionLabel" maxlength="48" placeholder="Before changing triggers"></label>` +
           button("snapshot", "Save revision", "cta") +
           this.snapshots
-            .map(({ stamp, deck }, i) =>
+            .map(({ stamp, deck, label }, i) =>
               button(
                 "compareRevision:" + i,
-                esc(deck.name) + " · " + new Date(stamp).toLocaleString(),
+                esc(label||deck.name) + " · " + new Date(stamp).toLocaleString(),
               ),
             )
             .join("") +
@@ -471,6 +473,9 @@ export class Studio {
       case "Compare":
         return (
           compareDecks(d, this.compare!) +
+          [d,this.compare!].map((row,i)=>'<details><summary>'+(i?"Comparison":"Current")+' · '+esc(row.name)+'</summary>'+resourcePanel(row)+performanceRows(this.data,versionOf(row)).map(t=>'<p>'+esc(t)+'</p>').join("")+'</details>').join("")+
+          '<p>Test Hand compares saved versions with identical seeds.</p>'+
+          button("branchList","Branch comparison as copy") +
           (this.snapshots.some((x) => x.deck === this.compare) && this.editing
             ? button("restoreRevision", "Load revision in editor", "cta")
             : "") +
@@ -478,20 +483,20 @@ export class Studio {
         );
       case "Export deck":
         return (
-          `<p>Share this list code or download JSON. Both omit your notes, folder and favorites.</p><textarea id="labCode" readonly aria-label="List code">${esc(listCode(d))}</textarea>` +
+          `<p>Share this list code or download JSON. Both omit your notes, folder and favorites.</p><textarea id="labCode" readonly aria-label="List code">${esc(shareCode(d))}</textarea>` +
           button("copyList", "Copy code", "cta") +
           button("downloadList", "Download JSON")
         );
       case "Import deck":
         return (
-          `<label>Open JSON<input id="labFile" type="file" accept=".json,application/json"></label><textarea id="labInput" maxlength="16384" aria-label="List code or JSON" placeholder="Paste a VO1 list code or deck JSON">${esc(this.importText)}</textarea>` +
+          `<label>Open JSON<input id="labFile" type="file" accept=".json,application/json"></label><textarea id="labInput" maxlength="16384" aria-label="List code or JSON" placeholder="Paste a VO2 or VO1 list code or deck JSON">${esc(this.importText)}</textarea>` +
           button("previewImport", "Preview import", "cta")
         );
       case "Preview import":
         return (
-          "<p>A new deck will be created. No deck will be replaced.</p>" +
+          "<p>A new draft will open. Save it to keep it in My decks. No deck will be replaced.</p>" +
           compareDecks(undefined, this.pendingImport!) +
-          button("acceptImport", "Import as new deck", "cta") +
+          button("acceptImport", "Open new draft", "cta") +
           button("importAgain", "Edit code")
         );
       case "New deck":
@@ -529,7 +534,7 @@ export class Studio {
           button("rename", "Rename") +
           button("organize", "Notes & folder ★") +
           button("revisions", "Revisions & compare") +
-          button("exportList", "Export", "", !!problem(d)) +
+          button("exportList", "Share", "", !!problem(d)) +
           button("cover", "Change cover", "", !keys(d).length) +
           (this.editing
             ? button("saveAs", "Save as copy") +
@@ -1076,7 +1081,7 @@ export class Studio {
         }
         case "snapshot":
         case "revisions":
-          if (op === "snapshot") snapshot(d!);
+          if (op === "snapshot") snapshot(d!,this.root.querySelector<HTMLInputElement>("#versionLabel")?.value);
           this.snapshots = revisions(d!.id);
           this.modal = "Revisions";
           break;
@@ -1086,8 +1091,15 @@ export class Studio {
             op === "compareDeck" ? list(v) : this.snapshots[k].deck;
           this.modal = "Compare";
           break;
+        case "branchList":
+          if(!this.compare)throw Error("Select a version first.");
+          if(this.persist({decks:[...this.data.decks,copy(this.compare)]})){
+            this.notice="Copy saved in My decks. Current list unchanged.";
+          }
+          break;
         case "restoreRevision":
           if (this.editing && this.compare?.id === this.editing.id) {
+            snapshot(this.editing,"Before restore");
             this.replace(structuredClone(this.compare));
             this.section("Main");
           }
@@ -1132,10 +1144,8 @@ export class Studio {
           )
             throw Error("Preview the deck again.");
           const imported = this.pendingImport;
-          if (this.put(imported)) {
-            this.pendingImport = undefined;
-            this.edit(imported);
-          } else this.modal = oldModal;
+          this.edit(imported,true);
+          this.pendingImport = undefined;
           break;
         }
         case "cancel":

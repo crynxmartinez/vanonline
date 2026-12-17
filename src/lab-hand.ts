@@ -118,7 +118,7 @@ export class HandLab {
     try {
       if (typeof localStorage !== "undefined") {
         const history = revisions(deck.id).filter(r => !problem(r.deck)).map(r => ({
-          deck: r.deck, label: r.deck.name + " · " + new Date(r.stamp).toLocaleString(),
+          deck: r.deck, label: (r.label||r.deck.name) + " · " + new Date(r.stamp).toLocaleString(),
         }));
         this.versions.unshift(...history);
       }

@@ -807,3 +807,18 @@
     flex-wrap: wrap;
   }
 }
+
+.veil section:has(.bossLab) {
+  width:min(92%, 86cqw);
+  padding:1.2cqw 2cqw;
+  overflow:auto;
+}
+.bossLab {text-align:left; line-height:1.3; font-size:clamp(14px,1.8cqw,24px)}
+.bossLab p { margin:.55em 0 }
+.bossHero { display:flex; gap:1.4em; align-items:center; padding:1em; background:linear-gradient(120deg,#07142d,#0d3159); border:1px solid #265277 }
+.bossHero h3 { color:var(--gold);font-size:1.5em;margin:0 }
+.bossHero > span { position:relative;flex:0 0 7em; height:9.5em;overflow:hidden;border-radius:.42em }
+.bossHero img {width:100%;height:100%;object-fit:cover}
+.bossLinks {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.6em}
+.bossLab .key {margin:.25em .35em .25em 0}
+.bossLab summary:focus-visible {outline:2px solid var(--ice)}

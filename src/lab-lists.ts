@@ -22,23 +22,43 @@ export function listCode(d: Deck) {
       .replace(/=+$/, "")
   );
 }
+// VO2 uses a compact tuple and a fixed field allowlist. VO1 and JSON stay readable.
+export function shareCode(d: Deck) {
+  checkDeck(d);
+  const bytes = new TextEncoder().encode(
+    JSON.stringify([d.name, d.nation, d.ride, d.units, d.g]),
+  );
+  return (
+    "VO2." +
+    btoa(String.fromCharCode(...bytes))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replace(/=+$/, "")
+  );
+}
 function decode(input: string): unknown {
   if (!input || input.length > maxLength)
     throw Error("Paste a list code or JSON file up to 16 KB.");
-  if (/^VO\d+\./.test(input) && !input.startsWith(prefix))
+  const compact = input.startsWith("VO2.");
+  if (/^VO\d+\./.test(input) && !input.startsWith(prefix) && !compact)
     throw Error("Incompatible list code version.");
   try {
-    if (!input.startsWith(prefix)) return JSON.parse(input);
+    if (!compact && !input.startsWith(prefix)) return JSON.parse(input);
+    if (compact && !/^VO2\.[A-Za-z0-9_-]+$/.test(input)) throw Error();
     const bytes = atob(
       input.slice(prefix.length).replaceAll("-", "+").replaceAll("_", "/"),
     );
-    return JSON.parse(
+    const decoded = JSON.parse(
       new TextDecoder("utf-8", { fatal: true }).decode(
         Uint8Array.from(bytes, (c) => c.charCodeAt(0)),
       ),
     );
+    if (!compact) return decoded;
+    if (!Array.isArray(decoded) || decoded.length !== 5) throw Error();
+    const [name, nation, ride, units, g] = decoded;
+    return { format, name, nation, ride, units, g };
   } catch {
-    throw Error("Unreadable deck. Check the complete VO1 code or JSON.");
+    throw Error("Unreadable deck. Check the complete VO2 or VO1 code or JSON.");
   }
 }
 function validKey(k: unknown): k is number {
@@ -100,6 +120,7 @@ function restoreDeck(value: unknown, id: string, draft: boolean): Deck {
   return result;
 }
 export function importList(input: string, id: string) {
+  if (input.length > maxLength) throw Error("Deck exceeds 16 KB.");
   const value = decode(input.trim());
   if ((value as { format?: unknown })?.format !== format)
     throw Error("Expected VanOnline deck version 1.");
@@ -110,6 +131,14 @@ export function importList(input: string, id: string) {
 }
 export function compareDecks(old: Deck | undefined, next: Deck) {
   const lines: string[] = [];
+  if (old)
+    lines.push(
+      "<li>Shield · " +
+        totals(old).shield +
+        "K → " +
+        totals(next).shield +
+        "K</li>",
+    );
   const change = (zone: string, key: number, before: number, after: number) => {
     if (before === after) return;
     lines.push(
@@ -130,7 +159,7 @@ export function compareDecks(old: Deck | undefined, next: Deck) {
     <ul>${lines.join("") || "<li>Same card counts in each zone</li>"}</ul></div>`;
 }
 
-type Snapshot = { stamp: number; deck: Deck };
+type Snapshot = { stamp: number; deck: Deck; label?: string };
 const revisionKey = (id: string) => "vanonline.revisions.1." + id;
 export function revisions(id: string): Snapshot[] {
   try {
@@ -140,17 +169,23 @@ export function revisions(id: string): Snapshot[] {
     if (!Array.isArray(source)) throw Error();
     return source.map((row) => {
       if (!Number.isSafeInteger(row?.stamp)) throw Error();
-      return { stamp: row.stamp, deck: restoreDeck(row.deck, id, true) };
+      return {
+        stamp: row.stamp,
+        label:
+          typeof row.label === "string" ? row.label.slice(0, 48) : undefined,
+        deck: restoreDeck(row.deck, id, true),
+      };
     });
   } catch {
     throw Error("Unable to read this deck’s revisions. Check local storage.");
   }
 }
-export function snapshot(d: Deck) {
+export function snapshot(d: Deck, label?: string) {
+  label = label?.trim().slice(0, 48) || undefined;
   const deck = restoreDeck(d, d.id, true);
   const list = revisions(d.id);
-  if (JSON.stringify(list[0]?.deck) === JSON.stringify(deck)) return;
-  const next = [{ stamp: Date.now(), deck }, ...list].slice(0, 20);
+  if (!label && JSON.stringify(list[0]?.deck) === JSON.stringify(deck)) return;
+  const next = [{ stamp: Date.now(), deck, label }, ...list].slice(0, 20);
   try {
     localStorage.setItem(revisionKey(d.id), JSON.stringify(next));
   } catch {
