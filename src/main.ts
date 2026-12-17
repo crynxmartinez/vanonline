@@ -447,9 +447,15 @@ function findMatch(decks: Deck[], selectedDeck: string, ranked = false) {
   if (online) return;
   resetMatch();
   online = matchmaking(decks, selectedDeck, data.profile, (state, rival, matchId, submitted) => {
+    if(submitted&&data.queuedVersion?.match!==matchId&&state.phase!=="over"){
+      const {roundTwo,approvedSet,personaSet,supportSet,chainSet,eligibilitySet}=state.players[0];
+      const key=versionOf(submitted,{roundTwo,approvedSet,personaSet,supportSet,chainSet,eligibilitySet,timing:state.legacyQueue?undefined:2});
+      data.queuedVersion={match:matchId,key};
+      save();
+    }
     if (recordOnlineResult(data, matchId, state, rival.name)) {
       const row=data.onlineResults![0];
-      if(submitted)row.deckVersion=versionOf(submitted);
+      if(data.queuedVersion?.match===matchId){row.deckVersion=data.queuedVersion.key;delete data.queuedVersion;}
       row.rivalPersona=state.players[1].field[1]?.key;
       save();
     }

@@ -3,7 +3,7 @@ import type { Run } from "./records";
 import type { Deck } from "./workshop";
 
 // Local comparison key only. Never send a player's composition in public events.
-export function versionOf(deck: Deck, setup?: Run["setup"]) {
+export function versionOf(deck: Deck, setup?: Partial<Run["setup"]>) {
   const generation = setup
     ? [
         setup.roundTwo,
@@ -20,6 +20,7 @@ export function versionOf(deck: Deck, setup?: Run["setup"]) {
   for (const [k, n] of deck.units) counts.set(k, (counts.get(k) ?? 0) + n);
   return JSON.stringify([
     setup?.format ?? rules.version,
+    setup ? setup.timing ?? 1 : 2,
     generation,
     deck.nation,
     deck.ride,

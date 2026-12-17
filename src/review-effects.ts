@@ -43,8 +43,9 @@ export type ReviewOp =
   | "mochaPick";
 const allies = [0, 2, 3, 4, 5];
 const trio = [14, 48, 24];
+import { drawEffect } from "./effect-draw";
 const draw = (p: Player, count = 1) => {
-  for (let j = 0; j < count && p.deck.length; j++) p.hand.push(p.deck.pop()!);
+  for (let j = 0; j < count && p.deck.length; j++) drawEffect(p);
 };
 const used = (p: Player, c: Card) =>
   c.id +

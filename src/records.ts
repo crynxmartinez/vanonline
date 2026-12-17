@@ -112,6 +112,7 @@ export type Data = {
   active?: Run;
   history: Run[];
   onlineResults?: OnlineResult[];
+  queuedVersion?: {match:string;key:string};
 };
 export type OnlineResult = {
   deckVersion?:string;

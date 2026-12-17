@@ -5,6 +5,7 @@ it("keeps exact prints, counts, G, ride order and rule generation independent of
   const deck = builtins[0],
     key = versionOf(deck),
     d = structuredClone(deck);
+  expect(versionOf(d, {})).not.toBe(versionOf(d, { timing: 2 }));
   d.name = "new";
   d.cover = 99;
   d.units.reverse();

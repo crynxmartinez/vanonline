@@ -129,7 +129,9 @@ export function score(
       : s.phase === "damage"
         ? "Hit"
         : s.phase==="guard" && !c.blocked && c.defense>c.attack
-          ? passCount(c.attack,c.defense,s.attack!.drive).replace(" from triggers"," · triggers")
+          ? s.attack!.drive === 0
+            ? ((c.defense-c.attack)*1000).toLocaleString("en-US") + " short"
+            : passCount(c.attack,c.defense,s.attack!.drive).replace(" from triggers"," · triggers")
           : outlook(s, c);
   const note =
     s.phase === "damage"

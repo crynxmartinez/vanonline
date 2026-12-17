@@ -133,9 +133,9 @@ export function matchReport(
       last = x.last;
     return `<div class="bossLab"><p>${esc(r.setup.lists[0].name)} · ${esc(r.result?.reason ?? "Unfinished")}</p>
  <p>${x.successful} attacks through · ${x.failed} stopped · ${x.damage} damage checks collected by rival</p>
- <p>${x.prevented} attacks prevented · ${x.guards} guardian cards · Flip ${x.flip} · Vent ${x.vent} · ${r.setup.eligibilitySet ? x.draws : "—"} effect draws</p>
+ <p>${x.prevented} attacks prevented · ${x.guards} guardian cards · Flip ${x.flip} · Vent ${x.vent} · Effect draws · ${r.setup.eligibilitySet ? x.draws : "—"}</p>
  <p>Skill activations · ${[...x.skills].map(([k, n]) => esc(k) + " ×" + n).join(" · ") || "None recorded"}</p>
- ${x.standout ? "<p>Standout · " + esc(x.standout[0]) + " led with " + x.standout[1] + " successful attacks</p>" : ""}
+ ${x.standout ? "<p>Standout · " + esc(x.standout[0]) + " · Successful attacks ×" + x.standout[1] + "</p>" : ""}
  ${last ? `<p>${r.result?.reason === "Six damage." && last.outcome === "Hit" ? "Deciding battle" : "Last resolved battle"} · T${last.turn} · ${esc(last.attacker)} ${last.attack}K vs ${last.defense}K · ${last.outcome}</p>${btn("jumpBattle:" + x.jump, "Watch battle")}` : ""}
  <details><summary>Replay from turn</summary>${[...x.turns].map(([turn, i]) => btn("jumpBattle:" + i, "T" + turn)).join("")}</details>
  <details><summary>How to read these numbers</summary><p>Local player only. Hits include Ally retirements. Prevented counts stopped opposing attacks including misses. Damage counts collected checks before healing. Flip counts face-down changes and Vent counts Soul to Drop. Effect draws exclude normal draws and searches. Partial coverage for legacy draws, simultaneous transfers and skills without public cues.</p></details>

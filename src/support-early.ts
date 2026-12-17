@@ -16,6 +16,7 @@ function option(seat: Seat, c: Card, op: string, label: string): Effect {
 }
 
 // Both the reviewed and the approved cards use these same continuations.
+import {drawEffect} from "./effect-draw";
 export function alephDraw(s: State, seat: Seat, c: Card) {
   const p = s.players[seat];
   const key = c.key === 14 ? 24 : c.key === 48 ? 14 : undefined;
@@ -32,7 +33,7 @@ export function alephDraw(s: State, seat: Seat, c: Card) {
     );
     e.optional = true;
     s.steps.unshift(e);
-  } else if (p.deck.length) p.hand.push(p.deck.pop()!);
+  } else if (p.deck.length) drawEffect(p);
 }
 
 export function discardOrBottom(s: State, seat: Seat, c: Card) {

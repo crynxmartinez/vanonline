@@ -373,6 +373,7 @@ export function matchmaking(
         if (answer.ranked !== undefined) ranked = answer.ranked;
         if (answer.serverTime) clockOffset = answer.serverTime - Date.now();
         if (answer.status === "error") {
+          if(op==="find")submitted=undefined;
           notice("Request rejected. Check your deck or try again.");
           refresh = true;
           return;
@@ -382,7 +383,9 @@ export function matchmaking(
         reconnect("connected");
         if (answer.status === "same") return;
         const old = last;
+        if(old?.match && old.match!==answer.match || answer.status==="playing"&&op==="find") submitted=undefined;
         if (answer.status === "superseded") {
+          submitted=undefined;
           last = undefined;
           events = [];
           after = undefined;
