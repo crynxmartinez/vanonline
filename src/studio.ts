@@ -93,7 +93,10 @@ type Callbacks = {
   nav: () => string;
 };
 
+import {chips} from "./query-ui";
+import {withoutClause} from "./card-query";
 export class Studio {
+  private classReturn?: {key:number;query:string;scroll:number};
   starters = false;
   picker = false;
   fight: string;
@@ -146,6 +149,7 @@ export class Studio {
     this.picker = picker;
     this.preview = this.target = preview;
     this.starters = picker ? builtins.some((d) => d.id === this.fight) : false;
+    this.classReturn = undefined;
     this.editing = undefined;
     this.dirty = false;
     this.leaving = false;
@@ -358,7 +362,7 @@ export class Studio {
       `<div class="editorNav">${button("switch:cards", "Cards", this.tab === "cards" ? "current" : "")}${button("switch:list", "My list", this.tab === "list" ? "current" : "")}${bossKeys.has(d.ride[3])?button("bossGuide","Boss guide"):""}<span>${esc(d.nation)}</span></div>
  <main class="workArea ${this.tab}">
  <section><div class="workBar">${search(this.filters.search, "Name, race, skill or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
- <div class="album" data-scroll="pool">${results.map((k) => this.cardControls(d, k, true, issues)).join("") || `<div class="noResults">${g && !availableG ? "No eligible G units in this pool." : "No matches. " + button("reset", "Clear filters")}</div>`}</div></section>
+ <div class="album" data-scroll="pool">${chips(this.filters.search)}${this.classReturn?button("returnClass","Back to card"):""}${results.map((k) => this.cardControls(d, k, true, issues)).join("") || `<div class="noResults">${g && !availableG ? "No eligible G units in this pool." : "No matches. " + button("reset", "Clear filters")}</div>`}</div></section>
  <section><div class="workBar">${browse("Main", "Main " + t.main + "/50")}${browse("Ride", "Ride " + d.ride.filter(Boolean).length + "/4")}${browse("G", "G " + d.g.length + "/16")}${!ride && !this.out ? button("swapMenu", "Swap", "flat", !sorted(d, this.slot).length) : ""}</div>
  <div class="album ${ride ? "rideSlots" : ""}" data-scroll="list">${
    ride
@@ -628,7 +632,7 @@ export class Studio {
         const why = this.editing
           ? propose(d, this.slot, c.key, this.out).reason
           : "";
-        return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>${unitIdentity(c)}
+        return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>${unitIdentity(c,!!this.editing)}
  <p>${number(c.power)} power${c.grade === 3 && !c.guard ? "" : " · " + number(c.guard) + " shield"}${c.trigger ? " · " + c.trigger : ""}</p>
  ${skillList(c.skills)}
  <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name · ${Math.max(0, rules.limit - used)} remaining${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>
@@ -841,7 +845,8 @@ export class Studio {
     if (next !== d) this.history = new History();
     if (equip || this.leaving) {
       this.leaving = false;
-      this.editing = undefined;
+      this.classReturn = undefined;
+    this.editing = undefined;
       this.notice = "";
     }
   }
@@ -896,7 +901,8 @@ export class Studio {
         this.leaving = true;
         return;
       }
-      this.editing = undefined;
+      this.classReturn = undefined;
+    this.editing = undefined;
       return;
     }
     if (this.preview) {
@@ -975,6 +981,20 @@ export class Studio {
           this.modal="Boss guide";
           break;
         }
+        case "returnClass":
+          if(this.classReturn){
+            this.filters.search=this.classReturn.query;
+            this.offsets.set("pool",this.classReturn.scroll);
+            this.cursor=this.classReturn.key;this.modal="Card details";
+            this.classReturn=undefined;
+          } break;
+        case "class0":case "class1":case "class2":{
+          this.classReturn={key:k,query:this.filters.search,scroll:this.offsets.get("pool")??0};
+          const field=(["race","clan","nation"] as const)[Number(op.slice(-1))];
+          this.filters.search=field+':"'+cards[k][field]+'"';
+          this.offsets.delete("pool");break;
+        }
+        case "unfilter":this.filters.search=withoutClause(this.filters.search,k);this.offsets.delete("pool");break;
         case "bossPicker": this.modal="Choose a boss";break;
         case "buildBoss": this.edit(startBoss(k,id()),true); this.modal="Boss guide";break;
         case "bossGuide": this.modal="Boss guide";break;
@@ -1228,7 +1248,8 @@ export class Studio {
           if (this.persist(change.changes)) {
             this.deleted = change;
             this.fight = change.fight;
-            this.editing = undefined;
+            this.classReturn = undefined;
+    this.editing = undefined;
             this.preview = this.target = "";
             this.dirty = false;
           }
@@ -1365,7 +1386,8 @@ export class Studio {
           break;
         case "leave":
           if (this.persist({ draft: undefined })) {
-            this.editing = undefined;
+            this.classReturn = undefined;
+    this.editing = undefined;
             this.dirty = false;
             this.starters = false;
           }

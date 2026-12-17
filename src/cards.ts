@@ -510,25 +510,8 @@ export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = 
   if (!personaSet) return d.prePersonaSkills;
   return !supportSet ? d.preSupportSkills : chainSet ? d.skills : d.preChainSkills;
 }
-const normalized = (text: string) => text
-      .toLowerCase()
-      .replace(/[’']/g, "")
-      .replace(/\s*\/\s*/g, "/")
-      .replace(/[,\s“”"\[\]]+/g, " ")
-      .trim();
-const cardSearch = new Map<number,string[]>();
-export function matchesCard(card: Pick<Card, "key">, query: string) {
-  const term=normalized(query);
-  if (!term) return true;
-  let fields=cardSearch.get(card.key);
-  if (!fields) {
-    const c=info(card);
-    fields=[c.name+" "+serial(card.key), [c.race, c.clan, c.nation].join("/"),
-      ...(c.dinosaur ? ["Dinosaur"] : []), ...c.skills.map(a=>a.text)].map(normalized);
-    cardSearch.set(card.key,fields);
-  }
-  return fields.some(field=>field.includes(term));
-}
+import {queryMatches} from "./card-query";
+export function matchesCard(card: Pick<Card,"key">,query:string){return queryMatches(card.key,query)}
 export function isOrder(card: Card) {
   const action = info(card)?.mechanic;
   return action === "order" || action === "blitz";

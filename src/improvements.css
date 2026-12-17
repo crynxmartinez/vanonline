@@ -339,3 +339,8 @@
 .bossLab .relationRow { display:flex; text-align:left; width:100%; gap:.8em; padding:.65em; margin:.35em 0; background:#0e2440; text-transform:none; font:inherit; }
 .bossLab .relationRow > span:last-child { flex:1; min-width:0 }
 .bossLab .relationRow > span:first-child { flex-basis:4em; height:5em; }
+
+.unitIdentity button,.queryChips button { text-transform:none; font:inherit; color:var(--ice); padding:.35em .2em; text-decoration:underline; text-underline-offset:.15em; }
+.queryChips { display:flex; gap:.35em; flex-wrap:wrap; grid-column:1/-1; color:var(--gold); }
+.queryChips:empty {display:none}
+.queryChips button { border:1px solid #3c7299; border-radius:.4em; padding:.3em .6em; background:#102947; text-decoration:none; overflow-wrap:anywhere; }

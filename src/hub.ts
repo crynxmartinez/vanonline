@@ -221,6 +221,9 @@ let page = "Title",
   selection = 1,
   lesson = 0,
   drill = 0;
+import {chips} from "./query-ui";
+import {withoutClause} from "./card-query";
+let classificationBack:{filters:typeof libraryFilters;advanced:string[];lastList:number;cursor:number}|undefined;
 let filters = { ...libraryFilters },
   cursor = 0;
 let linked = false,
@@ -419,6 +422,7 @@ function library() {
     "Card library",
     ids.length + " results · " + rules.version,
     `<div class="summary filters"><input aria-label="Search cards" title="Search by name, race, clan, nation, skill or ID" id="search" type="search" placeholder="Name, race, skill or ID" value="${esc(filters.search)}">
+ ${chips(filters.search)}${classificationBack?btn("returnClass","Back to card"):""}
  ${select("Nation", "nation", unique(libraryCards.map((c) => nation(c.clan)).sort()), filters.nation)}
  ${select(
    "Clan",
@@ -457,7 +461,7 @@ function details() {
   if (fullArt)
     return `<div class="fullArtView">
     <div>${btn("closeArt", "‹ Back", "flat")}<small>${code(cursor)} · ${idx + 1} / ${ids.length}</small><h2>${esc(c.name)}</h2>
-    ${unitIdentity(c)}</div>
+    ${unitIdentity(c,true)}</div>
     ${artwork("card-" + cursor, face(cursor))}
     <div>${btn("prev", "‹ Previous", "flat", idx <= 0)}${btn("next", "Next ›", "flat", idx >= ids.length - 1)}</div>
   </div>`;
@@ -467,7 +471,7 @@ function details() {
     idx + 1 + " / " + ids.length,
     `<div class="detailArt">${btn("prev", "‹", "flat", idx <= 0)}${face(cursor)}${btn("next", "›", "flat", idx >= ids.length - 1)}</div>
  <div class="summary details">
- <div class="ruleMeta"><small>${rules.version} · ${code(cursor)} · G${c.grade} · ${typeOf(cursor)}${c.trigger ? ` · ${triggerIcon(c.trigger)}${c.trigger}` : ""}</small>${badge(c.practice ? "Legacy adaptation" : c.era + " · Starter")}</div><h2>${esc(c.name)}</h2>${unitIdentity(c)}
+ <div class="ruleMeta"><small>${rules.version} · ${code(cursor)} · G${c.grade} · ${typeOf(cursor)}${c.trigger ? ` · ${triggerIcon(c.trigger)}${c.trigger}` : ""}</small>${badge(c.practice ? "Legacy adaptation" : c.era + " · Starter")}</div><h2>${esc(c.name)}</h2>${unitIdentity(c,true)}
  <h3>${number(c.power)} Power &nbsp; ${c.grade === 3 && !c.guard ? "" : `${number(c.guard)} Shield &nbsp; `}${["", "Single drive", "Twin drive", "Triple drive"][c.drive]}</h3>
  ${skillList(c.skills)}${bossButton(cursor)}${favoriteButton(cursor)}${relatedCards(cursor, true)}
  ${btn("fullArt", "View full art", c.playable ? "" : "cta")}
@@ -1115,6 +1119,15 @@ function handle(id: string) {
       linked = true;
       studio.open(false, v);
       return go("Decks");
+    case "returnClass":
+      if(classificationBack){({filters,advanced,cursor,lastList}=classificationBack);classificationBack=undefined;return go("Detail");}return;
+    case "class0":case "class1":case "class2":{
+      classificationBack={filters:{...filters},advanced:[...advanced],lastList,cursor};
+      const field=(["race","clan","nation"] as const)[Number(op.slice(-1))];
+      filters={...libraryFilters,search:field+':"'+info(sample(i))[field]+'"'};
+      advanced=[];lastList=0;return go("Cards");
+    }
+    case "unfilter":filters.search=withoutClause(filters.search,i);lastList=0;return paint();
     case "reset":
       advanced = [];
       filters = { ...libraryFilters };
@@ -1123,7 +1136,7 @@ function handle(id: string) {
     case "inspect":
     case "card":
       cursor = i;
-      lastList = root.querySelector(".library")?.scrollTop || 0;
+      lastList = root.querySelector(".library")?.scrollTop ?? lastList;
       return go("Detail");
     case "next":
     case "prev": {

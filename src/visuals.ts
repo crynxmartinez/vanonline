@@ -43,7 +43,8 @@ export const escapeText = (s: unknown) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-export function unitIdentity({ race, clan, nation, dinosaur }: ReturnType<typeof info>) {
+export function unitIdentity({ race, clan, nation, dinosaur,key }: ReturnType<typeof info>, clickable=false) {
+  if(clickable)return '<small class="unitIdentity">'+[race,clan,nation].map((value,i)=>`<button type="button" data-ui="class${i}:${key}">${escapeText(value)}</button>`).join(" / ")+(dinosaur?" · Counts as Dinosaur":"")+"</small>";
   const tag = dinosaur ? " · Counts as Dinosaur" : "";
   return `<small class="unitIdentity"><span>${escapeText(race)}</span> / ${escapeText(clan)} / ${escapeText(nation)}${tag}</small>`;
 }
