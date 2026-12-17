@@ -57,12 +57,16 @@ const thumbnails = import.meta.glob<string>("./thumbs/*.webp", {
   import: "default",
   query: "?url",
 });
-export function artwork(key: string, fallback: string, lazy = false) {
-  const src =
+export function artworkUrl(key: string, lazy = false) {
+  return (
     (lazy ? thumbnails["./thumbs/" + key + ".webp"] : undefined) ??
     ["webp", "png", "svg"]
       .map((ext) => assets["./art/" + key + "." + ext])
-      .find(Boolean);
+      .find(Boolean)
+  );
+}
+export function artwork(key: string, fallback: string, lazy = false) {
+  const src = artworkUrl(key, lazy);
   return src
     ? `<img class="artLayer" src="${src}" alt=""${lazy ? ' loading="lazy"' : ""}>`
     : fallback;

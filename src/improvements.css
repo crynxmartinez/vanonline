@@ -97,7 +97,7 @@
   overflow: auto;
 }
 .screenHistory .entryRow {
-  grid-template-columns: 10% 9% 19% 13% 6% 8% 13% 11% 11%;
+  grid-template-columns: 9% 9% 16% 12% 6% 8% 11% 11% 8% 10%;
 }
 .screenHistory .entryRow .key {
   font-size: 1.5cqw;
@@ -251,7 +251,34 @@
   text-align: left;
 }
 .arena .transport input {
-  width: 23%;
+  width: 18%;
+}
+.screenHistory .entryRow .videoLink, .arena .transport .videoLink {
+  color: #54edff;
+  background: #10365a;
+  white-space: nowrap;
+}
+.videoExport {
+  margin: auto;
+  width: min(420px, 92vw);
+  padding: 1.5rem;
+  text-align: center;
+  font: 700 18px/1.35 Bar, sans-serif;
+  color: #ecf7ff;
+  background: linear-gradient(150deg, #183454, #061124);
+  border: 1px solid #39e5ff;
+  border-radius: 12px;
+}
+.videoExport::backdrop { background: #01091fcb; }
+.videoExport h2 { font: italic 800 28px Bar, sans-serif; color: #54edff; }
+.videoExport progress { display: block; margin: 1rem auto; width: 95%; accent-color: #39e5ff; }
+.videoExport button {
+  margin-top: 1rem;
+  padding: .5rem 2rem;
+  min-height: 44px;
+  font: inherit;
+  background: #39e5ff;
+  color: #061124;
 }
 .arena .transport button {
   font-size: 1.55cqw;

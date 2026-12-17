@@ -16,6 +16,7 @@ import { payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
+import { downloadReplay } from "./replay-download";
 import { mountGuards, mountPersona, playSteps, preparePresentation, type Played } from "./presentation";
 import { damagePulse } from "./persona-feedback";
 import {chooseMode,expanded,checkTiming,travelRate} from "./cinema";
@@ -865,7 +866,7 @@ function transport(s: State) {
     action("player", playing ? "Pause" : "Play") +
     action("nextFrame", "▶");
   const last = r.events[frame - 1];
-  return `<div class="transport">${msg}<input id="scrub" aria-label="Replay decision" type="range" min="0" max="${end}" value="${frame}"><small>${frame}/${end} · ${clock(last?.at || 0)} / ${clock(r.elapsed)}</small>${action("moments", "Key turns")}${action("speed", rate + "×")}${action("zone:Fight log", "Log")}</div><div class="caption">${frame === end ? esc(r.result?.reason) : "Turn " + s.turn + " · " + s.phase + " · " + (last?.move.kind || "Start")}</div>`;
+  return `<div class="transport">${msg}<input id="scrub" aria-label="Replay decision" type="range" min="0" max="${end}" value="${frame}"><small>${frame}/${end} · ${clock(last?.at || 0)} / ${clock(r.elapsed)}</small>${action("moments", "Key turns")}${action("speed", rate + "×")}${action("zone:Fight log", "Log")}${action("video", "↓ WebM", "videoLink", "", "Download full replay as WebM")}</div><div class="caption">${frame === end ? esc(r.result?.reason) : "Turn " + s.turn + " · " + s.phase + " · " + (last?.move.kind || "Start")}</div>`;
 }
 function openOptions(s: State) {
   clearTimeout(timer);
@@ -1021,6 +1022,11 @@ function custom(key: string, s: State) {
   }
   if (playback) {
     if (key === "stopReplay" || (key === "close" && !zone && !preview)) leave();
+    else if (key === "video") {
+      playing = false;
+      render(s);
+      void downloadReplay(playback);
+    }
     else if (key === "speed") {
       rate = rate === 1 ? 2 : rate === 2 ? 0.5 : 1;
       render(s);
@@ -2586,7 +2592,7 @@ function interact(key: string, owner?: Seat) {
     // The pre-resolution board is still mounted. Its stale buttons must
     // neither submit again nor dismiss a block on a second tap.
     const allowed = live || /^(effectCard|buff|power):/.test(key) ||
-      ["options","close","stopReplay","player","speed","prevFrame","nextFrame","zone:Fight log"].includes(key);
+      ["options","close","stopReplay","player","speed","video","prevFrame","nextFrame","zone:Fight log"].includes(key);
     if (sceneFrame && !allowed && key !== "finishScene") return;
     cancelScene();
     if (!allowed) return;

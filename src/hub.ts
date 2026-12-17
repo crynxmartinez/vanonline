@@ -14,6 +14,7 @@ import {
 import "./campaign.css";
 import { challenges } from "./challenges";
 import { statistics, importReplay, exportReplay } from "./review";
+import { downloadReplay } from "./replay-download";
 import {
   relatedCards,
   advancedControls,
@@ -600,7 +601,7 @@ function historyPage() {
           ![a.name, result.won ? "Victory" : "Defeat"].includes(filterHistory))
       )
         return "";
-      return `<div class="entryRow"><b class="${result.won ? "good" : "bad"}">${result.won ? "Victory" : "Defeat"}</b><span>${r.imported ? "Imported" : r.campaign !== undefined ? "Campaign" : a.name}</span><span>${esc(r.setup.lists[0].name)}</span><small>${new Date(result.finished).toLocaleDateString()}</small><span>${result.turn}</span><span>${clock(r.elapsed)}</span>${btn("watch:" + i, "▷ Replay", "flat")}${btn("exportReplay:" + i, "Export", "flat")}${btn("erase:" + i, "Delete", "flat")}</div>`;
+      return `<div class="entryRow"><b class="${result.won ? "good" : "bad"}">${result.won ? "Victory" : "Defeat"}</b><span>${r.imported ? "Imported" : r.campaign !== undefined ? "Campaign" : a.name}</span><span>${esc(r.setup.lists[0].name)}</span><small>${new Date(result.finished).toLocaleDateString()}</small><span>${result.turn}</span><span>${clock(r.elapsed)}</span>${btn("watch:" + i, "▷ Replay", "flat")}${btn("video:" + i, "↓ WebM", "flat videoLink")}${btn("exportReplay:" + i, "JSON", "flat")}${btn("erase:" + i, "Delete", "flat")}</div>`;
     })
     .join("");
   return view(
@@ -947,6 +948,9 @@ function handle(id: string) {
     }
     case "importReplay":
       return root.querySelector<HTMLInputElement>("#replayFile")?.click();
+    case "video":
+      void downloadReplay(data.history[i]);
+      return;
     case "exportReplay":
       historyIndex = i;
       return pop("Export private replay?");
