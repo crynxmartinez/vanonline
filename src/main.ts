@@ -6,7 +6,6 @@ import {
   keywordGuide,
 } from "./skill-ui";
 import { branchAt, canTakeOver, moment } from "./review";
-import { relatedCards } from "./lab";
 import { challengeAI, challenges } from "./challenges";
 import { recordCampaignWin, saveStars, applyRewards } from "./campaign";
 import { sourceOf } from "./timing";
@@ -159,7 +158,7 @@ const detail = (c: Card, guarding?: string) => {
     ? shieldBadge(guarding) + " shield"
     : `${number(d.power)} power` +
       (d.grade === 3 && !d.guard ? "" : ` · ${number(d.guard)} shield`);
-  return `<div class="inspect">${tile(c, guarding ? "guard" : "full")}<div><small>${serial(c.key)} · G${d.grade}</small><h3>${d.name}</h3>${unitIdentity(d)}${d.playable ? `<p>${stats}</p><small>${rules.version} · ${d.era}${d.practice ? " · Local adaptation" : ""}</small>${skillList(d.skills)}${remaining(c)}${relatedCards(c.key)}` : `<p>${d.trigger || "Unit"} · Index only</p>`}</div></div>`;
+  return `<div class="inspect">${tile(c, guarding ? "guard" : "full")}<div><small>${serial(c.key)} · G${d.grade}</small><h3>${d.name}</h3>${unitIdentity(d)}${d.playable ? `<p>${stats}</p><small>${rules.version} · ${d.era}${d.practice ? " · Local adaptation" : ""}</small>${skillList(d.skills)}${remaining(c)}` : `<p>${d.trigger || "Unit"} · Index only</p>`}</div></div>`;
 };
 const icon = (id: string) =>
   `<i class="icon" style="mask-image:url('./${id}.svg')"></i>`;

@@ -1,6 +1,8 @@
 import { cards, number } from "./cards";
 import { keys, review } from "./deck-tools";
-import { soulBonus } from "./expansion-skills";
+import { artwork } from "./visuals";
+import { serial } from "./cards";
+import { eligibleBranches, relations } from "./relationships";
 import { escapeText as esc } from "./visuals";
 import { allCards, type Deck } from "./workshop";
 
@@ -129,169 +131,25 @@ export function filterAdvanced(ids: number[], selected: string[]) {
   );
 }
 
-type Relation = [number, string];
-const namedPieces = new Map<number, Relation[]>();
-function requireCards(source: number, pieces: number[], reason: string) {
-  namedPieces.set(source, [
-    ...(namedPieces.get(source) ?? []),
-    ...pieces.map((key): Relation => [key, reason]),
-  ]);
-}
-for (const [key, [prev, n]] of soulBonus)
-  requireCards(key, [prev], `In Soul, adds ${number(n)} Power to the Persona.`);
-requireCards(
-  5002,
-  [2, 4024],
-  "Move both Blaster Allies to Soul on attack for +10,000 Power. Both in Soul also give +2,000 Power and +1 Critical.",
-);
-requireCards(
-  3006,
-  [3007, 3073, 3039],
-  "All three earlier forms must be in Soul to avoid losing 2,000 Power.",
-);
-requireCards(
-  3018,
-  [3064, 3067, 3037],
-  "All three earlier forms must be in Soul to avoid losing 2,000 Power.",
-);
-requireCards(
-  5,
-  [14, 48, 24],
-  "Vent one of each named card for Counter Flip all.",
-);
-requireCards(
-  10,
-  [2],
-  "Searches for this card from hand and needs it in Soul for the Critical skill.",
-);
-requireCards(
-  12,
-  [3, 46],
-  "Move these Allies and Llew to Soul to ride Blaster Blade from deck.",
-);
-requireCards(12, [2], "The exact ride target must be in Main.");
-requireCards(44, [2], "Wingal grants extra Power when boosting this unit.");
-requireCards(4047, [4024], "Adds 4,000 Power when boosting this unit.");
-
-const support = new Map<number, Relation[]>();
-const combos = new Map<number, Relation[]>();
-const alternatives = new Map<number, Relation[]>();
-function connect(
-  map: Map<number, Relation[]>,
-  source: number,
-  target: number,
-  why: string,
-) {
-  map.set(source, [...(map.get(source) ?? []), [target, why]]);
-}
-for (const [source, pieces] of namedPieces)
-  for (const [key, reason] of pieces) connect(combos, key, source, reason);
-for (const key of [5002, 2, 4024]) {
-  connect(
-    support,
-    key,
-    5016,
-    "After boosting a Blaster that hits, move Brave to Soul to find a Blaster for your hand.",
-  );
-  connect(
-    combos,
-    5016,
-    key,
-    "A legal boost partner and search target for Wingal Brave.",
-  );
-  if (key !== 5002) {
-    connect(
-      support,
-      key,
-      5003,
-      "Flip 2 on placement to call this grade 2 Blaster from deck.",
-    );
-    connect(
-      support,
-      5003,
-      key,
-      "A legal grade 2 Blaster to call from deck for Flip 2.",
-    );
+export function relatedCards(key:number, links=false, draft?:Deck) {
+  if(!links && !cards[key]) return ""; // Battle inspection only describes the board and actually revealed choices.
+  function row(k:number,why:string){
+    const name=cards[k].name;
+    const copies=draft ? draft.units.reduce((n,[id,count])=>n+(cards[id]?.name===name?count:0),0)+draft.ride.filter(id=>cards[id]?.name===name).length : 0;
+    return `<button class="relationRow" ${links?`data-ui="inspect:${k}"`:"disabled"}><span>${artwork("card-"+k,"",true)}</span><span><b>${esc(name)} · ${serial(k)}${draft?" · "+copies+"/4 by name":""}</b>${esc(why)}</span></button>`;
   }
+  const lists=eligibleBranches(key).map(b=>`<details><summary>Show eligible cards · ${esc(b.label)} (${b.units.length})</summary>${b.units.map(c=>row(c.key,b.label)).join("")}</details>`).join("");
+  const groups=["Required pieces","Direct support","Useful combinations","Alternatives"].map(label=>{
+    const items=relations(key).filter(r=>r.group===label);
+    return items.length?`<details><summary>${label} · ${items.length}</summary>${items.map(r=>row(r.key,r.why)).join("")}</details>`:"";
+  }).join("");
+  return lists||groups?`<details class="labRelations"><summary>Related cards</summary><small>Same nation · Printed requirements. Placement and skill conditions still apply.</small>${lists}${groups}</details>`:"";
 }
-connect(
-  support,
-  5002,
-  5003,
-  "Calls Blade or Dark from deck for Flip 2 to prepare Majesty’s attack.",
-);
-connect(
-  combos,
-  5003,
-  5002,
-  "Call a missing Blaster Ally before Majesty attacks.",
-);
-connect(
-  combos,
-  5002,
-  5014,
-  "Attacking as an Ally with a Blaster Persona gives Bedivere +3,000 Power.",
-);
-connect(support, 2, 10, "Return Gancelot from hand to deck to find Blade.");
-connect(support, 4024, 4047, "Boosts Dark for an additional 4,000 Power.");
-connect(
-  alternatives,
-  5002,
-  4001,
-  "Another Blaster Persona with a Soul bonus from Dark. Flip 2 and retire three Allies for Power and Critical.",
-);
-for (const key of [2, 4024])
-  connect(
-    alternatives,
-    key,
-    21,
-    "A 10,000 Power grade 2 for an ordinary column. Cannot replace a named Blaster.",
-  );
-connect(
-  alternatives,
-  5003,
-  1,
-  "Alfred can call either grade 2 Blaster from deck for Flip 3.",
-);
-connect(
-  alternatives,
-  5016,
-  3,
-  "A different grade 0 starter that can call itself from Soul and recruit Llew or Flogal.",
-);
-
-export function relatedCards(key: number, links = false) {
-  const groups = [
-    ["Required pieces", namedPieces],
-    ["Direct support", support],
-    ["Useful combinations", combos],
-    ["Alternatives", alternatives],
-  ] as const;
-  const body = groups
-    .map(([label, map]) => {
-      const rows = map.get(key);
-      if (!rows) return "";
-      return (
-        `<h4>${label}</h4>` +
-        rows
-          .map(([k, why]) => {
-            const name = esc(cards[k].name);
-            return `<p>${links ? '<button class="key flat" data-ui="inspect:' + k + '">' + name + "</button>" : "<b>" + name + "</b>"} ${esc(why)}</p>`;
-          })
-          .join("")
-      );
-    })
-    .join("");
-  return body
-    ? `<details class="labRelations"><summary>Related cards</summary>${body}</details>`
-    : "";
-}
-
 export function analyze(d: Deck) {
   const warnings = new Set<string>();
   const available = new Set(keys(d).map((key) => cards[key].name));
   for (const key of keys(d)) {
-    for (const [piece, why] of namedPieces.get(key) ?? [])
+    for (const {key:piece,why} of relations(key).filter(r=>r.group==="Required pieces"))
       if (
         !available.has(cards[piece].name) ||
         (key === 12 && piece === 2 && !d.units.some(([id]) => id === piece))

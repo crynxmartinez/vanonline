@@ -626,7 +626,7 @@ export class Studio {
  ${skillList(c.skills)}
  <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name · ${Math.max(0, rules.limit - used)} remaining${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>
  ${selected && !this.slot.startsWith("Ride") && !this.out ? button("swap", "Swap one", "cta") : ""}
- ${this.editing && !why ? button("plus:" + c.key, this.out ? "Swap in" : this.slot.startsWith("Ride") ? "Use for Grade " + this.slot.slice(4) : "Add to " + this.slot, "cta") : ""}${favoriteButton(c.key)}${relatedCards(c.key, true)}`;
+ ${this.editing && !why ? button("plus:" + c.key, this.out ? "Swap in" : this.slot.startsWith("Ride") ? "Use for Grade " + this.slot.slice(4) : "Add to " + this.slot, "cta") : ""}${favoriteButton(c.key)}${relatedCards(c.key, true, d)}`;
       }
       case "Confirm swap": {
         const next = propose(d, this.slot, this.cursor, this.out).next!;
