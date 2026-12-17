@@ -5,7 +5,7 @@ const { chromium } = require(
 );
 const fs = require("node:fs"),
   assert = require("node:assert/strict");
-const dir = "qa-temp/cinema/screens";
+const dir = process.env.SHOT_DIR || "qa-temp/cinema/screens";
 fs.mkdirSync(dir, { recursive: true });
 const extra = `
 import {ready as qaReady} from "./game";import {duel,play as testPlay,pass as testPass,strike as testStrike,scene as qaScene} from "./test-support/battle-scene";
@@ -34,6 +34,17 @@ window.qaReplay=()=>{
 window.qaState=()=>[game.phase,!!cancelScene,!!train?.done,frame,playing];
 window.qaEnableCues=()=>{data.prefs.mute=false;data.prefs.volume=50};
 window.qaJump=()=>{playing=false;seek(playback.events.length)};
+window.qaPhantom=()=>{
+  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
+  const s=duel();s.phase="main";s.active=0;
+  const p=s.players[0];p.approvedSet=p.roundTwo=p.personaSet=p.supportSet=p.chainSet=true;
+  p.field[1]=qaReady({key:4001,id:"boss"});
+  p.hand=[{id:"copy",key:4001},{id:"otherCopy",key:4001}];
+  p.damage=[0,1].map(i=>({id:"damage"+i,key:2,up:true}));
+  for(const slot of [0,2,3])p.field[slot]=qaReady({key:42,id:"ally"+slot});
+  game=s;render(s);
+  window.qaCost=()=>[game.players[0].drop.length,game.players[0].damage.filter(c=>c.up).length,game.skillCues?.length??0];
+};
 window.qaGuard=(from=0,bonus=10)=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
  const s=duel();s.players[1].field[from].bonus=bonus;
@@ -137,6 +148,72 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     });
     await p.goto("http://127.0.0.1:"+port);
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
+    if (process.argv.includes("clarity")) {
+      const start = new Date("2026-12-18T09:00:00Z");
+      await p.clock.install({time:start});
+      await p.clock.pauseAt(new Date(+start+10000));
+      await p.evaluate(()=>qaMode("Cinematic"));
+      const capture=async name=>{
+        await p.waitForTimeout(150);
+        await p.screenshot({path:dir+"/"+name+".png"});
+        console.log(name,await p.evaluate(()=>document.querySelector("[data-beat]")?.dataset.beat));
+      };
+      for(const [name,times] of Object.entries({
+        paid:[670,1480,2730],buff:[2220],summon:[180,950],block:[2150,3010],tie:[450,3200],miracle:[680]
+      })){
+        await p.evaluate(n=>qaStart(n),name);
+        await p.clock.runFor(500);
+        if(name==="summon")await capture("idle");
+        if(name==="block")await capture("guard-edit");
+        await p.evaluate(()=>qaPlay());
+        let t=0;
+        for(const ms of times){
+          await p.clock.runFor(ms-t);t=ms;
+          await capture(name+"-"+ms);
+        }
+        await p.clock.runFor(4600);
+        if(name==="summon")await capture("selection");
+      }
+      const tap=async id=>{
+        const button=p.locator('[data-action="'+id+'"]');
+        const box=await button.boundingBox({timeout:2500});
+        assert.ok(box,id);
+        await p.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+        await p.clock.runFor(100);
+      };
+      for (const route of ["flip","copy"]) {
+        await p.setViewportSize(route==="flip"?{width:667,height:375}:{width:844,height:390});
+        await p.evaluate(()=>qaPhantom());
+        await tap("unit:0:1");await tap("skill");
+        await capture(route+"-choose");
+        await tap("phantom:"+route);
+        const cost=route==="flip"?"pay:0":"hand:otherCopy";
+        await tap(cost);await tap(cost);
+        await p.keyboard.press("Escape");await p.keyboard.press("Escape");
+        assert.deepEqual(await p.evaluate(()=>qaCost()),[0,2,0]);
+        assert.equal(await p.locator(".unit.target,.arena.choosing").count(),0);
+        await tap("unit:0:1");await tap("skill");await tap("phantom:"+route);
+        await tap(cost);if(route==="flip")await tap("pay:1");
+        await tap("unit:0:2");await tap("unit:0:2");
+        for(const i of [3,0,2])await tap("unit:0:"+i);
+        await capture(route+"-selected");
+        assert.deepEqual(await p.evaluate(()=>qaCost()),[0,2,0]);
+        await tap("phantom:confirm");
+        let t=100;
+        for(const ms of [880,1440,2110,3210,3920]){
+          await p.clock.runFor(ms-t);t=ms;
+          await capture(route+"-"+ms);
+          if(route==="flip" && ms===3210){
+            assert.equal(await p.locator(".side0.damage .damageItem.back").count(),2);
+            assert.equal(await p.locator('.cardFlight[data-motion="flip"]').count(),0);
+          }
+        }
+        assert.deepEqual(await p.evaluate(()=>qaCost()),route==="flip"?[3,0,1]:[4,2,1]);
+        await p.clock.runFor(4500);
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (journey) {
       const output="qa-temp/nine/visual";
       fs.mkdirSync(output,{recursive:true});

@@ -1,6 +1,7 @@
 import { createTransport } from "../server/transport";
 import { handle } from "../server/store";
 import { isolated } from "../server/isolated";
+import { ready } from "../src/game";
 import { duel, strike, play } from "../src/test-support/battle-scene";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -174,6 +175,47 @@ try {
       u.state.players[0].drop.filter((c) => c.id === "private-0").length,
       1,
     );
+    // The same profiles receive one public activation. No draft goes on the wire.
+    const rival = pages.find(p=>p!==defender)!;
+    const phantom = duel();
+    phantom.phase="main";
+    phantom.active=0;
+    const owner=phantom.players[0];
+    owner.approvedSet=owner.roundTwo=owner.chainSet=owner.personaSet=owner.supportSet=true;
+    owner.field[1]=ready({id:"paid-boss",key:4001});
+    owner.hand=[{id:"private-copy",key:4001},{id:"private-extra",key:42}];
+    for(const i of [0,2,3])owner.field[i]=ready({id:"ally"+i,key:42});
+    owner.damage=[0,1].map(i=>({id:"cost"+i,up:true,key:42}));
+    u.state=phantom;u.revision++;u.at=Date.now();
+    await db.replace(id,u);
+    await defender.waitForSelector('[data-action="hand:private-copy"]');
+    await defender.act("unit:0:1");await defender.act("skill");await defender.act("phantom:flip");
+    await defender.act("pay:0");
+    await defender.reload();await defender.ui("Home");await defender.ui("online");
+    await defender.waitForSelector('[data-action="hand:private-copy"]');
+    assert.equal((await db.read(id)).revision,u.revision);
+    assert.equal(await defender.locator("[data-beat]").count(),0);
+    await defender.act("unit:0:1");await defender.act("skill");await defender.act("phantom:copy");
+    await defender.act("hand:private-copy");
+    for(const i of [0,2,3])await defender.act("unit:0:"+i);
+    assert.equal((await db.read(id)).revision,u.revision);
+    assert.ok(!(await rival.content()).includes("private-copy"));
+    await defender.act("phantom:confirm");
+    await rival.waitForSelector(".unit.target.side0");
+    const paid = await db.read(id);
+    assert.equal(paid.revision,u.revision+1);
+    assert.equal(paid.state.players[0].drop.length,4);
+    assert.ok(!(await rival.content()).includes("private-extra"));
+    await rival.act("unit:0:0");
+    await rival.act("clearTarget");
+    assert.equal((await db.read(id)).revision,paid.revision);
+    await rival.act("unit:0:0");await rival.act("applyTarget");
+    await defender.waitForFunction(()=>!document.querySelector("[data-beat]"));
+    await rival.waitForFunction(()=>!document.querySelector("[data-beat]")&&!document.querySelector('[data-action="unit:0:0"] .physical'));
+    u=await db.read(id);
+    assert.equal(u.state.players[1].drop.length,1);
+    assert.equal(u.state.players[0].hand.length,2);
+    console.log("Phantom payment, reconnect, public follow-up and draw passed");
     // Resume a real decision with a face-down cost on the defender's side.
     // Both profiles must see the single confirmed Heal, even with masked ids.
     const saving = duel();
