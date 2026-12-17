@@ -50,7 +50,7 @@ const hasBossCopy = (p: Player, k: number) =>
 
 // Keep existing cost steps when there is only one route. Both routes
 // continue the same skill, sharing its once-per-turn limit.
-function bossCosts(p: Player, k: number) {
+export function bossCosts(p: Player, k: number) {
   const stern = k === 4008,
     giraffa = k === 4005;
   const normal = giraffa

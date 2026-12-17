@@ -11,6 +11,7 @@ import {
   type State,
   type Move,
 } from "../src/game";
+import { phantomAct } from "../src/payment";
 import { automaticCheck } from "../src/match";
 import { checkDeck, type Deck } from "../src/workshop";
 import { teams, cards } from "../src/cards";
@@ -183,6 +184,9 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
     throw Error("Confirm guards together");
   if (auto && (moves.length !== 1 || moves[0].kind !== auto.kind))
     throw Error("Checking");
+  // Only the approved Persona's exact cost may follow an ACT in one request.
+  // Each pick still passes through command and apply. Stop before any follow-up.
+  const phantom = moves.length > 1 && phantomAct(state, moves[0]);
   for (const [i, m] of moves.entries()) {
     if (actor(state) !== who || state.phase === "over") throw Error("Turn");
     if (
@@ -191,7 +195,14 @@ export function advance(t: Table, who: Seat, moves: Move[], now: number) {
       !["guard", "sentinel", "intercept", "gGuard", "blitz"].includes(m.kind)
     )
       throw Error("Guard");
-    if (!guard && moves.length > 1 && m.kind !== "pick") throw Error("Payment");
+    if (!guard && moves.length > 1 && m.kind !== "pick" && !(phantom && !i)) throw Error("Payment");
+    if (phantom && i) {
+      const step = state.steps[0];
+      if (step?.kind !== "effect" || step.key !== 4001 ||
+        !["chooseCost","flip","discardBoss","retire"].includes(step.approved?.op ?? "") ||
+        (i === moves.length - 1) !== (step.approved?.op === "retire" && step.remaining === 1))
+        throw Error("Incomplete or invalid payment");
+    }
     if (
       m.kind === "redraw" &&
       (!Array.isArray(m.ids) ||

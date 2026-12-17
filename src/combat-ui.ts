@@ -7,7 +7,6 @@ import {
   boostRestriction,
   compareBattle,
   previewBattle,
-  outlook,
   unitLines,
   power,
   type PowerLine,
@@ -110,6 +109,16 @@ export function comparison(s: State, f?: Focus): Comparison | undefined {
   )
     return last;
 }
+export function liveForecast(s: State, c: Comparison) {
+  if (c.blocked) return "Perfect guard";
+  if (c.attack === c.defense) return "Equal Power · Would hit";
+  if (c.attack > c.defense) return "Would hit";
+  // The current check counts in drive until collection, even after assignment.
+  const available = (s.attack?.drive ?? 0) -
+    (s.check && (s.secondary || !info(s.check).trigger || info(s.check).trigger === "Front") ? 1 : 0);
+  return available > 0 ? passCount(c.attack, c.defense, available)
+    : ((c.defense - c.attack) * 1000).toLocaleString("en-US") + " short";
+}
 export function score(
   s: State,
   c: Comparison | undefined,
@@ -128,11 +137,7 @@ export function score(
         : "Below target"
       : s.phase === "damage"
         ? "Hit"
-        : s.phase==="guard" && !c.blocked && c.defense>c.attack
-          ? s.attack!.drive === 0
-            ? ((c.defense-c.attack)*1000).toLocaleString("en-US") + " short"
-            : passCount(c.attack,c.defense,s.attack!.drive).replace(" from triggers"," · triggers")
-          : outlook(s, c);
+        : liveForecast(s, c);
   const note =
     s.phase === "damage"
       ? s.attack!.damage + " damage left"

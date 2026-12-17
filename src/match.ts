@@ -108,7 +108,8 @@ export class GuardDraft {
 export function automaticCheck(s: State) {
   if (s.steps.length) return;
   if (s.phase !== "drive" && s.phase !== "damage") return;
-  const next = legal(s)[0];
+  const [next, alternative] = legal(s);
+  if (alternative) return;
   if (next?.kind === "reveal" || next?.kind === "collect") return next;
 }
 
