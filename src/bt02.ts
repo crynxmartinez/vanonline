@@ -60,7 +60,7 @@ export function mainSkills(p: Player, q: Player, moves: Move[]) {
   p.field.forEach((c, i) => {
     if (
       !c ||
-      !info(c).skills.some(
+      !info(c).previousSkills.some(
         (a) =>
           a.timing === "ACT" &&
           a.effect === "activate" &&

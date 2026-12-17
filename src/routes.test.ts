@@ -12,7 +12,14 @@ import {
   type State,
 } from "./game";
 import { recommendations } from "./recommendations";
-import { routePosition } from "./routes";
+import { routePosition as currentPosition } from "./routes";
+
+// Replay the pre-workbook command sequences. Current presets run in sandbox.test.ts.
+function routePosition(...args: Parameters<typeof currentPosition>) {
+  const s = currentPosition(...args);
+  for (const p of s.players) delete p.approvedSet;
+  return s;
+}
 import { builtins } from "./workshop";
 
 // History, battle records and prompts reference cards already in physical zones.

@@ -1,3 +1,4 @@
+import { skillUsageKey } from "./cards";
 import {
   badge as mechanic,
   skillList,
@@ -45,6 +46,7 @@ import {
   slotY,
 } from "./combat-ui";
 import { previewBattle, boostRestriction } from "./battle";
+import { approvedLabel } from "./approved";
 import { reviewLabel } from "./review-effects";
 import { availability, forecast } from "./inspection";
 import { nation as cardNation } from "./legacy";
@@ -149,7 +151,7 @@ let zone = "",
 let choices: Move[] = [];
 const redraw = new Set<string>();
 const detail = (c: Card, guarding?: string) => {
-  const d = {...info(c),skills:skillsFor(c,!game || !!game.players[0].roundTwo)};
+  const d = {...info(c),skills:skillsFor(c,!game || !!game.players[0].roundTwo,!game || !!game.players[0].approvedSet)};
   const stats = guarding
     ? shieldBadge(guarding) + " shield"
     : `${number(d.power)} power` +
@@ -294,7 +296,7 @@ function stepDialog(s: State) {
         const i = m.value;
         const label =
           step.mode === "option"
-            ? reviewLabel(step, i, p)
+            ? step.approved ? esc(approvedLabel(step,i,p)):reviewLabel(step, i, p)
             : step.mode === "peek"
               ? i
                 ? "Bottom"
@@ -1459,7 +1461,7 @@ function label(s: State, m: Move) {
         "Intercept · " +
         piece(m.slot) +
         " +" +
-        number(interceptShield(p, p.field[m.slot]!))
+        number(interceptShield(p, p.field[m.slot]!, s.attack?.boost))
       );
     case "sentinel":
       return hand(m.id) + " · Perfect guard";
@@ -1472,7 +1474,8 @@ function label(s: State, m: Move) {
     case "swap":
       return "Swap front and back · " + slots[m.slot];
     case "skill":
-      if (m.effect === "activate")
+      if (m.effect==="approved" && m.slot===1 && p.field[1]?.key===3013) return m.target===-2?"Move opposing Allies to Soul":"Look at deck";
+      if (m.effect === "approved" || m.effect === "activate")
         return (
           "Use " +
           short(
@@ -1680,7 +1683,8 @@ function controls(s: State, moves: Move[]) {
     hint = "Choose attacker";
   }
   if (s.phase === "guard") {
-    button = guardCount ? "Confirm guard" : "No guard";
+    button = moves.some(m=>m.kind==="pass") ? guardCount ? "Confirm guard" : "No guard" : "";
+    if(!button)hint="Choose another guard from hand";
     if (
       moves.some(
         (m) =>
@@ -1970,7 +1974,7 @@ function dialog(s: State) {
   if (preview) {
     const c = preview, d = info(c);
     const unit = s.players.flatMap(p => p.field).find(u => u?.id === c.id);
-    const extra = skillsFor(c,!!s.players[0].roundTwo).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
+    const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
       "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
       " · " + esc(a.duration) + "</p>").join("");
     return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
@@ -3066,13 +3070,13 @@ function remaining(c: Card) {
   if (!game) return "";
   const p = game.players.find((p) => p.field.some((u) => u?.id === c.id));
   if (!p) return "";
-  return skillsFor(c,!!p.roundTwo).filter((a) => a.limit === "copy-turn")
+  return skillsFor(c,!!p.roundTwo,!!p.approvedSet).filter((a) => a.limit === "copy-turn")
     .map(
       (a) =>
         "<small>" +
         a.timing +
         " · " +
-        (p.usedSkills?.includes(c.id + "/" + a.id) ? 0 : 1) +
+        (p.usedSkills?.includes(skillUsageKey(c,a)) ? 0 : 1) +
         " use left this turn</small>",
     )
     .join("");

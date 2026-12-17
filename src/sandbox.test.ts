@@ -74,7 +74,6 @@ it("restores shuffled seed and event sequence on undo and repeat", () => {
     ...twin.slice(1),
     pick(0),
     pick(0),
-    pick(2),
   ].forEach((m) => game.play(m));
   const seed = game.state.seed;
   game.play({ kind: "skip" });
@@ -150,6 +149,7 @@ it.each([0, 1, 2, 3, 4, 5])(
       game.retry();
       game.play({ ...strike, boost: [2, 3].includes(index) });
       if (index === 0) {
+        game.play(pick(0));
         game.play(pick(2));
         game.play(pick(5));
       }
@@ -166,12 +166,15 @@ it.each([0, 1, 2, 3, 4, 5])(
         guard ? "Blocked" : "Hit",
       );
       if (!guard && [1, 2, 4, 5].includes(index)) {
+        if (index === 5) {
+          game.play({kind:"reveal"});
+          game.play({kind:"collect"});
+        }
         game.play(pick(0));
-        if (index !== 4) game.play(pick(1));
+        if (index === 1 || index === 2) game.play(pick(1));
         game.play(pick(0));
         if (index === 2) game.play(pick(0));
         if (index === 4) {
-          game.play(pick(5));
           game.play(pick(game.state.players[0].deck.length - 1));
           game.play(pick(2));
           game.play({ kind: "skip" });

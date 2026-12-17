@@ -51,7 +51,7 @@ it.each(Object.entries(timings))(
         +!!c.trigger,
       );
       expect(
-        c.skills
+        c.previousSkills
           .filter((x) => x.timing !== "TRIG" && x.zone !== "Deck")
           .map((x) => (x.timing === "ACT" ? "M" : x.timing[0]))
           .sort()

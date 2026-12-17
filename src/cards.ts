@@ -1,6 +1,7 @@
 import { expansionData } from "./expansion-data";
 import { expansionRules, sentinels } from "./expansion-skills";
 import { bt02Rules } from "./bt02-skills";
+import { workbookSkills } from "./approved-catalog";
 import { reviewedSkills } from "./review-spec";
 import { describeSkill } from "./skill-spec";
 import {
@@ -109,6 +110,7 @@ const values: Record<number, number> = {
 };
 // Skill identifiers are local and stable across replay frames.
 export type Activation =
+  | "approved"
   | "bladeCall"
   | "supply"
   | "insight"
@@ -440,6 +442,12 @@ function defineCard(
           : "Choose one of your units, and it gets Power +5,000 until end of turn. " +
             triggerText[trigger],
     });
+  const previousSkills=reviewedSkills(key) ?? [
+      ...(bt02Rules[key] ?? expansionRules[key] ?? []).map((a, i) => ({
+        ...a, id: key + "." + a.timing + "." + i,
+      })),
+      ...identify(key, skills),
+    ];
   return {
     key,
     name,
@@ -463,13 +471,8 @@ function defineCard(
       | undefined,
     drive: grade === 3 ? 2 : 1,
     legacySkills: identify(key, skills),
-    skills: reviewedSkills(key) ?? [
-      ...(bt02Rules[key] ?? expansionRules[key] ?? []).map((a, i) => ({
-        ...a,
-        id: key + "." + a.timing + "." + i,
-      })),
-      ...identify(key, skills),
-    ],
+    previousSkills,
+    skills: workbookSkills(key) ?? previousSkills,
     sentinel,
     playable: grade === 3 || Number.isFinite(power),
     practice: !(key in values),
@@ -483,10 +486,18 @@ export const cards = Object.fromEntries([
   ),
 ]);
 export const info = (card: Pick<Card, "key">) => cards[card.key];
-// Legacy saves predate the print review. Only those 27 rows have two versions.
-export function skillsFor(card: Pick<Card,"key">, reviewed: boolean) {
+// Select by recorded generation so the old command streams remain deterministic.
+// One usage key for both the engine and public skill inspections.
+export function skillUsageKey(c: Card, a:{id:string,timing:string,byName?:boolean}, shared = a.byName) {
+  if (!shared) return c.id + "/" + a.id;
+  const d = info(c);
+  if (c.key === 4003) return d.name + "/name.AUTO.0";
+  return d.name + "/name." + a.timing + "." + d.skills.findIndex(x => x.id === a.id);
+}
+
+export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = true) {
   const d=info(card);
-  return !reviewed && card.key<=27 ? d.legacySkills : d.skills;
+  return !reviewed && card.key<=27 ? d.legacySkills : approved || d.mechanic ? d.skills : d.previousSkills;
 }
 // Titles are part of the catalog name even when the board shows a short label.
 export function matchesCard(card: Pick<Card, "key">, query: string) {

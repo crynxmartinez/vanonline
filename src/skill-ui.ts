@@ -61,7 +61,7 @@ export function skillList(skills: readonly Skill[]) {
       .filter((a) => !("offNationOnly" in a && a.offNationOnly))
       .map((a) => {
         const zone =
-          a.id === "18.CONT.0"
+          "printedZone" in a && a.printedZone==="A/G" ? "Ally / Guardian" : a.id === "18.CONT.0"
             ? "Persona / Ally / Guardian"
             : a.zone === "Field"
               ? "Persona / Ally"
@@ -69,7 +69,7 @@ export function skillList(skills: readonly Skill[]) {
         const [text, granted] = a.text.split("\n[AUTO] ");
         const limit =
           a.limit === "copy-turn"
-            ? '<span class="ruleValue">1/Turn</span>'
+            ? '<span class="ruleValue">1/Turn'+("byName" in a && a.byName?" by name":"")+'</span>'
             : "";
         return `<div class="vanSkill"><div class="ruleHeader">${timing(a.timing)} ${esc(zone)} ${limit}</div>${skillText(text, true)}${granted ? `<div class="granted">${timing("AUTO")} ${skillText(granted, true)}</div>` : ""}<div class="ruleHelp" role="status" hidden></div></div>`;
       })

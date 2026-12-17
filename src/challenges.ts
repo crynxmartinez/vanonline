@@ -34,7 +34,7 @@ function position(changes: Record<number, number>, opening = false) {
   state.openingGrade = opening ? 0 : 3;
   state.log = ["Challenge · Fixed position"];
   for (const p of state.players) {
-    p.roundTwo=true;
+    p.roundTwo=p.approvedSet=true;
     p.deck.unshift(...p.hand.splice(0));
     if (opening) continue;
     const [one, two, three] = p.ride.splice(0);
@@ -137,16 +137,16 @@ export const challenges: Challenge[] = [
     bonus: (s) => s.battles?.[0]?.attacker === info({ key: 2 }).name,
   },
   {
-    name: "Two cards left",
+    name: "Three cards left",
     objective:
       "Finish your Persona attack with at least five cards in hand. ★ Reach six.",
-    hint: "With six Soul, Tsukuyomi can Flip 2 twice. Return a card each time, then use both drive checks.",
+    hint: "With six Soul, Tsukuyomi can Flip 2 once. Put a card in Soul, then use both drive checks.",
     setup() {
       const s = position({ 1: 3006, 2: 3007, 42: 3073, 3: 3039 });
       const p = s.players[0];
       damage(p, 43, 44, 41, 9);
       p.soul.push(take(p, 41), take(p, 43), take(p, 44));
-      p.hand = [take(p, 11), take(p, 21)];
+      p.hand = [take(p, 11), take(p, 21), take(p, 10)];
       top(p, 21, 41, 43, 44, 21, 9);
       top(s.players[1], 22);
       return s;

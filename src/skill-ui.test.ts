@@ -52,11 +52,11 @@ describe("Legacy Prem skill presentation", () => {
       );
     }
     expect(cards[2003].skills[0].text).toContain(
-      "When this unit attacks, you may pay COST",
+      "When this unit attacks, COST",
     );
-    expect(cards[2001].skills[0].text).toContain("only unit on the field");
+    expect(cards[2001].skills[0].text).toContain("When this unit is placed");
     expect(cards[7015].skills[1].text).toContain(
-      "other than Mermaid Idol, Riviere",
+      "other than \u201cMermaid Idol, Riviere\u201d",
     );
     expect(cards[2042].skills[0].text).toContain("grade 1 or 2 unit");
     expect(cards[2051].skills[0].text).toContain("boosts your Persona");

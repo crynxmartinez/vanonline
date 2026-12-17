@@ -210,6 +210,7 @@ export function decision(s: State) {
       }
       case "skill": {
         switch (m.effect) {
+          case "approved":return 15;
           case "activate": {
             const key = (
               m.slot === -1

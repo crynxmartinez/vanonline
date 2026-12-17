@@ -8,6 +8,7 @@ import {
   type Move,
   type Unit,
 } from "../src/game";
+import {approvedLabel} from "../src/approved";
 import type { Card } from "../src/cards";
 import type { Step, RideTrigger } from "../src/abilities";
 
@@ -43,6 +44,7 @@ function unit(u: Unit): Unit {
       "recycle",
       "retireAtEnd",
     ),
+    approvedData:u.approvedData && {...fields(u.approvedData,"stood","fromSoul","mandala","columnOnly"),...(u.approvedData.origin==="soul"?{origin:"soul"}:{})},
     under: u.under?.map(card),
     effects: u.effects?.map((line) =>
       fields(line, "source", "duration", "amount"),
@@ -59,7 +61,7 @@ function player(p: Player, side: Seat): Player {
       ? { ...mask(zone)(c, j), up: false }
       : fields(c, "key", "id", "up");
   return {
-    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo"),
+    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet"),
     hasStandTriggers: !side && p.hasStandTriggers,
     field: p.field.map((u) => u && unit(u)),
     heart: p.heart && unit(p.heart),
@@ -104,6 +106,7 @@ function prompt(step: RideTrigger, seat: Seat): RideTrigger {
           "persona",
           "review",
         ),
+        approved:step.approved&&fields(step.approved,"label","op"),
         identity,
         seat: 0,
         source: step.source && { key: step.source.key, id: "source" },
@@ -171,6 +174,8 @@ function choices(s: State, display?: Player) {
       },
     );
   }
+  if(step?.kind==="effect"&&step.approved&&step.mode==="search02")
+    moves.sort((a,b)=>(a.kind==="pick"?a.value:Infinity)-(b.kind==="pick"?b.value:Infinity))
   return moves.map((move, i) => ({
     move,
     view:
@@ -240,6 +245,7 @@ export function project(s: State, seat: Seat) {
         "drive",
         "damage",
       ),
+      approvedData:a.approvedData && fields(a.approvedData,"critical","blockG2","noHighGuard","noIntercept","pairGuard","handGuards","soulGuardCount"),
       guards: a.guards.map(card),
       intercepts: a.intercepts?.slice(),
       blitz: a.blitz && fields(a.blitz, "id", "index"),
@@ -261,5 +267,10 @@ export function project(s: State, seat: Seat) {
   if (mine && step?.kind === "effect" && step.review === "mochaPick")
     for (let j = 1; j <= Math.min(2, p.deck.length); j++)
       p.deck.at(-j)!.key = s.players[seat].deck.at(-j)!.key;
-  return { state, moves: mine ? choices(s, p).map((opt) => opt.view) : [] };
+  const moves=mine ? choices(s,p).map(opt=>opt.view) : [];
+  const shown=state.steps[0]
+  if(mine && step?.kind==="effect"&&step.approved&&step.mode==="option"&&shown?.kind==="effect"&&shown.approved){
+    shown.approved.labels=Object.fromEntries(moves.filter(m=>m.kind==="pick").map(m=>[m.value,approvedLabel(step,m.value,s.players[seat])]))
+  }
+  return {state,moves};
 }

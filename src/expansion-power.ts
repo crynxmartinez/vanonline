@@ -1,6 +1,7 @@
 import { info, type Card } from "./cards";
 import { chains, soulBonus, thresholds } from "./expansion-skills";
 import type { Player, State, Seat, Unit } from "./game";
+import { approvedContinuous, approvedCritical } from "./approved-passive-power";
 export const occupied = (p: Player) =>
   [0, 2, 3, 4, 5].filter((i) => p.field[i]);
 export const named = (c: Card | null | undefined, name: string) =>
@@ -15,6 +16,8 @@ const mixed = (p: Player, u: Unit) =>
   p.field.some((c) => c && info(c).nation !== info(u).nation);
 export function restrained(p: Player, i: number) {
   const u = p.field[i]!;
+  if (p.approvedSet)
+    return (u.key === 3021 && !p.soul.length) || (u.key === 6034 && i === 1);
   return (
     !u.released &&
     ([3021, 6004].includes(u.key) ||
@@ -23,6 +26,7 @@ export function restrained(p: Player, i: number) {
   );
 }
 export function ongoing(s: State, seat: Seat, i: number) {
+  if (s.players[seat].approvedSet) return approvedContinuous(s, seat, i);
   const p = s.players[seat],
     q = s.players[1 - seat],
     u = p.field[i]!,
@@ -84,6 +88,7 @@ export function ongoing(s: State, seat: Seat, i: number) {
   return n;
 }
 export function extraCritical(p: Player, i: number) {
+  if (p.approvedSet) return approvedCritical(p, i);
   if (i !== 1) return 0;
   switch (p.field[1]!.key) {
     case 5002:

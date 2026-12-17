@@ -37,6 +37,7 @@ const schema = z.strictObject({
   format: z.literal("vanonline.sandbox"),
   version: z.literal(1),
   roundTwo: z.boolean().optional(),
+  approvedSet: z.boolean().optional(),
   rules: z.literal(rules.version),
   seed: z.int().min(0).max(4294967295),
   turn: z.int().min(1).max(999),
@@ -85,6 +86,7 @@ export function scenario(
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
+    approvedSet: true,
     rules: rules.version,
     seed: s.seed,
     turn: s.turn,
@@ -122,6 +124,7 @@ export function draftPractice(deck: Deck): Setup {
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
+    approvedSet: true,
     rules: rules.version,
     seed: s.seed,
     turn: 7,
@@ -136,6 +139,7 @@ function initial(setup: Setup) {
     importList(p.list, "sandbox-" + i),
   );
   const s=start(a.team, setup.seed, 0, [a, b]);
+  if(setup.approvedSet && setup.roundTwo)for(const p of s.players)p.approvedSet=true;
   if(setup.roundTwo)for(const p of s.players)p.roundTwo=true;
   return s;
 }

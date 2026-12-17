@@ -1,4 +1,4 @@
-import { cards, info, type Card } from "./cards";
+import { cards, info, skillUsageKey, type Card } from "./cards";
 import {
   actor,
   apply,
@@ -10,6 +10,7 @@ import {
   type State,
 } from "./game";
 import { allies, faceUp } from "./abilities";
+import {approvedHook} from "./approved";
 import { flushExpansion, onResult } from "./expansions";
 import { builtins, type Deck } from "./workshop";
 
@@ -53,8 +54,8 @@ export const routes = [
   },
   {
     boss: 7002,
-    cost: "Have three Allies. Flip 2 and discard another Top Idol on a Persona hit.",
-    flips: 2,
+    cost: "Have three Allies. Flip 1 and discard another Top Idol after a Persona hit.",
+    flips: 1,
   },
 ];
 
@@ -172,7 +173,8 @@ function pending(s: State, moves: Move[], settings: Settings) {
   if (actor(s) === 0) {
     if (step.kind === "find" && step.search === "exchange")
       return picks.find((m) => m.value === 2) ?? skip;
-    if (step.kind === "effect" && step.sequence) {
+    if (step.kind === "effect" && (step.sequence || step.approved)) {
+      if (step.key===5003 && step.mode==="option" && settings.boss===5002) return picks.find(m=>m.value===2) ?? skip;
       if (step.mode === "look") return picks.at(-1);
       if (
         step.key === 5003 &&
@@ -320,15 +322,26 @@ export function readiness(s: State, settings: Settings): string {
   if (boss === 2009) return branch.attack?.drive ? "drive" : "No drive check";
   if (boss !== 5002) {
     if (branch.steps.length) return unknown;
-    onResult(branch, true);
-    flushExpansion(branch);
+    if (p.approvedSet) {
+      // Riviere pays after the hit resolves. Probe current resources only,
+      // without drawing checks or assuming the defender survives damage.
+      if (boss === 7002) {
+        const unit = p.field[1]!;
+        if (p.usedSkills?.includes(skillUsageKey(unit, info(unit).skills[1]))) return "Already used this turn";
+        return "hit";
+      }
+      approvedHook(branch,"hit",0,1,branch.players[0].field[1]!);
+    } else {
+      onResult(branch, true);
+      flushExpansion(branch);
+    }
   }
   const held = reserves(settings).filter((piece) =>
     settings.pieces.includes(piece),
   );
   const costs =
     boss === 5002
-      ? ["material02", "material02"]
+      ? p.approvedSet ? ["option","sacrifice","sacrifice"] : ["material02", "material02"]
       : [
           ...Array<string>(route.flips).fill("flip"),
           "discard",
@@ -381,6 +394,7 @@ function absent(p: Player, pieces: Piece[]) {
 
 export function trial(deck: Deck, settings: Settings, seed: number): Outcome {
   let s = start(deck.team, seed, settings.first, [deck, builtins[0]]);
+  for(const p of s.players) p.approvedSet = p.roundTwo = true;
   s.redrawSeat = 0;
   s = apply(s, nextDecision(s, settings)!);
   const opening = s.players[0].hand.map((c) => c.key);

@@ -1,3 +1,4 @@
+import {approvedHook} from "./approved";
 import { info, type Card } from "./cards";
 import { grant, power } from "./battle";
 import { retire, canFlip, type Mode, type Effect } from "./bt01";
@@ -118,6 +119,7 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
       break;
     case "insight":
       p.soul.push(p.deck.pop()!);
+      approvedHook(s,"essence",s.active,-1,p.soul.at(-1)!);
       s.log.push("CEO Amaterasu · Essence 1.");
       if (p.deck.length) s.steps.unshift(effect(s, u, "insight", "peek"));
       break;
@@ -142,6 +144,7 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
       p.soul.push({ key: u.key, id: u.id });
       p.drop.push(...(u.under ?? []));
       p.field[m.slot] = null;
+      approvedHook(s,"soul",s.active,m.slot,u);
       if (m.effect === "supply") draw(p);
       else
         s.steps.unshift({
@@ -314,17 +317,18 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "discard":
       p.drop.push(...p.hand.splice(i, 1));
+      approvedHook(s,"discard",e.seat,-1,p.drop.at(-1)!,c);
       log("Discarded one card.");
       break;
     case "peek":
-      lookBonus(p);
+      if(p.approvedSet)approvedHook(s,"look",e.seat,-1,c);else lookBonus(p);
       if (i) p.deck.unshift(p.deck.pop()!);
       break;
     case "enemy":
       log(retire(s, q, i) + " retired.");
       break;
     case "stand":
-      observeStand(p, i);
+      if(p.approvedSet){const r=p.field[i]!;if(r.rest){r.rest=false;approvedHook(s,"stand",e.seat,i,r)}} else observeStand(p, i);
       break;
   }
   if (e.remaining > 1 && e.mode !== "enemy") {
@@ -349,7 +353,7 @@ export function resolveReview(s: State, e: Effect, i?: number) {
     case "overlord":
       if (e.mode === "flip") next("overlord", "discard", 2);
       else if (u) {
-        observeStand(p, p.field.indexOf(u));
+        if(p.approvedSet){u.rest=false;approvedHook(s,"stand",e.seat,p.field.indexOf(u),u)}else observeStand(p, p.field.indexOf(u));
         u.singleDrive = true;
         log("Stand · drive −1 this turn.");
       }
@@ -425,7 +429,7 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "mocha":
       if (p.deck.length) {
-        lookBonus(p);
+        if(p.approvedSet)approvedHook(s,"look",e.seat,-1,c);else lookBonus(p);
         next("mochaPick", "option");
       }
       break;

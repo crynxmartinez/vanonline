@@ -7,6 +7,16 @@ import {
 } from "./expansion-power";
 import { info, rules, type Card } from "./cards";
 import { advancedPower, blitzShield } from "./advanced";
+import {
+  approvedAuras,
+  canBoost,
+  duringAttack,
+  duringBoost,
+} from "./approved-passive-power";
+import { previewAttack as previewEarly } from "./approved-early";
+import { previewAttack as previewMiddle } from "./approved-middle";
+import { previewAttack as previewLate } from "./approved-late";
+import { interceptBonus } from "./approved-passive";
 
 import type { State, Seat, Unit, Move, Player } from "./game";
 
@@ -81,6 +91,22 @@ export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
     if (amount) rows.push({ source, amount, duration, unitId: u.id });
   };
   add(info(u).name + " · Continuous", ongoing(s, id, i));
+  if (p.approvedSet && id === s.active) {
+    approvedAuras(p, i, add);
+    const a = s.attack;
+    if (a?.from === i)
+      add(
+        info(u).name + " · attacking",
+        duringAttack(s, i, a.boost, a.to),
+        battle,
+      );
+    if (a?.boost && a.from + 3 === i)
+      add(
+        info(u).name + " · boosting",
+        duringBoost(s, a.from, power(s, id, a.from), a.to),
+        battle,
+      );
+  }
   if (
     id !== s.active &&
     i === 1 &&
@@ -94,18 +120,20 @@ export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
   if (u.key === 6 && i === 1 && s.active === id && p.hand.length >= 4)
     add("Amaterasu · four or more in hand", 4);
   if (
+    !p.approvedSet &&
     (p.roundTwo ? [2001] : [8, 20, 2001]).includes(u.key) &&
     !p.field.some((v) => v && v !== u && info(v).nation === info(u).nation)
   )
     add(info(u).name + " · only unit on your field", -2);
   if (
+    !p.approvedSet &&
     u.key === 39 &&
     i === 1 &&
     s.active === id &&
     s.players[1 - id].field.every((v) => !v || v.rest)
   )
     add("Hell Spider · all opponents resting", 3);
-  if (i === 1 && id === s.active) {
+  if (!p.approvedSet && i === 1 && id === s.active) {
     if (u.key === 2007 && !p.soul.length) add("CoCo · empty Soul", 3);
     if (u.key === 2013 && p.drop.some((x) => x.key === 2013))
       add("Nightmist · copy in Drop", 3);
@@ -147,20 +175,36 @@ export function boostRestriction(s: State, i: number) {
   if (i >= 3) return "Only front units can attack";
   if (!f[i + 3]) return "No Ally behind this unit";
   if (f[i + 3]!.rest) return "The booster is rested";
-  if (info(f[i + 3]!).grade > 1) return "Boost requires grade 0 or 1";
+  if (!canBoost(s.players[s.active], i, f[i + 3]!))
+    return "Boost requires grade 0 or 1";
   return "";
 }
-export function supportLines(s: State, i: number): PowerLine[] {
+export function supportLines(
+  s: State,
+  i: number,
+  to?: number,
+  unboosted?: number,
+): PowerLine[] {
   const f = s.players[s.active].field,
     rear = f[i + 3],
     front = f[i];
   // Committed boosters have already rested.
-  if (!rear || !front || info(rear).grade > 1) return [];
+  if (!rear || !front || !canBoost(s.players[s.active], i, rear)) return [];
   const rows = unitLines(s, s.active, i + 3).map((line) => ({
     ...line,
     source: "Boost · " + line.source,
     duration: battle,
   }));
+  if (!s.attack && s.players[s.active].approvedSet) {
+    const amount = duringBoost(s, i, unboosted ?? power(s, s.active, i), to);
+    if (amount)
+      rows.push({
+        source: "Boost · " + info(rear).name + " · boosting",
+        unitId: rear.id,
+        amount,
+        duration: battle,
+      });
+  }
   return [...rows, ...boostSkillLines(s, i)];
 }
 // These are the extra skills that fire on boost, separate from the unit's power.
@@ -170,6 +214,16 @@ export function boostSkillLines(s: State, i: number): PowerLine[] {
     rear = field[i + 3];
   if (!front || !rear) return [];
   const rows: PowerLine[] = [];
+  if (s.players[s.active].approvedSet) {
+    if (rear.key === 27)
+      rows.push({
+        source: info(rear).name + " · boost skill",
+        unitId: rear.id,
+        amount: 3,
+        duration: battle,
+      });
+    return rows;
+  }
   if (
     (rear.key === 2062 && front.key === 2016) ||
     (rear.key === 31 && front.key === 30) ||
@@ -230,6 +284,7 @@ export const support = (s: State, i: number) => sum(supportLines(s, i));
 export function strikeBonus(s: State, i: number, to?: number) {
   const p = s.players[s.active],
     key = p.field[i]?.key;
+  if (p.approvedSet && (key ?? 0) >= 28) return 0;
   if (key === 2004 && i === 1 && to === 1) return 3;
   if (key === 33 && i === 1) return 5;
   if (!p.roundTwo && key === 18 && p.hand.length >= 4) return 3;
@@ -253,7 +308,20 @@ function attackLines(s: State, i: number, boost: boolean, to?: number) {
       duration: battle,
     });
   // The real declaration records this turn bonus on the attacker.
-  if (!s.attack && boost && p.field[i]?.key === 29)
+  if (!s.attack && p.approvedSet) {
+    const amount =
+      duringAttack(s, i, boost, to) +
+      previewEarly(s, i, to ?? 1, boost) +
+      previewMiddle(s, i, to ?? 1, boost) +
+      previewLate(s, i, to ?? 1, boost);
+    if (amount)
+      rows.push({
+        source: info(p.field[i]!).name + " · attack forecast",
+        amount,
+        duration: battle,
+      });
+  }
+  if (!p.approvedSet && !s.attack && boost && p.field[i]?.key === 29)
     rows.push({
       source: info(p.field[i]!).name + " · Boosted",
       amount: 5,
@@ -263,6 +331,7 @@ function attackLines(s: State, i: number, boost: boolean, to?: number) {
     !s.attack &&
     boost &&
     i === 1 &&
+    !p.approvedSet &&
     p.field[1]?.key === 2070 &&
     p.field[4] &&
     info(p.field[4]).nation === info(p.field[1]).nation
@@ -274,7 +343,7 @@ function attackLines(s: State, i: number, boost: boolean, to?: number) {
     });
   if (!s.attack && p.roundTwo && boost && p.field[i]?.key === 21 && i !== 1)
     rows.push({ source: "Gallatin · Boosted", amount: 3, duration: battle });
-  if (boost) rows.push(...supportLines(s, i));
+  if (boost) rows.push(...supportLines(s, i, to, sum(rows)));
   if (boost && s.attack?.from === i && s.attack.shadeBoost)
     rows.push({ source: "Evil Shade · boost", amount: 4, duration: battle });
   if (i === 1 && p.mate && !p.heart)
@@ -289,7 +358,8 @@ export const offense = (s: State, i: number, boost: boolean, to?: number) =>
   sum(attackLines(s, i, boost, to));
 export const defense = (s: State) =>
   power(s, s.active === 0 ? 1 : 0, s.attack!.to) + s.attack!.shield;
-export function interceptShield(p: Player, c: Card) {
+export function interceptShield(p: Player, c: Card, boosted?: boolean) {
+  if (p.approvedSet) return info(c).guard + interceptBonus(p, c, boosted);
   return (
     info(c).guard +
     ([2041, 2049, 2056, 2060, 2065, 2071, 4044, 5044, 7020].includes(c.key) &&
@@ -314,7 +384,9 @@ export function shieldLines(s: State): PowerLine[] {
       " · " +
       info(c).name,
     amount: a.intercepts?.includes(c.id)
-      ? interceptShield(s.players[1 - s.active], c) +
+      ? (s.players[1 - s.active].approvedSet
+          ? info(c).guard
+          : interceptShield(s.players[1 - s.active], c)) +
         (a.shieldBonuses?.[c.id] ?? 0)
       : info(c).guard + (a.shieldBonuses?.[c.id] ?? 0),
     duration: battle,
@@ -349,6 +421,20 @@ export function compareBattle(s: State, m: Pairing = s.attack!): Comparison {
     target = s.players[enemy].field[m.to]!;
   const attack = attackLines(s, m.from, m.boost, m.to);
   const defend = [...unitLines(s, enemy, m.to), ...shieldLines(s)];
+  if (
+    !s.attack &&
+    s.players[enemy].approvedSet &&
+    m.to === 1 &&
+    target.key === 6034 &&
+    !m.boost
+  ) {
+    defend.push({
+      source: "Striken · unboosted attack",
+      unitId: target.id,
+      amount: 5,
+      duration: battle,
+    });
+  }
   return {
     attacker: info(front).name,
     target: info(target).name,
@@ -361,12 +447,14 @@ export function compareBattle(s: State, m: Pairing = s.attack!): Comparison {
         ? 1
         : 0) +
       extraCritical(s.players[active], m.from) +
-      (m.from === 1
-        ? thresholdCritical(
-            front.key,
-            s.attack ? (s.attack.threshold ? 100 : 0) : power(s, active, 1),
-          )
-        : 0),
+      (s.players[active].approvedSet
+        ? (s.attack?.approvedData?.critical ?? 0)
+        : m.from === 1
+          ? thresholdCritical(
+              front.key,
+              s.attack ? (s.attack.threshold ? 100 : 0) : power(s, active, 1),
+            )
+          : 0),
     blocked: !!s.attack?.blocked,
     shield: s.attack?.shield ?? 0,
     attackLines: attack,

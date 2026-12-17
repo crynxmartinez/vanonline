@@ -47,6 +47,7 @@ export function exportReplay(r: Run) {
     seed: r.setup.seed,
     timing: r.setup.timing ?? 1,
     roundTwo: r.setup.roundTwo === true,
+    approvedSet: r.setup.approvedSet === true && r.setup.roundTwo === true,
     lists: r.setup.lists.map(snapshot),
     level: r.level,
     difficulty: r.difficulty,
@@ -65,6 +66,7 @@ export function importReplay(raw: string) {
   )
     throw Error("Incompatible replay format. Use Legacy Prem 1.5.");
   if (
+    (v.approvedSet !== undefined && typeof v.approvedSet !== "boolean") ||
     (v.roundTwo !== undefined && typeof v.roundTwo !== "boolean") ||
     !Number.isInteger(v.level) ||
     !opponents[v.level] ||
@@ -112,6 +114,7 @@ export function importReplay(raw: string) {
     throw Error("Incompatible replay engine version");
   if (v.timing === 1) delete r.setup.timing;
   if (!v.roundTwo) delete r.setup.roundTwo;
+  if (!v.roundTwo || !v.approvedSet) delete r.setup.approvedSet;
   r.imported = true;
   if ([0, 1, 2, 3].includes(v.difficulty)) r.difficulty = v.difficulty;
   if (Number.isInteger(v.anchor) && b.ride.includes(v.anchor))

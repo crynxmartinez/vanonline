@@ -1,3 +1,4 @@
+import { skillUsageKey } from "./cards";
 import { type Card, type cards, number } from "./cards";
 import { actor, legal, type State } from "./game";
 import { compareBattle, outlook } from "./battle";
@@ -12,7 +13,7 @@ export function availability(s: State, c: Card, skill: Skill) {
   const here = slot >= 0 ? slot === 1 ? "Persona" : "Ally" :
     p.hand.some(x=>x.id===c.id) ? "Hand" : p.drop.some(x=>x.id===c.id) ? "Drop" : "";
   if (!here) return "Condition · " + skill.when;
-  if (skill.limit === "copy-turn" && p.usedSkills?.includes(c.id + "/" + skill.id))
+  if (skill.limit === "copy-turn" && p.usedSkills?.includes(skillUsageKey(c,skill)))
     return "Already used this turn";
   if (here !== skill.zone && !(skill.zone==="Field" && slot>=0) &&
     !(skill.zone==="Guardian" && here==="Hand"))

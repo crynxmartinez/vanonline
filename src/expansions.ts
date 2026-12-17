@@ -678,7 +678,7 @@ export function mainChoices(p: Player, q: Player, moves: Move[]) {
     if (!u || u.key < 3000 || u.key > 7035) return;
     const k = u.key;
     if (
-      !info(u).skills.some(
+      !info(u).previousSkills.some(
         (x) =>
           x.timing === "ACT" &&
           (x.zone === "Field" || x.zone === (i === 1 ? "Persona" : "Ally")),

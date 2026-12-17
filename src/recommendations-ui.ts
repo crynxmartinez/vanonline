@@ -37,7 +37,7 @@ const guides = [
     opening:
       "Follow the Ride Deck. Call Burning Horn in front once Overlord is your Persona. Compare a safer Ally target with a Persona attack.",
     budget:
-      "Keep Flip 2 and another The End in hand. A hit on either target can Stand The End.",
+      "Keep Flip 2 and another The End in hand. A hit on either target can Stand The End with drive -1. With Overlord in Soul, gain 5,000 Power.",
     counter:
       "Your rival can deny the first hit. Save a boosted Ally for later.",
     fallback:
@@ -51,7 +51,7 @@ const guides = [
     opening:
       "Ride Blaupanzer, then Blaukluger. Ride Stern over it and call Dancing Wolf behind Stern. Boost the first attack into the Persona.",
     budget:
-      "Save Flip 2 and two discards. On a hit, Stand both. Wolf gains 3,000 and Stern loses Twin Drive for the turn.",
+      "Save Flip 2 and two discards. On a hit, Stand both. With Blaukluger in Soul, Wolf gains 5,000 plus its own 3,000. Stern gets drive -1.",
     counter:
       "Guarding the first attack denies the Stand. Attack before spending resources elsewhere.",
     fallback:
@@ -80,7 +80,7 @@ const guides = [
     opening:
       "Follow the Ride Deck. Attack with side columns before Rose so a successful call can replace a Rested Ally.",
     budget:
-      "Save Flip 1 and another Rose. On a Persona hit look at up to five, call up to two to distinct circles, then shuffle.",
+      "Save Flip 1 and another Rose. On a Persona hit look at the top five, call up to two to distinct circles, then shuffle. Your grade 0 Allies gain 3,000.",
     counter:
       "A guard denies the whole sequence. Leave a strong Ally ready if you expect it.",
     fallback:
@@ -95,9 +95,9 @@ const guides = [
     opening:
       "Ride Mermaid Idol, Super Idol and Top Idol in order. Call three Allies and lead with the Persona so the power bonuses matter.",
     budget:
-      "Hold Flip 2 and another Top Idol. A Persona hit can give up to three Allies 5,000 each.",
+      "Hold Flip 1 and another Top Idol. After a Persona hit, give up to three Allies 5,000 each.",
     counter:
-      "An early guard denies the bonuses. Set up boosters before committing to the attack.",
+      "If blocked, discard two to ride a grade 3 Riviere from hand as Stand with drive -1.",
     fallback:
       "Use the extra ride draws for guarding or build a Pearl Sisters column.",
   },

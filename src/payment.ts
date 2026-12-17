@@ -1,4 +1,4 @@
-import { actor, apply, legal, type State, type Move } from "./game";
+import { actor, apply, legal, onlineMoves, type State, type Move } from "./game";
 
 // Keep physical IDs until confirmation. Vent removes Soul entries and shifts indices.
 export function payment(s: State) {
@@ -38,6 +38,18 @@ export function preparePayment(s: State, ids: string[]) {
   )
     return;
   const events: { state: State; move: Move }[] = [];
+  // Redacted steps have no continuation. The server applies these picks atomically.
+  const step = s.steps[0];
+  if (onlineMoves.has(s) && step?.kind === "effect" && step.approved) {
+    const zone = p.zone.slice();
+    for (const id of ids) {
+      const value = zone.findIndex((c) => c.id === id);
+      if (value < 0) return;
+      events.push({state: s, move: {kind: "pick", value}});
+      if (!p.flip) zone.splice(value, 1);
+    }
+    return {state:s, events};
+  }
   let state = s;
   for (const id of ids) {
     const e = state.steps[0];

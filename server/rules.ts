@@ -154,6 +154,7 @@ export function begin(t: Table, now: number) {
   s.redrawSeat = 0;
   for (const p of s.players) {
     p.roundTwo = true;
+    p.approvedSet = true;
     for (let i = p.deck.length - 1; i > 0; i--) {
       const j = randomInt(i + 1);
       [p.deck[i], p.deck[j]] = [p.deck[j], p.deck[i]];

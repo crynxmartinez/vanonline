@@ -30,7 +30,7 @@ it("indexes only the 80 unique BT02 base prints with separate art and mobile fra
     expect(cards[k]).toBe(card);
     expect(practice(k, 42).players[0].hand[0].key).toBe(k);
     expect(
-      card.skills
+      card.previousSkills
         .filter((a) => a.timing !== "TRIG")
         .map((a) => a.timing)
         .join(","),

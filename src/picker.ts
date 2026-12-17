@@ -60,6 +60,7 @@ const searches = {
   alephRide: ["Aleph", "Ride"],
 };
 function instruction(step: Step) {
+  if(step.kind==="effect"&&step.approved)return [step.approved.label,info({key:step.key}).name,"Select"];
   if (step.kind === "effect" && step.sequence)
     return [
       step.sequence.label ?? "Choose from Soul",

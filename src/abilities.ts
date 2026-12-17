@@ -46,7 +46,7 @@ export const faceUp = (p: Player) =>
   p.damage.flatMap((d, i) => (d.up ? [i] : []));
 export function skills(p: Player, moves: Move[], q?: Player) {
   const up = faceUp(p);
-  if (info(p.field[1]!).grade === 2 && up.length >= 3)
+  if (!p.approvedSet && info(p.field[1]!).grade === 2 && up.length >= 3)
     p.drop.forEach((c, target) => {
       if (c.key === 37)
         for (const payment of payments(up, 3))
@@ -69,10 +69,10 @@ export function skills(p: Player, moves: Move[], q?: Player) {
       });
   });
   p.field.forEach((u, slot) => {
-    if (!u) return;
+    if (!u || (p.approvedSet && u.key>27 && !info(u).mechanic)) return;
     function add(effect: Activation, cost = 0, target = -1) {
       const rows =
-        !p.roundTwo && u!.key <= 27 ? info(u!).legacySkills : info(u!).skills;
+        !p.roundTwo && u!.key <= 27 ? info(u!).legacySkills : p.approvedSet || info(u!).mechanic ? info(u!).skills : info(u!).previousSkills;
       const skill = rows.find(
         (a) =>
           a.timing === "ACT" &&
@@ -269,14 +269,14 @@ export function queuePlacement(s: State, slot: number, previous?: Card) {
   const p = s.players[s.active];
   if (
     previous &&
-    ([3, 16, 27, 32, 78, 2024, 2035].includes(previous.key) ||
+    (p.approvedSet ? info(previous).skills.some(a=>a.zone==="Soul" && /call this card from your Soul to an Ally circle or draw a card/i.test(a.text)) || previous.key===7 : [3, 16, 27, 32, 78, 2024, 2035].includes(previous.key) ||
       (p.roundTwo && previous.key === 7)) &&
     info(previous).nation === info(p.field[1]!).nation
   )
     batch.push({
       kind: "starter",
       id: previous.id,
-      ...(p.roundTwo && [3, 16, 27].includes(previous.key)
+      ...(p.roundTwo && (p.approvedSet && previous.key!==7 || [3, 16, 27].includes(previous.key))
         ? { draw: true }
         : {}),
     });
@@ -290,7 +290,7 @@ export function queuePlacement(s: State, slot: number, previous?: Card) {
   )
     batch.push({ kind: "retire", slot });
   if (p.roundTwo) batch.push(...reviewPlacement(s, slot, previous));
-  const placement = placed(s, slot) ?? placement02(s, slot);
+  const placement = p.approvedSet ? undefined : placed(s, slot) ?? placement02(s, slot);
   if (placement) batch.push(placement);
   if (batch.length > 1) s.steps.unshift({ kind: "priority", options: batch });
   else s.steps.unshift(...batch);

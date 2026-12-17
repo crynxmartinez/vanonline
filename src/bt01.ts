@@ -1,3 +1,4 @@
+import {approvedChoices, approvedHook} from "./approved";
 import { effectChoices02, galleryCopies, retired02 } from "./bt02";
 import { reviewChoices, type ReviewOp } from "./review-effects";
 import { grant } from "./battle";
@@ -40,6 +41,7 @@ const labels = {
 };
 export type Mode = keyof typeof labels;
 export type Effect = {
+  approved?: {op:string; label:string; [key:string]:any};
   review?: ReviewOp;
   announced?: boolean;
   identity?: {
@@ -66,7 +68,7 @@ export type Effect = {
 export const effectTitle = (e: Effect) =>
   cards[e.key].name +
   " · " +
-  (e.sequence?.label ?? labels[e.mode]) +
+  (e.approved?.label ?? e.sequence?.label ?? labels[e.mode]) +
   (e.mode === "flip" || e.mode === "vent" ? " " + e.remaining : "");
 
 export function event(
@@ -79,6 +81,7 @@ export function event(
   return { kind: "effect", seat, key, mode, remaining, optional };
 }
 export function effectMoves(s: State, e: Effect): Move[] {
+  if(e.approved) return approvedChoices(s,e);
   if (e.review) return reviewChoices(s, e);
   if (e.sequence) return choices(s, e);
   const p = s.players[e.seat],
@@ -201,6 +204,10 @@ export function retire(s: State, p: Player, slot: number) {
   const c = p.field[slot]!;
   p.field[slot] = null;
   p.drop.push({ key: c.key, id: c.id }, ...(c.under ?? []));
+  if(p.approvedSet){
+    approvedHook(s,"retire",s.players[0]===p?0:1,slot,c,p.approvedData?.retireSource);
+    return info(c).name;
+  }
   retired02(s, p, c);
   retired(s, p, c);
   if (c.key === 34 && canFlip(p, 1))

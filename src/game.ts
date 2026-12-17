@@ -1,3 +1,5 @@
+import { approvedActivate, approvedHook, approvedMoves, approvedResolve } from "./approved";
+import {approvedGuard, approvedBeforePass, approvedClose, approvedIntercept, approvedGuardLegal, approvedPassLegal, approvedDeclare, approvedGuardStart} from "./approved-passive";
 import { windowStart, windowEnd, trackSteps } from "./timing";
 import { recordSkills, type SkillCue } from "./skill-events";
 import { checkDeck, gList, type Deck } from "./workshop";
@@ -74,6 +76,7 @@ export type Seat = 0 | 1;
 export const names = ["Raphael", "Rin"];
 export const other = (i: Seat): Seat => (i === 0 ? 1 : 0);
 export type Unit = Card & {
+  approvedData?:Record<string,any>;
   released?: boolean;
   singleDrive?: boolean;
   extraDrive?: boolean;
@@ -97,6 +100,8 @@ export type Unit = Card & {
 };
 export type Player = {
   roundTwo?: boolean;
+  approvedSet?: boolean;
+  approvedData?:Record<string,any>;
   restore?: boolean;
   hiddenBind?: Card[];
   usedSkills?: string[];
@@ -119,6 +124,7 @@ export type Player = {
   orderPlayed?: boolean;
 };
 type Attack = {
+  approvedData?:Record<string,any>;
   fixedGuards?: number;
   shieldBonuses?: Record<string, number>;
   threshold?: boolean;
@@ -333,7 +339,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
   const grade = info(p.field[1]!).grade;
   if (s.phase === "over") return [];
   if (s.steps.length) return pendingMoves(s, s.steps[0]);
-  advancedChoices(s, p, q, moves);
+  if(!p.approvedSet || s.phase!=="guard" || approvedPassLegal(s))advancedChoices(s, p, q, moves);
   switch (s.phase) {
     case "stride":
       return [...strideMoves(s, p, q), { kind: "main" }];
@@ -362,8 +368,8 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
         if (p.field[slot] || p.field[slot + 3])
           moves.push({ kind: "swap", slot });
       skills(p, moves,q);
-      mainSkills(p, q, moves);
-      extra.mainChoices(p, q, moves);
+      if(p.approvedSet) approvedMoves(s,moves);
+      else {mainSkills(p, q, moves); extra.mainChoices(p, q, moves);}
       return [...moves, s.turn === 1 ? { kind: "end" } : { kind: "battle" }];
     case "battle":
       p.field.slice(0, 3).forEach((u, from) => {
@@ -372,7 +378,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
           1,
           0,
           2,
-          ...(u.backAttack ? [3, 4, 5] : u.key === 23 ? [from + 3] : []),
+          ...(u.backAttack ? u.approvedData?.columnOnly?[from+3]:[3, 4, 5] : u.key === 23 ? [from + 3] : []),
         ])
           if (q.field[to]) {
             moves.push({ kind: "strike", from, to, boost: false });
@@ -385,8 +391,9 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
       {
         for (const c of p.hand) {
           const attacking = q.field[s.attack!.from]!;
+          if(p.approvedSet && !approvedGuardLegal(s,c)) continue;
           if (
-            attacking.key === 2017 &&
+            !p.approvedSet && attacking.key === 2017 &&
             info(attacking).nation === info(q.field[1]!).nation &&
             info(c).grade === 0
           )
@@ -398,10 +405,11 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
             !s.attack!.blocked
           )
             for (const d of p.hand)
-              if (d.id !== c.id && info(d).nation === info(c).nation)
+              if (d.id !== c.id && (p.approvedSet ? approvedGuardLegal(s,c,d) : info(d).nation === info(c).nation))
                 moves.push({ kind: "sentinel", id: c.id, discard: d.id });
         }
-        for (const slot of [0, 2]) {
+        for (const slot of (p.approvedSet ? allies : [0,2])) {
+          if(p.approvedSet){ if(!s.attack?.approvedData?.noIntercept && approvedIntercept(s,slot))moves.push({kind:"intercept",slot}); continue; }
           const u = p.field[slot];
           if (
             q.field[1]?.key !== 2006 &&
@@ -413,7 +421,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
             moves.push({ kind: "intercept", slot });
         }
       }
-      return [...moves, { kind: "pass" }];
+      return p.approvedSet && !approvedPassLegal(s) ? moves : [...moves, { kind: "pass" }];
     case "damage":
     case "drive": {
       if (!s.check) return [{ kind: "reveal" }];
@@ -432,7 +440,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
           });
         else if (trigger === "Stand")
           p.field.forEach((v, slot) => {
-            if (v) moves.push({ kind: "stand", slot });
+            if (v && (!p.approvedSet || slot!==1 && v.rest)) moves.push({ kind: "stand", slot });
           });
         else if (trigger === "Heal" && p.damage.length >= q.damage.length)
           p.damage.forEach((_, slot) => moves.push({ kind: "heal", slot }));
@@ -471,7 +479,8 @@ function begin(s: State) {
       : null,
   );
   draw(s, s.active);
-  extra.startRide(s);
+  if(p.approvedSet)approvedHook(s,"rideStart",s.active,1,p.field[1]!);
+  else extra.startRide(s);
   s.log.push("Turn " + s.turn + " · " + names[s.active] + " stands and draws.");
 }
 function afterRide(s: State, p: Player) {
@@ -480,17 +489,19 @@ function afterRide(s: State, p: Player) {
 }
 function main(s: State, p: Player) {
   s.phase = "main";
-  extra.startMain(s);
+  if(p.approvedSet)approvedHook(s,"main",s.active,1,p.field[1]!);
+  else extra.startMain(s);
   const key = p.field[1]!.key;
-  if (((!p.roundTwo && key === 6) || key === 28) && p.deck.length) {
+  if (((!p.roundTwo && key === 6) || !p.approvedSet && key === 28) && p.deck.length) {
     p.soul.push(p.deck.pop()!);
     s.log.push(cards[key].name + " · Essence 1.");
     if (key === 6 && p.deck.length) s.steps.push(event(s.active, key, "peek"));
     if (key === 28 && p.damage.some((d) => !d.up))
       s.steps.push(event(s.active, key, "counter"));
   }
-  if ([9, 13, 36, 2011, 2021].includes(key) && p.deck.length) {
+  if ((p.approvedSet ? [9,13] : [9, 13, 36, 2011, 2021]).includes(key) && p.deck.length) {
     p.soul.push(p.deck.pop()!);
+    if(p.approvedSet)approvedHook(s,"essence",s.active,-1,p.soul.at(-1)!);
     const amount=p.roundTwo && (key===9 || key===13) ? 5 : 2;
     grant(p.field[1]!, amount, p.field[1]!, "Essence 1");
     s.log.push(
@@ -508,6 +519,7 @@ function close(s: State) {
     s.seed = shuffle(p.deck, s.seed);
     s.log.push("Returned the attacking Ally and shuffled.");
   }
+  if(defender.approvedSet){approvedHook(s,"close",s.active,a.from,s.players[s.active].field[a.from]??{key:0,id:""});approvedClose(s)} else {
   for (const c of a.guards) extra.afterGuard(s, c);
   for (const c of a.guards)
     if (info(c).mechanic === "guardian") defender.g.push({ ...c, up: true });
@@ -515,6 +527,7 @@ function close(s: State) {
       defender.soul.push(c);
       s.log.push(info(c).name + " moved to Soul.");
     } else defender.drop.push(c);
+  }
   s.attack = undefined;
   s.phase = "battle";
 }
@@ -539,18 +552,19 @@ function settle(s: State) {
     stood: !stopped && a.to !== 1 && p.field[a.from]!.blaze,
   });
   if (stopped) {
-    extra.onResult(s, false);
+    if(p.approvedSet)approvedHook(s,"miss",s.active,a.from,p.field[a.from]!);
+    else extra.onResult(s, false);
     s.log.push("Attack stopped.");
     close(s);
     return;
   }
   const u = p.field[a.from]!;
   const hitWindow = windowStart(s);
-  onHit(s);
+  if(!p.approvedSet)onHit(s);
   if(p.roundTwo) reviewHit(s);
-  hit02(s);
-  extra.onResult(s, true);
-  if (((!p.roundTwo && u.key === 9) || u.key === 36) && p.soul.length >= 8 && canFlip(p, 5))
+  if(p.approvedSet)approvedHook(s,"hit",s.active,a.from,u);
+  else { hit02(s); extra.onResult(s, true); }
+  if (((!p.roundTwo && u.key === 9) || !p.approvedSet && u.key === 36) && p.soul.length >= 8 && canFlip(p, 5))
     s.steps.push({
       kind: "sweep",
       slot: a.from,
@@ -584,7 +598,8 @@ function collect(s: State) {
   s.effectDone = false;
   if (s.phase === "drive") {
     if (a.driveCall !== undefined) {
-      place(s, p, c, a.driveCall);
+      place(s, p, c, a.driveCall,"deck");
+      if(p.approvedSet && p.field[1]?.key===2009 && p.field[a.driveCall]?.id===c.id) grant(p.field[a.driveCall]!,5,p.field[1]!,"Drive call");
       delete a.driveCall;
     } else p.hand.push(c);
     a.drive--;
@@ -610,14 +625,16 @@ function mulligan(s: State, id: Seat, ids: string[]) {
     s.seed = shuffle(p.deck, s.seed + 42);
   }
 }
-export function place(s: State, p: Player, c: Card, slot: number) {
+export function place(s: State, p: Player, c: Card, slot: number, origin="deck",normal=false) {
   if (p.field[slot])
     s.log.push(retire(s, p, slot) + " retired on replacement.");
   p.field[slot] = ready(c);
+  if(p.approvedSet)p.field[slot]!.approvedData={origin,fromSoul:origin==="soul",normal};
   s.log.push(names[s.active] + " called " + info(c).name + ".");
   const prior = windowStart(s);
-  queuePlacement(s, slot);
-  extra.placement(s, slot);
+  if(!p.approvedSet || p===s.players[s.active]) queuePlacement(s, slot);
+  if(p.approvedSet)approvedHook(s,"placement",s.players[0]===p?0:1,slot,p.field[slot]!);
+  else extra.placement(s, slot);
   windowEnd(s, prior, "On call", c);
 }
 export function isPersonaRide(prev: Card, next: Card, fromHand: boolean) {
@@ -636,6 +653,7 @@ export function ride(s: State, p: Player, c: Card, fromHand = false) {
   }
   p.soul.push(prev);
   p.field[1] = ready(c);
+  if(p.approvedSet)p.field[1]!.approvedData={origin:fromHand?"hand":"ride"};
   if (isPersonaRide(prev, c, fromHand)) {
     draw(s, s.active);
     s.log.push("Persona Ride · draw 1.");
@@ -647,8 +665,9 @@ export function ride(s: State, p: Player, c: Card, fromHand = false) {
   p.history.push(c);
   s.log.push(names[s.active] + " rode " + info(c).name + ".");
   const prior = windowStart(s);
-  queuePlacement(s, 1, prev);
-  extra.placement(s, 1, prev);
+  if(!p.approvedSet || p===s.players[s.active])queuePlacement(s, 1, prev);
+  if(p.approvedSet)approvedHook(s,"placement",s.players[0]===p?0:1,1,p.field[1]!,prev);
+  else extra.placement(s, 1, prev);
   windowEnd(s, prior, "On ride", c);
 }
 function useSkill(s: State, p: Player, q: Player, m: SkillMove) {
@@ -662,7 +681,8 @@ function useSkill(s: State, p: Player, q: Player, m: SkillMove) {
   s.log.push(
     names[s.active] + " used " + info(source).name + " · " + m.effect + ".",
   );
-  const rows=skillsFor(source,!!p.roundTwo);
+  if(m.effect==="approved")return approvedActivate(s,m,source);
+  const rows=skillsFor(source,!!p.roundTwo,!!p.approvedSet);
   const spec = rows.find(
     (a) => a.timing === "ACT" && a.effect === (m.effect==="bladeCall"?"recruit":m.effect),
   );
@@ -750,6 +770,7 @@ function resolveStep(
 ) {
   const step = s.steps.shift()!;
   const i = value!;
+  if(step.kind==="effect" && step.approved)return approvedResolve(s,step,value,selected);
   if(step.kind==="effect" && step.review)return resolveReview(s,step,value);
   if(step.kind==="starter" && step.draw && value===undefined){draw(s,s.active);s.log.push("Starter · Draw 1.");return;}
   if (step.kind === "effect" && step.sequence)
@@ -791,7 +812,7 @@ function resolveStep(
           p.soul.findIndex((c) => c.id === step.id),
           1,
         )[0],
-        i,
+        i,"soul",
       );
       break;
     case "find": {
@@ -1003,7 +1024,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       break;
     }
     case "deploy": {
-      place(s, p, take(m.id), m.slot);
+      place(s, p, take(m.id), m.slot,"hand",true);
       break;
     }
     case "swap": {
@@ -1038,6 +1059,16 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
         shield: 0,
         blocked: false,
       };
+      if(p.approvedSet){
+        approvedDeclare(s);
+        if(m.from!==1)approvedHook(s,"rest",id,m.from,u);
+        if(m.boost)approvedHook(s,"rest",id,m.from+3,p.field[m.from+3]!);
+        if(m.boost && p.field[m.from+3]?.key===27)p.field[m.from+3]!.recycle=true;
+        if(m.from!==1 && u.key===20 && p.soul.length)s.steps.push(event(id,20,"vent",1,true));
+        reviewAttack(s);
+        approvedHook(s,"attack",id,m.from,u);
+        approvedGuardStart(s);
+      } else {
       if (m.boost) {
         const rear = p.field[m.from + 3]!;
         if (rear.key === 27 || rear.key === 32) rear.recycle = true;
@@ -1051,6 +1082,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       if(p.roundTwo)reviewAttack(s);
       attacking02(s);
       extra.declareAttack(s);
+      }
       windowEnd(s, attackWindow, "On attack", u);
       s.phase = "guard";
       s.log.push(
@@ -1083,7 +1115,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
         a.perfectId = c.id;
       }
       if (
-        c.key === 70 &&
+        !p.approvedSet && c.key === 70 &&
         info(p.field[1]!).nation === "Dragon Empire" &&
         p.hand.length < q.hand.length &&
         canFlip(p, 1)
@@ -1097,6 +1129,8 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
           (a.shieldBonuses??={})[g.id]=bonus;
         }
       }
+      if(p.approvedSet)approvedGuard(s,c,m.kind==="intercept");
+      else {
       if (c.key === 6007 && a.from === 1 && info(q.field[1]!).grade <= 2)
         a.blocked = true;
       if (c.key === 3074 && p.soul.length >= 6) {
@@ -1105,27 +1139,32 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       }
       a.shield +=
         m.kind === "intercept" ? interceptShield(p, c) : info(c).guard;
+      }
       s.log.push(who + " guards with " + info(c).name + ".");
       break;
     }
     case "pass":
       const guardWindow = windowStart(s);
       // Lock the guard draft before asking the attacker to discard.
+      if(p.approvedSet)approvedBeforePass(s);
+      else {
       for (let j = 0; j < (a.hagakure ?? 0); j++)
         s.steps.push(event(id, 70, "flip", 1, true));
       for (const c of a.guards)
         if (c.key === 2026)
           s.steps.push({ ...event(id, c.key, "search02", 1, true), source: c });
       extra.beforePass(s, id);
+      }
       windowEnd(s, guardWindow, "On guard");
       a.pendingPass = true;
       break;
     case "reveal":
       const checkWindow = windowStart(s);
       s.check = p.deck.pop()!;
-      drive02(s);
+      if(!p.approvedSet)drive02(s);
       if(p.roundTwo && s.phase==="drive" && p.field[1]?.key===8)reviewDrive(s);
-      extra.onDrive(s);
+      if(!p.approvedSet)extra.onDrive(s);
+      else if(s.phase==="drive")approvedHook(s,"drive",id,1,s.check);
       if (
         !p.roundTwo && s.phase === "drive" &&
         p.field[1]?.key === 8 &&
@@ -1160,7 +1199,8 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       s.effectDone = true;
       break;
     case "stand":
-      if (m.slot !== 1) extra.observeStand(p, m.slot);
+      if(p.approvedSet){p.field[m.slot]!.rest=false;approvedHook(s,"stand",id,m.slot,p.field[m.slot]!)}
+      else if (m.slot !== 1) extra.observeStand(p, m.slot);
       p.field[m.slot]!.noDrive = true;
       if (m.slot !== 1)
         s.log.push("Stand " + info(p.field[m.slot]!).name + ".");
@@ -1175,6 +1215,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       collect(s);
       break;
     case "end":
+      if(p.approvedSet)approvedHook(s,"end",id,1,p.field[1]!);
       for (const i of allies)
         if (p.field[i]?.retireAtEnd)
           s.log.push(retire(s, p, i) + " retired at turn end.");
@@ -1184,7 +1225,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
           returnToDeck(p, i);
           s.seed = shuffle(p.deck, s.seed);
         }
-      extra.turnEnd(s, p);
+      if(!p.approvedSet)extra.turnEnd(s, p);
       returnStride(p);
       for (const r of s.players)
         for (const u of r.field)
@@ -1201,12 +1242,12 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
   }
   const immediate = new Set<string>();
   extra.flushExpansion(s, immediate);
-  revealTop(s);
+  if(!p.approvedSet)revealTop(s);
   extra.flushExpansion(s, immediate);
   // A preceding discard can equalize hand sizes or spend the last face-up damage.
   while (
     s.steps[0]?.kind === "effect" &&
-    s.steps[0].mode === "flip" &&
+    !s.steps[0].approved && s.steps[0].mode === "flip" &&
     [35, 69, 70].includes(s.steps[0].key) &&
     legal(s).every((m) => m.kind === "skip")
   )
@@ -1227,11 +1268,18 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
   extra.flushExpansion(s, immediate);
   if (s.finishTurn && !s.steps.length) {
     delete s.finishTurn;
+    for (const player of s.players) if(player.approvedSet) {
+      delete player.approvedData;
+      for(const u of player.field) if(u){
+        delete u.approvedData;delete u.backAttack;delete u.singleDrive;delete u.extraDrive;
+        u.bonus=0;delete u.effects;u.critical=1;u.noDrive=false
+      }
+    }
     s.turn++;
     s.active = other(s.active);
     begin(s);
   }
-  soulGrowth(s, old);
+  if(!p.approvedSet)soulGrowth(s, old);
   if (s.check && s.secondary && s.effectDone) collect(s);
   extra.flushExpansion(s, immediate);
   if (s.phase !== "over" && !s.check)

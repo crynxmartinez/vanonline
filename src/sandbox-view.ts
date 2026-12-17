@@ -1,3 +1,4 @@
+import {approvedLabel} from "./approved";
 import {
   actor,
   legal,
@@ -223,6 +224,8 @@ function describe(s: State, m: Move): string {
           case "freeze":
             return enemy(i);
           case "option":
+            if (step.approved) return approvedLabel(step,i,p);
+            return "Confirm";
           case "dive":
           case "mill02":
           case "revealTop":

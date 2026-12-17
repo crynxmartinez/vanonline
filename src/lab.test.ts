@@ -59,7 +59,7 @@ describe("Deck analysis and filters", () => {
     expect(g).toEqual({});
     expect(errors).toEqual([]);
     expect(analysisView(d)).toContain("Legality errors · 0");
-    expect(analyze(builtins[1]).zones[0]["Counter Flip"]).toBe(3);
+    expect(analyze(builtins[1]).zones[0]["Counter Flip"]).toBe(7);
   });
   it("distinguishes optional named-piece warnings from legality", () => {
     const deck = structuredClone(builtins[0]);

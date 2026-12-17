@@ -44,7 +44,7 @@ const strike = (from: number) =>
 const pick = (value: number) => ({ kind: "pick", value }) as const;
 const guard = { kind: "guard" } as const;
 const pass = { kind: "pass" } as const;
-const draw = [{ kind: "skill" }, pick(0)] as const;
+const draw = [{ kind: "skill", slot: 1 }, pick(0), pick(1), pick(0), pick(0), pick(1), pick(2), pick(2), pick(2)] as const;
 
 it("finishes from four damage in one attack with Gancelot", () => {
   expect(
@@ -66,6 +66,7 @@ it("calls Dark through Star Call and attacks with Blade before Majesty", () => {
     play(
       2,
       { kind: "deploy", slot: 4 },
+      pick(2),
       pick(0),
       pick(1),
       pick(dark),
@@ -75,15 +76,15 @@ it("calls Dark through Star Call and attacks with Blade before Majesty", () => {
       strike(0),
       strike(1),
       pick(0),
+      pick(0),
       pick(2),
     ),
   ).toEqual(["won", true]);
   expect(play(2, battle, strike(1))[0]).toBe("lost");
 });
-it("recovers five or six cards depending on the number of Flip payments", () => {
-  expect(play(3, ...draw, ...draw, battle, strike(1))).toEqual(["won", true]);
-  expect(play(3, ...draw, battle, strike(1))).toEqual(["won", false]);
-  expect(play(3, battle, strike(1))[0]).toBe("lost");
+it("recovers five cards or six with Tsukuyomi once per turn", () => {
+  expect(play(3, ...draw, battle, strike(1))).toEqual(["won", true]);
+  expect(play(3, battle, strike(1))).toEqual(["won", false]);
 });
 it("resolves both simultaneous ride effects in either order", () => {
   expect(play(4, pick(1), pick(1), pick(1), pick(4))).toEqual(["won", true]);

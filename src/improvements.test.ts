@@ -172,7 +172,7 @@ it("restores a partial Flip, validates both IDs before payment and keeps the nes
       m.slot === 4 &&
       m.id === initial.players[0].hand[0].id,
   )!;
-  const s = apply(initial, deploy);
+  const s = apply(apply(initial, deploy), {kind:'pick',value:2});
   const [one, two] = s.players[0].damage.map((c) => c.id);
   const data = fresh(),
     r = beginRun(builtins[0], builtins[1], 1, 100);

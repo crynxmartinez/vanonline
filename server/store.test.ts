@@ -275,7 +275,7 @@ it("recovers Stern's lost payment reply across WebSocket and HTTP without paying
     expect(rival.state.players[1].damage.map((c) => c.key)).toEqual([0, 0]);
     expect(p.drop.length).toBe(2);
     expect(p.field[1]).toMatchObject({ rest: false, singleDrive: true });
-    expect(p.field[4]).toMatchObject({ rest: false, bonus: 3 });
+    expect(p.field[4]).toMatchObject({ rest: false, bonus: 8 });
     expect(rival.moves).toContainEqual({ kind: "reveal" });
     const attempts: string[] = [];
     const surrender = {
