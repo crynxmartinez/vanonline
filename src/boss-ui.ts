@@ -1,4 +1,5 @@
 import { cards, number, serial } from "./cards";
+import { bossPlan } from "./ai-plans";
 import { bossKeys } from "./eligibility";
 import { partners, resources, fillPackage, chainFor } from "./boss-workshop";
 import { totals, propose } from "./deck-tools";
@@ -39,9 +40,11 @@ export function resourcePanel(d: Deck) {
 export function guide(d: Deck) {
   const b = d.ride[3],
     c = cards[b];
-  const rows = partners(d);
+  const rows = partners(d),
+    plan = bossPlan(b);
   return `<section class="bossLab"><h3>${esc(c.name)}</h3>
- ${chainFor(b)?btn("viewChain","Complete Ride Chain"):""} ${btn("packagePreview", "Preview full list", true)} ${btn("inspect:" + b, "Read skills")}
+ ${chainFor(b) ? btn("viewChain", "Complete Ride Chain") : ""} ${btn("packagePreview", "Preview full list", true)} ${btn("inspect:" + b, "Read skills")}
+ ${plan ? `<p>${esc([plan.setup, plan.ride, plan.resources, plan.targets, plan.finish].join(" "))}</p>` : ""}
  ${resourcePanel(d)}
  <details><summary>Strategy · ${esc(c.clan)}</summary>${c.skills.map((a) => "<p>" + esc(a.text) + "</p>").join("")}</details>
  <p>Suggestions by effect and copies missing. Review costs before adding.</p>
@@ -68,14 +71,22 @@ export function packagePreview(d: Deck) {
 }
 
 import { chainPreview } from "./boss-workshop";
-export function chainPanel(d:Deck){
- const plan=chainPreview(d,true),empty=chainPreview(d);
- return `<section class="bossLab"><p>Review your Ride slots. Fill empty keeps all custom choices. Replace applies all four links.</p>
- ${plan.steps.map(({key,current,status,reason},i)=>`<div class="relationRow">${portrait(key)}<span><b>G${i} · ${status} · ${esc(cards[key].name)}</b>
- ${current&&current!==key?"Currently "+esc(cards[current].name):""}
- ${reason?"<p>"+esc(reason)+" · Remove a Main copy first.</p>":""}
- <details><summary>Link effects</summary>${cards[key].skills.map(s=>"<p>"+esc(s.text)+"</p>").join("")}</details></span></div>`).join("")}
- <p>${plan.copy?"Main has a boss copy.":"No spare boss in Main. Add one to enable its discard option."} The copy must be in hand when paying.</p>
- ${empty.change&&!empty.blocked?btn("fillChain","Fill empty",true):""}
- ${plan.change&&!plan.blocked?btn("replaceChain","Apply reviewed replacements"):""}</section>`;
+export function chainPanel(d: Deck) {
+  const plan = chainPreview(d, true),
+    empty = chainPreview(d);
+  return `<section class="bossLab"><p>Review your Ride slots. Fill empty keeps all custom choices. Replace applies all four links.</p>
+ ${plan.steps
+   .map(
+     (
+       { key, current, status, reason },
+       i,
+     ) => `<div class="relationRow">${portrait(key)}<span><b>G${i} · ${status} · ${esc(cards[key].name)}</b>
+ ${current && current !== key ? "Currently " + esc(cards[current].name) : ""}
+ ${reason ? "<p>" + esc(reason) + " · Remove a Main copy first.</p>" : ""}
+ <details><summary>Link effects</summary>${cards[key].skills.map((s) => "<p>" + esc(s.text) + "</p>").join("")}</details></span></div>`,
+   )
+   .join("")}
+ <p>${plan.copy ? "Main has a boss copy." : "No spare boss in Main. Add one to enable its discard option."} The copy must be in hand when paying.</p>
+ ${empty.change && !empty.blocked ? btn("fillChain", "Fill empty", true) : ""}
+ ${plan.change && !plan.blocked ? btn("replaceChain", "Apply reviewed replacements") : ""}</section>`;
 }

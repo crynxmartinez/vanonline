@@ -45,6 +45,7 @@ export const defaults = {
 export type Profile = { name: string; art: number };
 import { remember, summarize, type Career, type Recap } from "./journey";
 export type Run = {
+  aiProfile?: import("./ai-plans").AIProfile;
   recap?: Recap;
   test?: boolean;
   anchor?: number;

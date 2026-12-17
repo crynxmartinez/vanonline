@@ -810,7 +810,7 @@ function pending(s: State, presented=false) {
         automatic ??
           (challenge !== undefined
             ? challengeAI(challenge, s)
-            : policy(s, run?.difficulty ?? run?.level ?? 1, run?.anchor)),
+            : policy(s, run?.difficulty ?? run?.level ?? 1, run?.anchor, run?.aiProfile)),
       );
     },
     (presented && !s.check && !s.steps.length ? 100 : s.check

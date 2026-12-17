@@ -1034,13 +1034,21 @@ export class Studio {
               : op === "resetHand"
                 ? this.hand!.seed
                 : crypto.getRandomValues(new Uint32Array(1))[0];
-          this.hand = new HandLab(d!, seed);
+          this.hand = new HandLab(d!, seed, this.lists);
           this.modal = "Test Hand";
           break;
         }
         case "chooseHand":
           this.hand!.toggle(k);
           this.modal = "Test Hand";
+          break;
+        case "handPractice":
+          this.hand!.practice(k);
+          this.modal="Test Hand";
+          break;
+        case "handCompare":
+          this.hand!.compare(k, readSeed());
+          this.modal="Test Hand";
           break;
         case "commitHand":
           this.hand!.commit();
@@ -1423,7 +1431,7 @@ export class Studio {
           .querySelector<HTMLElement>(selector)
           ?.focus({ preventScroll: true });
       } else this.paint();
-      if (op === "trial")
+      if (op === "trial" || op === "handCompare")
         this.root
           .querySelector(".labReport")
           ?.scrollIntoView({ block: "nearest" });

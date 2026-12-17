@@ -166,7 +166,7 @@ export function board(s: State) {
   );
 }
 
-function describe(s: State, m: Move): string {
+export function describe(s: State, m: Move): string {
   const seat = actor(s),
     p = s.players[seat],
     q = s.players[1 - seat],

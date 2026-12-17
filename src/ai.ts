@@ -1,4 +1,7 @@
 import { compareBattle, interceptShield } from "./battle";
+import { bossPlan, type AIProfile } from "./ai-plans";
+import { personality } from "./ai-personality";
+export { aiProfiles, bossPlan, type AIProfile, type BossPlan } from "./ai-plans";
 import { info, type Card } from "./cards";
 import { extraCritical, named, occupied } from "./expansion-power";
 import {
@@ -382,11 +385,14 @@ const supportKeys: Partial<Record<number, number[]>> = {
 };
 const crossrideBase: Record<number, number> = { 5004: 4001, 5005: 4 };
 
-function redraw(p: Player, level: number, anchor: number): Move {
+function redraw(p: Player, level: number, anchor: number, profile?: AIProfile): Move {
   const priority = supportKeys[anchor];
+  const keepCopy = profile && bossPlan(anchor)?.keepCopy;
   const ids = p.hand
     .filter((c, i) => {
       const card = info(c);
+      if (keepCopy && c.key === anchor) return false;
+      if (profile === "Defensive" && card.guard >= 10) return false;
       if (!priority)
         return card.grade === 3 && (level !== 2 || !card.personaRide);
       if (card.sentinel) return false;
@@ -649,14 +655,16 @@ function tactics(s: State, anchor: number, level: number) {
   };
 }
 
-export function policy(s: State, level: number, anchor = 0): Move {
+export function policy(s: State, level: number, anchor = 0, profile?: AIProfile): Move {
   const side = actor(s),
     me = s.players[side],
     rival = other(side),
     enemy = s.players[rival];
-  if (s.phase === "redraw") return redraw(me, level, anchor);
+  if (s.phase === "redraw") return redraw(me, level, anchor, profile);
   const options = decision(s);
+  if (!options.length) throw Error("No legal action for this position.");
   const plan = supportKeys[anchor] ? tactics(s, anchor, level) : undefined;
+  const adjust = profile && personality(s, anchor, profile);
   const threat =
     s.phase === "guard" &&
     s.attack &&
@@ -731,9 +739,8 @@ export function policy(s: State, level: number, anchor = 0): Move {
         option.score += 35;
     }
   }
-  return choose(
-    plan
-      ? options.map(({ move, score }) => ({ move, score: plan(move, score) }))
-      : options,
-  );
+  return choose(options.map(({ move, score }) => {
+    const planned = plan ? plan(move, score) : score;
+    return { move, score: adjust ? adjust(move, planned) : planned };
+  }));
 }

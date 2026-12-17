@@ -243,6 +243,8 @@ let advanced: string[] = [],
   rank = -1,
   group = "Deck revision",
   replacing: Run | undefined;
+import {aiProfiles,type AIProfile} from "./ai-plans";
+let personality:AIProfile="Adaptive";
 const difficulties = ["Beginner", "Intermediate", "Advanced", "Expert"];
 function rival() {
   const strategy = roster.find((x) => x.deck.id === rivalId);
@@ -262,7 +264,7 @@ function vs(d: Deck) {
   const x = rival();
   return {
     ...beginRun(d, x.deck, selection, seed(), data.profile),
-    difficulty: x.difficulty,
+    aiProfile:personality, difficulty: x.difficulty,
     anchor: x.anchor,
   };
 }
@@ -315,7 +317,7 @@ function opponentOptions() {
           "</option>",
       )
       .join("") +
-    '</select></label><label>Level<select id="difficulty">' +
+    '</select></label><label>Style<select id="aiStyle">'+aiProfiles.map(p=>'<option '+(p===personality?'selected':'')+'>'+p+'</option>').join('')+'</select></label><label>Level<select id="difficulty">' +
     ["Auto", ...difficulties]
       .map(
         (n, i) =>
@@ -1104,7 +1106,7 @@ function handle(id: string) {
       if (result)
         return requestMatch({
           anchor: result.anchor,
-          difficulty: result.difficulty,
+          aiProfile:result.aiProfile, difficulty: result.difficulty,
           campaign: result.campaign,
           ...beginRun(
             result.setup.lists[0],
@@ -1224,6 +1226,10 @@ export function mount(h: Hooks) {
     }
     if (el.id === "rival") {
       rivalId = el.value;
+      return paint();
+    }
+    if (el.id === "aiStyle" && aiProfiles.includes(el.value as AIProfile)) {
+      personality=el.value as AIProfile;
       return paint();
     }
     if (el.id === "difficulty") {
