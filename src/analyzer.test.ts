@@ -168,3 +168,45 @@ test("unsupported input contributes no estimate", async () => {
     pieces: 0,
   });
 });
+
+test("the analyzer probes Stern and Riviere's alternative payments without consuming a reserved card", () => {
+  const s = setup(),
+    p = s.players[0];
+  p.approvedSet = p.personaSet = p.supportSet = p.chainSet = p.roundTwo = true;
+  s.phase = "battle";
+  p.field[1] = ready({ id: "boss", key: 4008 });
+  p.field[4] = ready({ id: "wolf", key: 4076 });
+  p.hand = [{ key: 4008, id: "spare" }];
+  p.damage = p.deck.splice(0, 2).map((c) => ({ ...c, up: true }));
+  p.damage[1].up = false;
+  expect(readiness(s, preset(2))).toBe("hit");
+  const reserve = preset(2);
+  reserve.pieces.push({ keys: [4008], zone: "hand", count: 1 });
+  expect(readiness(s, reserve)).toContain("Flip");
+  p.hand = [];
+  p.field[1] = ready({ id: "top", key: 7002 });
+  p.field[0] = ready({ id: "left", key: 7005 });
+  p.field[2] = ready({ id: "right", key: 7006 });
+  expect(readiness(s, preset(5))).toContain("spare");
+  p.damage[1].up = true;
+  expect(readiness(s, preset(5))).toBe("hit");
+});
+
+test("Riviere can call its spare as the third Ally when it can afford Flip 2", () => {
+  const s = setup(),
+    p = s.players[0];
+  s.turn = 7;
+  s.phase = "main";
+  p.chainSet = p.supportSet = p.personaSet = p.approvedSet = p.roundTwo = true;
+  p.field[1] = ready({ id: "riviere", key: 7002 });
+  p.field[2] = ready({ id: "right", key: 7006 });
+  p.field[0] = ready({ id: "left", key: 7005 });
+  p.damage = p.deck.splice(0, 2).map((c) => ({ ...c, up: true }));
+  p.hand = [{ id: "spare", key: 7002 }];
+  expect(nextDecision(s, preset(5))).toMatchObject({
+    kind: "deploy",
+    id: "spare",
+  });
+  p.damage[1].up = false;
+  expect(nextDecision(s, preset(5))?.kind).toBe("battle");
+});

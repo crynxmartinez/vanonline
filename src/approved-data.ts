@@ -1,6 +1,7 @@
 // VanOnline Round 2. Owner-approved Review columns B, C and F, 2026-12-17.
 import { gradeThree } from './grade-three-data';
 import { supportSkills } from './support-data';
+import { withRideLines } from './ride-lines';
 export const priorRows:Record<number,{print:string,name:string,text:string}> = {
   1: {"print": "BT01/001", "name": "King of Knights, Alfred", "text": "[CONT](P): During your turn, this unit gets Power +2,000 for each of your Allies.\n[ACT](P/A) [1/Turn]: COST [Flip 2], search your deck for up to one grade 2 or lower unit, call it to an Ally circle, and shuffle your deck. If this unit is on (P), you may instead pay COST [Flip 1] to search your deck for up to one “Blaster Blade”, call it to an Ally circle, and shuffle your deck. If you called it this way, it gets Power +3,000 until end of turn."},
   2: {"print": "BT01/002", "name": "Blaster Blade", "text": "[AUTO](P/A): When this unit is placed, COST [Flip 2] or COST [Flip 1 & Vent 1], choose one of your opponent’s Allies, and retire it.\n[CONT](P): During your turn, if you have four or more Allies, this unit gets Critical +1."},
@@ -481,5 +482,6 @@ export const priorRows:Record<number,{print:string,name:string,text:string}> = {
 };
 export const personaRows = {...priorRows};
 for (const [key,text] of Object.entries(gradeThree)) personaRows[+key]={...priorRows[+key],text};
-export const approvedRows = {...personaRows};
-for (const [key,text] of Object.entries(supportSkills)) approvedRows[+key]={...personaRows[+key],text};
+export const supportRows = {...personaRows};
+for (const [key,text] of Object.entries(supportSkills)) supportRows[+key]={...personaRows[+key],text};
+export const approvedRows = withRideLines(supportRows);

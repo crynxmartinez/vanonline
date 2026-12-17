@@ -415,7 +415,7 @@ function library() {
   return view(
     "Card library",
     ids.length + " results · " + rules.version,
-    `<div class="summary filters"><input aria-label="Search cards" id="search" type="search" placeholder="Title, name or card ID" value="${esc(filters.search)}">
+    `<div class="summary filters"><input aria-label="Search cards" id="search" type="search" placeholder="Name, skill or ID" value="${esc(filters.search)}">
  ${select("Set", "set", ["All", "BT01", "BT02", "BT03", "BT04", "BT05", "EB01", "EB02"], filters.set)}
  ${select("Nation", "nation", unique(libraryCards.map((c) => nation(c.clan)).sort()), filters.nation)}
  ${select(

@@ -51,7 +51,7 @@ const guides = [
     opening:
       "Ride Blaupanzer, then Blaukluger. Ride Stern over it and call Dancing Wolf behind Stern. Boost the first attack into the Persona.",
     budget:
-      "Save Flip 2 and two discards. On a hit, Stand both. With Blaukluger in Soul, Wolf gains 5,000 plus its own 3,000. Stern gets drive -1.",
+      "Save Flip 2 and two discards, or Flip 1 and a spare Stern. On a hit, Stand both. With Blaukluger in Soul, Wolf gains 5,000 plus its own 3,000. Stern gets drive -1.",
     counter:
       "Guarding denies the Stand. With Blaukluger in Soul, you can return the booster on a miss.",
     fallback:
@@ -95,7 +95,7 @@ const guides = [
     opening:
       "Ride Mermaid Idol, Super Idol and Top Idol in order. Call three Allies and lead with the Persona so the power bonuses matter.",
     budget:
-      "Hold Flip 1 and another Top Idol. After a Persona hit, give up to three Allies 5,000 each. On a miss, discard two other cards to ride a spare Top Idol as Stand with drive -1.",
+      "Hold Flip 1 and another Top Idol, or Flip 2. After a Persona hit, give up to three Allies 5,000 each. On a miss, discard two other cards to ride a spare Top Idol as Stand with drive -1.",
     counter:
       "If blocked, discard two to ride a grade 3 Riviere from hand as Stand with drive -1.",
     fallback:

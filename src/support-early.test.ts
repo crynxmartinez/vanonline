@@ -460,6 +460,11 @@ it("support replay marker is explicit and does not upgrade an old recording", ()
   const raw = exportReplay(r),
     data = JSON.parse(raw);
   expect(importReplay(raw).setup.supportSet).toBe(true);
+  expect(importReplay(raw).setup.chainSet).toBe(true);
+  delete data.chainSet;
+  const previous=importReplay(JSON.stringify(data));
+  expect(previous.setup.chainSet).toBeUndefined();
+  expect(previous.setup.supportSet).toBe(true);
   delete data.supportSet;
   expect(importReplay(JSON.stringify(data)).setup.supportSet).toBeUndefined();
   data.supportSet = "false";

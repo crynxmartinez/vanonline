@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cards, skillsFor } from "./cards";
-import { approvedRows, priorRows } from "./approved-data";
+import { supportRows, priorRows } from "./approved-data";
 import { newMatch } from "./session";
 import { apply, legal, ready, start, type State } from "./game";
 import { project } from "../server/projection";
@@ -17,22 +17,22 @@ it("applies the 205 support revisions only to new games and preserves reprint sk
   const changed = Object.values(cards).filter(
     (c) =>
       [1, 2].includes(c.grade) &&
-      approvedRows[c.key].text !== priorRows[c.key].text,
+      supportRows[c.key].text !== priorRows[c.key].text,
   );
   expect(changed).toHaveLength(205);
   for (const card of changed) {
     expect(
-      card.skills.map((a) => a.text),
+      card.preChainSkills.map((a) => a.text),
       card.name,
     ).toEqual(
-      approvedRows[card.key].text
+      supportRows[card.key].text
         .split(/\n(?=\[)/)
         .map((line) => line.replace(/^.*?:\s*/, "")),
     );
     expect(
       skillsFor(card, true, true, true, false).map((a) => a.text),
       card.name,
-    ).not.toEqual(card.skills.map((a) => a.text));
+    ).not.toEqual(card.preChainSkills.map((a) => a.text));
   }
   expect(cards[2036].skills.map((a) => a.text)).toEqual(
     cards[7010].skills.map((a) => a.text),

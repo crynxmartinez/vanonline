@@ -474,6 +474,7 @@ function defineCard(
     previousSkills,
     prePersonaSkills: workbookSkills(key,false) ?? previousSkills,
     preSupportSkills: workbookSkills(key,true,false) ?? previousSkills,
+    preChainSkills: workbookSkills(key,true,true,false) ?? previousSkills,
     skills: workbookSkills(key) ?? previousSkills,
     sentinel,
     playable: grade === 3 || Number.isFinite(power),
@@ -497,25 +498,30 @@ export function skillUsageKey(c: Card, a:{id:string,timing:string,byName?:boolea
   return d.name + "/name." + a.timing + "." + d.skills.findIndex(x => x.id === a.id);
 }
 
-export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = true, personaSet = true, supportSet = personaSet) {
+export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = true, personaSet = true, supportSet = personaSet, chainSet = supportSet) {
   const d=info(card);
   if (!reviewed && card.key<=27) return d.legacySkills;
   if (d.mechanic) return d.skills;
   if (!approved) return d.previousSkills;
   if (!personaSet) return d.prePersonaSkills;
-  return supportSet ? d.skills : d.preSupportSkills;
+  return !supportSet ? d.preSupportSkills : chainSet ? d.skills : d.preChainSkills;
 }
-// Titles are part of the catalog name even when the board shows a short label.
-export function matchesCard(card: Pick<Card, "key">, query: string) {
-  const normalized = (text: string) =>
-    text
+const normalized = (text: string) => text
       .toLowerCase()
       .replace(/[’']/g, "")
-      .replace(/[,\s]+/g, " ")
+      .replace(/[,\s“”"\[\]]+/g, " ")
       .trim();
-  return normalized(info(card).name + " " + serial(card.key)).includes(
-    normalized(query),
-  );
+const cardSearch = new Map<number,string[]>();
+export function matchesCard(card: Pick<Card, "key">, query: string) {
+  const term=normalized(query);
+  if (!term) return true;
+  let fields=cardSearch.get(card.key);
+  if (!fields) {
+    const c=info(card);
+    fields=[c.name+" "+serial(card.key), ...c.skills.map(a=>a.text)].map(normalized);
+    cardSearch.set(card.key,fields);
+  }
+  return fields.some(field=>field.includes(term));
 }
 export function isOrder(card: Card) {
   const action = info(card)?.mechanic;

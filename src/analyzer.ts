@@ -39,7 +39,7 @@ export const routes = [
   { boss: 5005, cost: "Flip 2 and discard another The End after attacking a Persona, even if guarded.", flips: 2 },
   {
     boss: 4008,
-    cost: "Boost with Dancing Wolf. Flip 2 and discard two on a Persona hit.",
+    cost: "Boost with Dancing Wolf. On a Persona hit, Flip 2 and discard two, or Flip 1 and discard Stern.",
     flips: 2,
   },
   {
@@ -54,7 +54,7 @@ export const routes = [
   },
   {
     boss: 7002,
-    cost: "Have three Allies. Flip 1 and discard another Top Idol after a Persona hit.",
+    cost: "Have three Allies. After a Persona hit, Flip 1 and discard another Top Idol, or Flip 2.",
     flips: 1,
   },
 ];
@@ -116,7 +116,7 @@ function reserves(settings: Settings): Piece[] {
 }
 function wanted(settings: Settings, key: number) {
   return (
-    (spare(settings.boss) && key === settings.boss) ||
+    ((spare(settings.boss) || settings.boss === 4008) && key === settings.boss) ||
     settings.pieces.some(
       (piece) =>
         ["hand", "Ally"].includes(piece.zone) && piece.keys.includes(key),
@@ -143,7 +143,9 @@ function calls(p: Player, moves: Move[], settings: Settings) {
     units,
     settings.pieces.filter((piece) => piece.zone === "Ally"),
   );
-  const reserve = reserves(settings);
+  const reserve = p.chainSet && settings.boss === 7002 && faceUp(p).length >= 2
+    ? settings.pieces.filter(piece => piece.zone === "hand")
+    : reserves(settings);
   const short = missing(p.hand, reserve).length;
   const canSpend = (id: string) =>
     missing(
@@ -174,6 +176,11 @@ function pending(s: State, moves: Move[], settings: Settings) {
     if (step.kind === "find" && step.search === "exchange")
       return picks.find((m) => m.value === 2) ?? skip;
     if (step.kind === "effect" && (step.sequence || step.approved)) {
+      if (step.approved?.op === "link.recover" || step.approved?.op === "link.search")
+        return picks[0] ?? skip;
+      if (step.approved?.op === "link.trade" && step.approved.boss === settings.boss &&
+          !p.hand.some(c => c.key === settings.boss))
+        return picks.find(m => !wanted(settings, p.hand[m.value].key)) ?? skip;
       if (step.key===5003 && step.mode==="option" && settings.boss===5002) return picks.find(m=>m.value===2) ?? skip;
       if (step.mode === "look") return picks.at(-1);
       if (
@@ -238,7 +245,8 @@ export function nextDecision(s: State, settings: Settings): Move | undefined {
           reserve,
         ).length *
           10 +
-        (settings.boss === 5002 && c.key === 10 ? 1 : 0);
+        (settings.boss === 5002 && c.key === 10 ? 1 : 0) +
+        (p.chainSet && settings.boss === 4008 && c.key === 4008 ? 1 : 0);
       const discard = [...p.hand].sort((a, b) => score(a) - score(b))[0];
       const ride = moves.find((m) => m.kind === "ride" && m.id === discard?.id);
       if (ride) return ride;
@@ -297,12 +305,18 @@ export function readiness(s: State, settings: Settings): string {
     boss = settings.boss;
   const route = routes.find((r) => r.boss === boss);
   if (!route || p.field[1]?.key !== boss) return "Different Persona";
-  if (faceUp(p).length < route.flips) return "Need Flip " + route.flips;
-  if (spare(boss) && missing(p.hand, reserves(settings)).length)
+  const held = settings.pieces.filter(piece => piece.zone === "hand");
+  const available = faceUp(p).length;
+  const sternCopy = p.chainSet && boss === 4008 &&
+    !missing(p.hand, [...held, { zone: "hand", keys: [boss], count: 1 }]).length;
+  const flips = sternCopy ? 1 : route.flips;
+  if (available < flips) return "Need Flip " + flips;
+  const riviereFlip = p.chainSet && boss === 7002 && available >= 2;
+  if (!riviereFlip && spare(boss) && missing(p.hand, reserves(settings)).length)
     return "Need a spare copy in hand";
   if (boss === 4008) {
     if (p.field[4]?.key !== 4076) return "Need Dancing Wolf behind Stern";
-    if (p.hand.length < 2 + reserves(settings).reduce((n, r) => n + r.count, 0))
+    if (!sternCopy && p.hand.length < 2 + reserves(settings).reduce((n, r) => n + r.count, 0))
       return "Need two free discards";
   }
   const units = pool(p, "Ally");
@@ -336,10 +350,10 @@ export function readiness(s: State, settings: Settings): string {
       flushExpansion(branch);
     }
   }
-  const held = reserves(settings).filter((piece) =>
-    settings.pieces.includes(piece),
-  );
-  const costs =
+  const payment = branch.steps[0];
+  if (boss === 4008 && payment?.kind === "effect" && payment.approved?.op === "chooseCost")
+    branch = apply(branch, { kind: "pick", value: sternCopy ? 1 : 0 });
+  const costs = sternCopy ? ["discard", "flip"] :
     boss === 5002
       ? p.approvedSet ? ["option","sacrifice","sacrifice"] : ["material02", "material02"]
       : [
@@ -394,7 +408,7 @@ function absent(p: Player, pieces: Piece[]) {
 
 export function trial(deck: Deck, settings: Settings, seed: number): Outcome {
   let s = start(deck.team, seed, settings.first, [deck, builtins[0]]);
-  for(const p of s.players) p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
+  for(const p of s.players) p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
   s.redrawSeat = 0;
   s = apply(s, nextDecision(s, settings)!);
   const opening = s.players[0].hand.map((c) => c.key);

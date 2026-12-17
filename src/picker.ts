@@ -149,7 +149,7 @@ export class CardPicker {
     );
     const filter =
       this.rows.length > 5
-        ? `<input id="choiceSearch" type="search" placeholder="Title, name or ID" aria-label="Filter by title, name or ID" value="${esc(this.search)}"><select aria-label="Filter by grade" id="choiceGrade"><option value="">All grades</option>${[
+        ? `<input id="choiceSearch" type="search" placeholder="Name, skill or ID" aria-label="Filter by title, name, skill text or card ID" value="${esc(this.search)}"><select aria-label="Filter by grade" id="choiceGrade"><option value="">All grades</option>${[
             ...new Set(this.rows.map((r) => info(r.card).grade)),
           ]
             .sort()

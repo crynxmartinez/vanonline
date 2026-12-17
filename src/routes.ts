@@ -115,7 +115,7 @@ export function routePosition(
   const setup = setups[deck.ride[3]];
   if (!setup) throw new RangeError("Missing combo setup for " + deck.name);
   const s = start(deck.team, 7400 + index, 0, [deck, builtins[1]]);
-  for(const p of s.players)p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
+  for(const p of s.players)p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
   arrange(s.players[0], setup);
   arrange(s.players[1], defender);
   s.turn = 7;

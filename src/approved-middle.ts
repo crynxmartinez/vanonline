@@ -44,6 +44,37 @@ const has = (p: Player, ...keys: number[]) =>
 const hasAlly = (p: Player, key: number) =>
   allies(p).some((i) => p.field[i]!.key === key);
 const up = (p: Player) => p.damage.filter((c) => c.up).length;
+const hasBossCopy = (p: Player, k: number) =>
+  p.chainSet && p.field[1]?.key === k && p.hand.some((x) => x.key === k);
+
+// Keep existing cost steps when there is only one route. Both routes
+// continue the same skill, sharing its once-per-turn limit.
+function bossCosts(p: Player, k: number) {
+  const stern = k === 4008,
+    giraffa = k === 4005;
+  const normal = giraffa
+    ? "flip allySoul"
+    : stern
+      ? "flip:2 discard:2"
+      : "flip:2";
+  const alternate = stern ? "discardBoss flip" : "discardBoss";
+  const original =
+    up(p) >= (giraffa ? 1 : 2) &&
+    (!stern || p.hand.length >= 2) &&
+    (!giraffa || allies(p).length > 0);
+  const copy = hasBossCopy(p, k) && (!stern || up(p) >= 1);
+  return {
+    normal,
+    alternate,
+    program: copy
+      ? original
+        ? "chooseCost"
+        : alternate
+      : original
+        ? normal
+        : undefined,
+  };
+}
 function draw(p: Player, n = 1) {
   while (n-- > 0 && p.deck.length) p.hand.push(p.deck.pop()!);
 }
@@ -120,6 +151,8 @@ function mark(p: Player, key?: string) {
 }
 
 const prompts: Record<string, [Mode, string]> = {
+  chooseCost: ["option", "Choose a payment"],
+  discardBoss: ["discard", "Discard a copy of your Persona"],
   alternative: ["option", "Choose an effect"],
   fromDrop: ["drop02", "Put a card from Drop into Soul"],
   bottomDrop: ["drop02", "Put a grade 0 from Drop on the bottom"],
@@ -185,6 +218,8 @@ type Program = {
 };
 const data = (e: Effect) => e.approved as Program;
 const costNames = new Set([
+  "chooseCost",
+  "discardBoss",
   "flip",
   "vent",
   "discard",
@@ -259,6 +294,7 @@ function selectable(c: Card, key: number, p: Player) {
   }
   if (isOrder(c)) return false;
   const chain = chains.find((r) => r[0] === key || r[1] === key);
+  if (p.chainSet && chain?.[0] === key && c.key === chain[3]) return true;
   if (chain) return c.key === (chain[0] === key ? chain[2] : chain[3]);
   switch (key) {
     case 3009:
@@ -273,8 +309,8 @@ function selectable(c: Card, key: number, p: Player) {
     case 4006:
       return (
         named(c, "Amber Dragon") ||
-        skillsFor(info(c), true, true, true, !!p.supportSet).some((skill) =>
-          skill.text.includes("Amber Dragon"),
+        skillsFor(info(c), true, true, true, !!p.supportSet, !!p.chainSet).some(
+          (skill) => skill.text.includes("Amber Dragon"),
         )
       );
     case 4009:
@@ -322,7 +358,11 @@ function branches(
         paths[2] = "Flip 2 · Power +5,000 and conditional Critical";
       break;
     case 4004:
-      return { 1: "Critical +1", 2: "Drive +1 instead" };
+      paths[1] = "Critical +1";
+      paths[2] = "Drive +1 instead";
+      if (hasBossCopy(p, k))
+        paths[3] = "Discard Enigman Storm · Critical +1 and drive +1";
+      return paths;
     case 3025:
       return { 1: "Draw a card", 2: "Essence 2" };
     case 3032:
@@ -342,6 +382,12 @@ function branches(
       return paths;
     case 3010:
     case 4006:
+      if (k === 4006 && hasBossCopy(p, k)) {
+        if (up(p)) paths[1] = "Flip 1 · Retire one";
+        if (up(p) >= 2) paths[2] = "Flip 2 · Retire two";
+        paths[3] = "Discard Amber Dragon, Eclipse · Retire two";
+        return paths;
+      }
       if (k === 4006 || p.soul.length >= 6)
         paths[1] = k === 4006 ? "Flip 1 · Retire one" : "Flip 1";
       if (up(p) >= 2) paths[2] = k === 4006 ? "Flip 2 · Retire two" : "Flip 2";
@@ -399,8 +445,22 @@ export function choices(s: State, e: Effect): Move[] {
   if (active) return [{ kind: "skip" }];
   const source = fieldUnit(p, e.source!);
   switch (d.op) {
+    case "chooseCost":
+      if (bossCosts(p, k).program === "chooseCost") {
+        pick(0);
+        pick(1);
+      }
+      break;
+    case "discardBoss":
+      p.hand.forEach((x, i) => {
+        if (x.key === k) pick(i);
+      });
+      break;
     case "path":
-      Object.keys(branches(p, k, source)).forEach((v) => pick(Number(v)));
+      Object.keys(branches(p, k, source)).forEach((v) => {
+        if (k === 4004 && v === "2" && (d.front ?? 0) < 25) return;
+        pick(Number(v));
+      });
       break;
     case "alternative":
       if (k !== 4036 || up(p)) pick(0);
@@ -598,6 +658,16 @@ export function choices(s: State, e: Effect): Move[] {
 }
 export function label(e: Effect, value: number, p: Player): string | undefined {
   switch (data(e).op) {
+    case "chooseCost":
+      if (value === 1)
+        return (e.key === 4008 ? "Flip 1 & " : "") + "Discard " + info(e).name;
+      return e.key === 4008
+        ? "Flip 2 & discard two cards"
+        : e.key === 4005
+          ? "Flip 1 & put an Ally into Soul"
+          : "Flip 2";
+    case "discardBoss":
+      return info(p.hand[value]).name;
     case "path":
       return branches(p, e.key, fieldUnit(p, e.source!))[value];
     case "alternative":
@@ -660,6 +730,11 @@ function moveToHand(s: State, e: Effect, i: number) {
 function shuffled(s: State, p: Player) {
   s.seed = shuffle(p.deck, s.seed);
 }
+// New starters complete the queued shuffle before taking the fallback draw.
+function starterMiss(p: Player, d: Program) {
+  if (p.chainSet) d.ops.push("draw");
+  else draw(p);
+}
 function run(s: State, e: Effect, continuation: boolean) {
   const d = data(e),
     id = d.owner,
@@ -705,8 +780,14 @@ function run(s: State, e: Effect, continuation: boolean) {
         d.label = "Take a grade 3 or put Werwolf Sieger into Soul";
       if (name === "discardThree" && k === 4072 && p.supportSet)
         d.label = "Discard a grade 3 or Amber Dragon, Dusk";
-      if (name === "path" && ![3025, 3032, 4004, 4024].includes(k) && !up(p))
+      if (
+        name === "path" &&
+        ![3025, 3032, 4004, 4024].includes(k) &&
+        !up(p) &&
+        !(k === 4006 && hasBossCopy(p, k))
+      )
         return;
+      if (name === "discardBoss") d.label = "Discard " + info(c).name;
       if (name === "recover")
         d.label =
           k === 3004
@@ -742,7 +823,8 @@ function run(s: State, e: Effect, continuation: boolean) {
       if (!choices(s, e).some((m) => m.kind === "pick")) {
         if (d.limit && p.usedSkills?.includes(d.limit)) return;
         if (e.optional && costNames.has(name)) return;
-        if (name === "library" && chains.some((r) => r[0] === k)) draw(p);
+        if (name === "library" && chains.some((r) => r[0] === k))
+          starterMiss(p, d);
         if (name === "library" && k === 4064 && p.supportSet)
           d.ops.push("?fromDrop");
         if (name === "library" && k === 3033 && p.personaSet)
@@ -1075,7 +1157,8 @@ function pickBranch(e: Effect, v: number) {
       d.ops.unshift("flip:" + v, "enemy");
       break;
     case 4006:
-      d.ops.unshift("flip:" + v, "enemy:" + v);
+      if (v === 3) d.ops.unshift("discardBoss", "enemy:2");
+      else d.ops.unshift("flip:" + v, "enemy:" + v);
       break;
   }
 }
@@ -1090,7 +1173,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
   if (value === undefined) {
     if (d.limit && p.usedSkills?.includes(d.limit)) return;
     if (costNames.has(d.op)) return;
-    if (d.op === "library" && chains.some((r) => r[0] === k)) draw(p);
+    if (d.op === "library" && chains.some((r) => r[0] === k)) starterMiss(p, d);
     if (d.op === "library" && k === 4064 && p.supportSet)
       d.ops.push("?fromDrop");
     if (d.op === "fromDrop" && (k === 4030 || k === 4046)) {
@@ -1161,9 +1244,15 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       }
       break;
     }
+    case "chooseCost": {
+      const costs = bossCosts(p, k);
+      d.ops.unshift(...(i === 0 ? costs.normal : costs.alternate).split(" "));
+      break;
+    }
     case "path":
       if (k === 4004) {
-        if (i === 1) critical(s);
+        if (i === 3) d.ops.unshift("discardBoss");
+        else if (i === 1) critical(s);
         else s.attack!.drive++;
       } else pickBranch(e, i);
       break;
@@ -1178,12 +1267,17 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       p.drop.push(...p.soul.splice(i, 1));
       log(s, e, "Vent 1.");
       break;
+    case "discardBoss":
     case "discard":
     case "discardThree": {
       const [x] = p.hand.splice(i, 1);
       p.drop.push(x);
       log(s, e, "Discarded one card.");
       approvedHook(s, "discard", id, -1, x, c);
+      if (d.op === "discardBoss" && k === 4004) {
+        critical(s);
+        s.attack!.drive++;
+      }
       if (
         p.supportSet &&
         ((k === 4046 && x.key === 4001) || (k === 4072 && x.key === 4018))
@@ -1461,10 +1555,12 @@ function actions(s: State, u: Unit, i: number): Action[] {
       case 3002:
         if (f && live.length) return one("flip allySoul forceRetire amon", 1);
         break;
-      case 3006:
-        if (f >= 2 && v >= 6)
-          return one("flip:2 draw:2 handSoul soulPeek", p.personaSet ? 1 : 0);
+      case 3006: {
+        const cost = bossCosts(p, u.key).program;
+        if (cost && v >= 6)
+          return one(cost + " draw:2 handSoul soulPeek", p.personaSet ? 1 : 0);
         break;
+      }
       case 3008:
         if (p.personaSet && live.some((j) => !p.field[j]!.rest))
           return one("rest ?rest", 0);
@@ -1494,13 +1590,15 @@ function actions(s: State, u: Unit, i: number): Action[] {
           result.push({ program: "flip:2 vent:4 sweep", idx: 1, target: -2 });
         return result;
       }
-      case 3018:
-        if (v >= 6 && f >= 2)
+      case 3018: {
+        const cost = bossCosts(p, u.key).program;
+        if (v >= 6 && cost)
           return one(
-            "flip:2 personal:5 critical galahad",
+            cost + " personal:5 critical galahad",
             p.personaSet ? 1 : 0,
           );
         break;
+      }
       case 3019:
         if (f >= 2 && p.hand.length) return one("flip:2 discard ?enemy:2", 1);
         break;
@@ -1508,10 +1606,12 @@ function actions(s: State, u: Unit, i: number): Action[] {
         if (live.some((j) => !p.field[j]!.rest))
           return one(p.personaSet ? "rest ?rest" : "rest personal:5", 0);
         break;
-      case 4001:
-        if (f >= 2 && live.length >= 3)
-          return one("flip:2 retire:3 personal:10 critical phantom", 1);
+      case 4001: {
+        const cost = bossCosts(p, u.key).program;
+        if (cost && live.length >= 3)
+          return one(cost + " retire:3 personal:10 critical phantom", 1);
         break;
+      }
       case 4024:
         if (!allies(q).length && p.hand.length) return one("discard drive", 1);
         break;
@@ -1915,17 +2015,19 @@ function attack(s: State, id: Seat, i: number, c: Card) {
         break;
       case 4004:
         if (stat >= 15 && mark(p, limit(c, 1, false, p.personaSet))) {
-          if (p.personaSet && stat >= 25) act("path");
+          if (p.personaSet && (stat >= 25 || hasBossCopy(p, k))) act("path");
           else {
             critical(s);
             if (stat >= 25) a.drive++;
           }
         }
         break;
-      case 4005:
-        if (allies(p).length && (!p.personaSet || a.to === 1))
-          act("?flip allySoul ?freeze:2", 1);
+      case 4005: {
+        const cost = bossCosts(p, k).program;
+        if (cost && (!p.personaSet || a.to === 1))
+          act("?" + cost + " ?freeze:2", 1);
         break;
+      }
       case 4029:
         if (stat >= 13) critical(s);
         break;
@@ -2076,9 +2178,11 @@ function result(s: State, id: Seat, i: number, c: Card, hit: boolean) {
       case 4006:
         if (!p.personaSet && opposing(q).length) act("?path", 1);
         break;
-      case 4008:
-        if (p.hand.length >= 2) act("?flip:2 discard:2 restand", 1);
+      case 4008: {
+        const cost = bossCosts(p, c.key).program;
+        if (cost) act("?" + cost + " restand", 1);
         break;
+      }
       case 4027:
         if (!p.personaSet && before >= 12 && mark(p, limit(c, 0))) act("stand");
         break;
@@ -2315,7 +2419,16 @@ export function hook(
       }
       break;
     case "rideStart":
-      if (moon[leader.key]) begin(s, id, leader, 1, "look:5 ?top order");
+      if (moon[leader.key])
+        begin(
+          s,
+          id,
+          leader,
+          1,
+          p.chainSet && info(leader).grade === 0
+            ? "look:7 ?top order"
+            : "look:5 ?top order",
+        );
       break;
     case "placement":
       placed(s, id, i, c, prev);

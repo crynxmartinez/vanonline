@@ -1,5 +1,5 @@
 import { gradeThree } from "./grade-three-data";
-import { priorRows, personaRows, approvedRows } from "./approved-data";
+import { priorRows, personaRows, supportRows, approvedRows } from "./approved-data";
 import { supportSkills } from "./support-data";
 import type { Zone } from "./skill-spec";
 
@@ -25,8 +25,8 @@ const actions = {
   13: "vortex",
   14: "supply",
 } as const;
-export function workbookSkills(key: number, personaSet = true, supportSet = personaSet) {
-  const rows = !personaSet ? priorRows : supportSet ? approvedRows : personaRows;
+export function workbookSkills(key: number, personaSet = true, supportSet = personaSet, chainSet = supportSet) {
+  const rows = !personaSet ? priorRows : !supportSet ? personaRows : chainSet ? approvedRows : supportRows;
   if ((key <= 27 && !(personaSet && (gradeThree[key] || supportSet && supportSkills[key]))) || !rows[key]) return;
   return rows[key].text.split(/\r?\n(?=\[)/).map((line, i) => {
     const match =
@@ -51,7 +51,7 @@ export function workbookSkills(key: number, personaSet = true, supportSet = pers
         ? "Main"
         : timing === "TRIG"
           ? "revealed"
-          : text.split(",")[0];
+          : text.match(/^(?:“[^”]*”|"[^"]*"|[^,“"])+/)?.[0] ?? text;
     return {
       id: key + "." + timing + "." + i,
       zone,

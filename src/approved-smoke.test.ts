@@ -1,3 +1,4 @@
+import { rideLines } from "./ride-lines";
 import { it, expect } from "vitest";
 import { cards, serial } from "./cards";
 import { type State, apply, legal, ready, place, ride, start } from "./game";
@@ -24,10 +25,12 @@ function settle(s: State) {
   }
   throw Error("Pending sequence did not settle");
 }
-for (const version of ["Historical", "G3", "Support"])
+for (const version of ["Historical", "G3", "Support", "Chain"])
   for (const group of [0, 2, 3, 4, 5, 6, 7]) {
     const personaSet = version !== "Historical",
-      supportSet = version === "Support";
+      chainSet = version === "Chain",
+      supportSet = chainSet || version === "Support";
+    if (chainSet && ![3, 4, 7].includes(group)) continue;
     it(
       version +
         " " +
@@ -37,8 +40,10 @@ for (const version of ["Historical", "G3", "Support"])
         const errors: string[] = [];
         for (const c of Object.values(cards).filter(
           (x) =>
-            (!personaSet ||
-              (supportSet ? [1, 2].includes(x.grade) : x.grade === 3)) &&
+            (chainSet
+              ? rideLines.some((line) => line.some((key) => key === x.key))
+              : !personaSet ||
+                (supportSet ? [1, 2].includes(x.grade) : x.grade === 3)) &&
             Math.floor(x.key / 1000) === group,
         )) {
           for (const slot of [0, 1]) {
@@ -50,6 +55,7 @@ for (const version of ["Historical", "G3", "Support"])
                 p.approvedSet = p.roundTwo = true;
                 if (personaSet) p.personaSet = true;
                 if (supportSet) p.supportSet = true;
+                if (chainSet) p.chainSet = true;
                 p.field = [42, 1, 41, 42, 42, 42].map((key, i) =>
                   ready({ key, id: "field" + id + i }),
                 );

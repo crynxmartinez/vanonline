@@ -18,6 +18,7 @@ type Setup = {
   approvedSet?: boolean;
   personaSet?: boolean;
   supportSet?: boolean;
+  chainSet?: boolean;
   id: string;
   team: Team;
   seed: number;
@@ -38,6 +39,7 @@ export function newMatch(setup: Setup): Match {
   if(setup.personaSet && setup.approvedSet && setup.roundTwo)for(const p of state.players){
     p.personaSet=true;
     if(setup.supportSet) p.supportSet=true;
+    if(setup.supportSet && setup.chainSet) p.chainSet=true;
   }
   if (setup.roundTwo) for (const p of state.players) p.roundTwo = true;
   if (setup.timing !== 2) state.legacyQueue = true;

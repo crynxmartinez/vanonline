@@ -354,7 +354,7 @@ export class Studio {
       ) +
       `<div class="editorNav">${button("switch:cards", "Cards", this.tab === "cards" ? "current" : "")}${button("switch:list", "My list", this.tab === "list" ? "current" : "")}<span>${esc(d.nation)}</span></div>
  <main class="workArea ${this.tab}">
- <section><div class="workBar">${search(this.filters.search, "Title, name or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
+ <section><div class="workBar">${search(this.filters.search, "Name, skill or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
  <div class="album" data-scroll="pool">${results.map((k) => this.cardControls(d, k, true, issues)).join("") || `<div class="noResults">${g && !availableG ? "No eligible G units in this pool." : "No matches. " + button("reset", "Clear filters")}</div>`}</div></section>
  <section><div class="workBar">${browse("Main", "Main " + t.main + "/50")}${browse("Ride", "Ride " + d.ride.filter(Boolean).length + "/4")}${browse("G", "G " + d.g.length + "/16")}${!ride && !this.out ? button("swapMenu", "Swap", "flat", !sorted(d, this.slot).length) : ""}</div>
  <div class="album ${ride ? "rideSlots" : ""}" data-scroll="list">${

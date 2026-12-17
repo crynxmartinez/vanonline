@@ -60,8 +60,8 @@ describe("Visual choices", () => {
       "BT01/001",
     ])
       expect(find(query)).toEqual([1]);
-    expect(find("Aleph")).toEqual([5, 14]);
-    expect(find("Embodiment of Victory")).toEqual([5]);
+    expect(find("Aleph")).toEqual([5, 14, 48]);
+    expect(find("Embodiment of Victory")).toEqual([5, 14, 48]);
     const picker = new CardPicker(search());
     picker.search = "Little Sage";
     expect(picker.html()).toContain("Marron");

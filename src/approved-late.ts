@@ -489,9 +489,10 @@ export function hook(
         }
         if (prev.key === 7015) {
           if (k === 7024) {
-            peek(s, id, prev, 7);
-            step(s, id, prev, "search", "Search top seven", "library", true, {
-              list: p.deck.slice(-7).map((x) => x.id),
+            const size = p.chainSet ? 9 : 7;
+            peek(s, id, prev, size);
+            step(s, id, prev, "search", "Search top " + size, "library", true, {
+              list: p.deck.slice(-size).map((x) => x.id),
             });
           } else step(s, id, prev, "starter", "Call from Soul", "circle", true);
         }
@@ -1498,7 +1499,14 @@ export function hook(
       }
       if (a && i === 1 && k === 7002 && a.to === 1 && unused(p, token(p, c))) {
         if (s.battles?.at(-1)?.outcome === "Hit") {
-          if (copy(p, c)) pay();
+          if (p.chainSet && rich(p, 2)) {
+            if (copy(p, c))
+              ask("riviereCost", "Choose a payment", "option", true, {
+                limit: token(p, c),
+                options: ["Flip 1 & discard Top Idol, Riviere", "Flip 2"],
+              });
+            else pay(2, 0, { flipOnly: true });
+          } else if (copy(p, c)) pay();
         } else if (p.hand.length >= 3 && p.hand.some((h) => h.key === 7002))
           ask("discard", "Discard two to ride", "discard", true, {
             left: 2,
@@ -2217,8 +2225,9 @@ export function resolve(s: State, e: Effect, n?: number) {
       next("peek", "Top or bottom", "peek");
     }
     if (d.op === "search") {
-      if (k === 7015) draw(p);
+      if (k === 7015 && !p.chainSet) draw(p);
       finishSearch();
+      if (k === 7015 && p.chainSet) draw(p);
       if (p.supportSet && k === 5031 && u)
         next("breath", "No card taken", "option", false, {
           options: ["Persona +3,000", "Gain Mandala Lord name"],
@@ -2241,6 +2250,16 @@ export function resolve(s: State, e: Effect, n?: number) {
     return;
   }
   switch (d.op) {
+    case "riviereCost":
+      next(
+        "pay",
+        "Flip",
+        "flip",
+        false,
+        { flipOnly: j === 1 },
+        j === 1 ? 2 : 1,
+      );
+      break;
     case "spikeCost":
       next("pay", "Flip", "flip", false, { vent: j });
       break;
@@ -2469,9 +2488,11 @@ export function resolve(s: State, e: Effect, n?: number) {
         case 5005:
         case 5009:
         case 7002:
-          next("discard", "Discard matching card", "discard", false, {
-            copy: true,
-          });
+          if (k === 7002 && d.flipOnly) choose("power", 3, true);
+          else
+            next("discard", "Discard matching card", "discard", false, {
+              copy: true,
+            });
           break;
         case 5006:
         case 6001:

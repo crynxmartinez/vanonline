@@ -6,11 +6,16 @@ import * as early from "./approved-early";
 import * as middle from "./approved-middle";
 import * as late from "./approved-late";
 import * as guard from "./approved-passive";
+import * as links from "./chain-support";
 
 const moduleFor = (key: number) =>
   key < 3000 ? early : key < 5000 ? middle : late;
 const owner = (e: Effect) =>
-  e.approved?.op.startsWith("guard.") ? guard : moduleFor(e.key);
+  e.approved?.op.startsWith("link.")
+    ? links
+    : e.approved?.op.startsWith("guard.")
+      ? guard
+      : moduleFor(e.key);
 
 // The resolving source is transient. Only public turn conditions needed by
 // subsequent actions are stored on players and units.
@@ -202,6 +207,8 @@ export function approvedHook(
     early.hook(s, kind, seat, slot, c, prev);
     middle.hook(s, kind, seat, slot, c, prev);
     late.hook(s, kind, seat, slot, c, prev);
+    if (p.chainSet && kind === "placement" && slot === 1 && prev)
+      links.onRide(s, seat, prev, c);
     if (related && slot >= 0) {
       if (kind === "stand" && slot !== 1)
         ((p.supportTurn ??= {}).personaStood ??= []).push(c.id);
