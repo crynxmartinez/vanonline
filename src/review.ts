@@ -47,6 +47,7 @@ export function exportReplay(r: Run) {
     seed: r.setup.seed,
     timing: r.setup.timing ?? 1,
     roundTwo: r.setup.roundTwo === true,
+    eligibilitySet: r.setup.eligibilitySet === true,
     chainSet: r.setup.chainSet === true && r.setup.supportSet === true && r.setup.personaSet === true && r.setup.approvedSet === true && r.setup.roundTwo === true,
     supportSet: r.setup.supportSet === true && r.setup.personaSet === true && r.setup.approvedSet === true && r.setup.roundTwo === true,
     personaSet: r.setup.personaSet === true && r.setup.approvedSet === true && r.setup.roundTwo === true,
@@ -69,6 +70,7 @@ export function importReplay(raw: string) {
   )
     throw Error("Incompatible replay format. Use Legacy Prem 1.5.");
   if (
+    (v.eligibilitySet !== undefined && typeof v.eligibilitySet !== "boolean") ||
     (v.chainSet !== undefined && typeof v.chainSet !== "boolean") ||
     (v.supportSet !== undefined && typeof v.supportSet !== "boolean") ||
     (v.personaSet !== undefined && typeof v.personaSet !== "boolean") ||
@@ -124,6 +126,7 @@ export function importReplay(raw: string) {
   if(!r.setup.approvedSet || !v.personaSet)delete r.setup.personaSet;
   if(!r.setup.personaSet || !v.supportSet)delete r.setup.supportSet;
   if(!r.setup.supportSet || !v.chainSet)delete r.setup.chainSet;
+  if(!r.setup.chainSet || !v.eligibilitySet)delete r.setup.eligibilitySet;
   r.imported = true;
   if ([0, 1, 2, 3].includes(v.difficulty)) r.difficulty = v.difficulty;
   if (Number.isInteger(v.anchor) && b.ride.includes(v.anchor))

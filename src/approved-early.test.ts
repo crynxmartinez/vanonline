@@ -257,55 +257,61 @@ it("Black Panther can move itself into Soul on a blocked attack", () => {
   expect(n.battles?.at(-1)?.outcome).toBe("Blocked");
 });
 
-it.each([false,true])("offers every approved early ACT from its printed zone and resolves each with reproducible choices, personaSet=%s", (personaSet) => {
-  for (const c of Object.values(cards).filter(
-    (c) => c.key >= 28 && c.key <= 2080,
-  )) {
-    const printed = (personaSet ? c.preSupportSkills : c.prePersonaSkills).find(
-      (a) => a.timing === "ACT" && "effect" in a && a.effect === "approved",
-    );
-    if (!printed) continue;
-    const slot =
-      printed.zone === "Drop"
-        ? -2
-        : printed.zone === "Hand"
-          ? -1
-          : printed.zone === "Persona"
-            ? 1
-            : 0;
-    const s = setup(slot === 1 ? c.key : c.key === 2061 ? 2031 : 21),
-      [p, q] = s.players;
-    p.personaSet = q.personaSet = personaSet;
-    const tag = "ACT " + c.key + " " + c.name;
-    p.damage[4].up = false;
-    p.field[2] = unit(60);
-    p.field[2].approvedData = { origin: "drop", stood: true };
-    p.field[3] = unit(48);
-    p.field[4] = unit(2050);
-    p.field[5] = unit(2052);
-    q.field[3] = unit(46);
-    q.field[0] = unit(21);
-    p.deck.push(card(2004), card(2005), card(34));
-    if (slot === 0) p.field[0] = unit(c.key, "source");
-    if (c.key === 2031) {
-      p.field[4] = unit(2061);
-      p.field[5] = unit(2064);
+it.each([false, true])(
+  "offers every approved early ACT from its printed zone and resolves each with reproducible choices, personaSet=%s",
+  (personaSet) => {
+    for (const c of Object.values(cards).filter(
+      (c) => c.key >= 28 && c.key <= 2080,
+    )) {
+      const printed = (
+        personaSet ? c.preSupportSkills : c.prePersonaSkills
+      ).find(
+        (a) => a.timing === "ACT" && "effect" in a && a.effect === "approved",
+      );
+      if (!printed) continue;
+      const slot =
+        printed.zone === "Drop"
+          ? -2
+          : printed.zone === "Hand"
+            ? -1
+            : printed.zone === "Persona"
+              ? 1
+              : 0;
+      const s = setup(slot === 1 ? c.key : c.key === 2061 ? 2031 : 21),
+        [p, q] = s.players;
+      p.personaSet = q.personaSet = personaSet;
+      const tag = "ACT " + c.key + " " + c.name;
+      p.damage[4].up = false;
+      p.field[2] = unit(60);
+      p.field[2].approvedData = { origin: "drop", stood: true };
+      p.field[3] = unit(48);
+      p.field[4] = unit(2050);
+      p.field[5] = unit(2052);
+      q.field[3] = unit(46);
+      q.field[0] = unit(21);
+      p.deck.push(card(2004), card(2005), card(34));
+      if (slot === 0) p.field[0] = unit(c.key, "source");
+      if (c.key === 2031) {
+        p.field[4] = unit(2061);
+        p.field[5] = unit(2064);
+      }
+      if (slot === -2)
+        p.drop.push(card(c.key, "source"), card(c.key, "second"));
+      if (slot === -1) p.hand.unshift(card(c.key, "source"));
+      const m = act(s, slot, slot < 0 ? 0 : -1);
+      expect(m, tag).toBeDefined();
+      let n = apply(s, m!);
+      for (let j = 0; j < 32 && n.steps.length; j++) {
+        const move = legal(n)[0];
+        expect(move, tag).toBeDefined();
+        const x = apply(n, move);
+        expect(apply(n, move), tag).toEqual(x);
+        n = x;
+      }
+      expect(n.steps, tag).toHaveLength(0);
     }
-    if (slot === -2) p.drop.push(card(c.key, "source"), card(c.key, "second"));
-    if (slot === -1) p.hand.unshift(card(c.key, "source"));
-    const m = act(s, slot, slot < 0 ? 0 : -1);
-    expect(m, tag).toBeDefined();
-    let n = apply(s, m!);
-    for (let j = 0; j < 32 && n.steps.length; j++) {
-      const move = legal(n)[0];
-      expect(move, tag).toBeDefined();
-      const x = apply(n, move);
-      expect(apply(n, move), tag).toEqual(x);
-      n = x;
-    }
-    expect(n.steps, tag).toHaveLength(0);
-  }
-});
+  },
+);
 it("Akane searches by the selected cost, including later hounds and excluding the other nation", () => {
   const s = setup(),
     p = s.players[0];
@@ -338,4 +344,39 @@ it.each([
   const x = apply(n, { kind: "deploy", id: "second", slot: 2 });
   expect(x.players[0].soul).toHaveLength(7);
   expect(x.steps).toHaveLength(0);
+});
+it("Akane tests each playable print and keeps both Garmore routes separate", () => {
+  const s = setup(4020),
+    p = s.players[0];
+  Object.assign(p, {
+    personaSet: true,
+    supportSet: true,
+    chainSet: true,
+    eligibilitySet: true,
+  });
+  p.deck = Object.values(cards).map((c) => card(c.key, "D" + c.key));
+  p.deck.push(card(3036, "second"));
+  p.hand.push(card(2029));
+  const call = () => apply(s, { kind: "deploy", id: "2029", slot: 0 });
+  const choices = (state: State) =>
+    legal(state).flatMap((m) => (m.kind === "pick" ? [m.value] : []));
+  const regular = pick(call(), 2, 0, 1);
+  const expected = Object.values(cards)
+    .filter(
+      (c) =>
+        c.playable &&
+        c.race === "High Beast" &&
+        c.nation === "Keter Sanctuary" &&
+        !c.gUnit &&
+        c.mechanic !== "order",
+    )
+    .map((c) => c.key);
+  expect(expected).toHaveLength(24);
+  expect(choices(regular)).toEqual(expected);
+  expect(choices(pick(call(), 1, 0))).toEqual([2030, 4081, 4082]);
+  const toy = pick(regular, 3036, 3);
+  expect(toy.players[0].field[3]?.key).toBe(3036);
+  expect(toy.players[0].deck.filter((c) => c.key === 3036)).toHaveLength(1);
+  Object.assign(p, { eligibilitySet: false });
+  expect(choices(pick(call(), 2, 0, 1))).toHaveLength(12);
 });

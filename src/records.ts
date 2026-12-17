@@ -254,7 +254,7 @@ export function beginRun(
     setup: {
       timing: 2,
       roundTwo: true,
-      approvedSet: true, personaSet: true, supportSet: true, chainSet: true,
+      approvedSet: true, personaSet: true, supportSet: true, chainSet: true, eligibilitySet: true,
       id: crypto.randomUUID(),
       team: human.team,
       seed,

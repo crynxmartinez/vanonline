@@ -34,7 +34,7 @@ function position(changes: Record<number, number>, opening = false) {
   state.openingGrade = opening ? 0 : 3;
   state.log = ["Challenge · Fixed position"];
   for (const p of state.players) {
-    p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
+    p.eligibilitySet = p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
     p.deck.unshift(...p.hand.splice(0));
     if (opening) continue;
     const [one, two, three] = p.ride.splice(0);

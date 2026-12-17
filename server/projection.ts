@@ -61,7 +61,7 @@ function player(p: Player, side: Seat): Player {
       ? { ...mask(zone)(c, j), up: false }
       : fields(c, "key", "id", "up");
   return {
-    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet","personaSet","supportSet","chainSet"),
+    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet","personaSet","supportSet","chainSet","eligibilitySet"),
     ...(p.supportTurn ? { supportTurn: fields(p.supportTurn,"vented","dropCalls","powerColumns","lookedTwo") } : {}),
     ...(p.supportSet && p.approvedData?.personaTargetRetired ? {approvedData:{personaTargetRetired:true}} : {}),
     hasStandTriggers: !side && p.hasStandTriggers,

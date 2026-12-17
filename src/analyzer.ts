@@ -408,7 +408,7 @@ function absent(p: Player, pieces: Piece[]) {
 
 export function trial(deck: Deck, settings: Settings, seed: number): Outcome {
   let s = start(deck.team, seed, settings.first, [deck, builtins[0]]);
-  for(const p of s.players) p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
+  for(const p of s.players) p.eligibilitySet = p.chainSet = p.supportSet = p.personaSet = p.roundTwo = p.approvedSet = true;
   s.redrawSeat = 0;
   s = apply(s, nextDecision(s, settings)!);
   const opening = s.players[0].hand.map((c) => c.key);

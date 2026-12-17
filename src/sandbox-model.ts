@@ -41,6 +41,7 @@ const schema = z.strictObject({
   personaSet: z.boolean().optional(),
   supportSet: z.boolean().optional(),
   chainSet: z.boolean().optional(),
+  eligibilitySet: z.boolean().optional(),
   rules: z.literal(rules.version),
   seed: z.int().min(0).max(4294967295),
   turn: z.int().min(1).max(999),
@@ -89,7 +90,7 @@ export function scenario(
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
-    approvedSet: true, personaSet: true, supportSet: true, chainSet: true,
+    approvedSet: true, personaSet: true, supportSet: true, chainSet: true, eligibilitySet: true,
     rules: rules.version,
     seed: s.seed,
     turn: s.turn,
@@ -127,7 +128,7 @@ export function draftPractice(deck: Deck): Setup {
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
-    approvedSet: true, personaSet: true, supportSet: true, chainSet: true,
+    approvedSet: true, personaSet: true, supportSet: true, chainSet: true, eligibilitySet: true,
     rules: rules.version,
     seed: s.seed,
     turn: 7,
@@ -147,6 +148,7 @@ function initial(setup: Setup) {
     p.personaSet=true;
     if(setup.supportSet) p.supportSet=true;
     if(setup.supportSet && setup.chainSet) p.chainSet=true;
+    if(p.chainSet && setup.eligibilitySet) p.eligibilitySet=true;
   }
   if(setup.roundTwo)for(const p of s.players)p.roundTwo=true;
   return s;

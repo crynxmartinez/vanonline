@@ -104,6 +104,7 @@ export type Player = {
   personaSet?: boolean;
   supportSet?: boolean;
   chainSet?: boolean;
+  eligibilitySet?: boolean;
   supportTurn?: {
     looked?: number;
     lookedTwo?: boolean;

@@ -27,8 +27,9 @@ const noStandingAllies = (p: Player) =>
 const count = (p: Player, key: number) =>
   occupied(p).filter((j) => p.field[j]!.key === key).length;
 const raizers = (p: Player) => p.soul.filter((c) => named(c, "Raizer")).length;
+import { hasTag } from "./eligibility";
 export const chimera = (u: Card | null) =>
-  !!u && info(u)?.race === "Chimera";
+  !!u && !!info(u) && hasTag(info(u),"Chimera");
 export const handChimera = (u: Unit) =>
   chimera(u) && u.approvedData?.origin === "hand";
 export function approvedCritical(p: Player, i: number) {

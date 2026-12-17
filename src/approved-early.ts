@@ -34,7 +34,8 @@ const targetable = (q: Player) =>
 const canRetire = (q: Player, i: number) =>
   q.field[i]!.key !== 6011 || q.hand.length < 4;
 const vulnerable = (q: Player) => targetable(q).filter((i) => canRetire(q, i));
-// Keep the original search tags and include the later Royal Paladin hounds.
+import { akaneTarget } from "./eligibility";
+// Pre-eligibility replays must retain the original target whitelist.
 const highBeasts = [
   3, 44, 46, 57, 58, 64, 2030, 2033, 2040, 2059, 2068, 2079, 4081, 4082, 5016,
 ];
@@ -970,7 +971,9 @@ function selection(s: State, e: Effect): number[] {
           p.deck
             .filter(
               (x) =>
-                deckMatches(x, k, d.bonus === 3) ||
+                k === 2029 && p.eligibilitySet
+                ? !isOrder(x) && !info(x).gUnit && akaneTarget(info(x), d.bonus === 3, info(p.field[1]!).name.includes("Garmore"))
+                : deckMatches(x, k, d.bonus === 3) ||
                 (p.supportSet &&
                   k === 2029 &&
                   d.bonus === 3 &&
