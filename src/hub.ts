@@ -60,6 +60,7 @@ import {
 } from "./visuals";
 import "./skyline.css";
 import "./studio.css";
+import {bossButton} from "./boss-ui";
 import "./player.css";
 import { playerStats, recordModes, validPlayerName, type RecordMode } from "./player";
 import { Studio } from "./studio";
@@ -468,7 +469,7 @@ function details() {
  <div class="summary details">
  <div class="ruleMeta"><small>${rules.version} · ${code(cursor)} · G${c.grade} · ${typeOf(cursor)}${c.trigger ? ` · ${triggerIcon(c.trigger)}${c.trigger}` : ""}</small>${badge(c.practice ? "Legacy adaptation" : c.era + " · Starter")}</div><h2>${esc(c.name)}</h2>${unitIdentity(c)}
  <h3>${number(c.power)} Power &nbsp; ${c.grade === 3 && !c.guard ? "" : `${number(c.guard)} Shield &nbsp; `}${["", "Single drive", "Twin drive", "Triple drive"][c.drive]}</h3>
- ${skillList(c.skills)}${favoriteButton(cursor)}${relatedCards(cursor, true)}
+ ${skillList(c.skills)}${bossButton(cursor)}${favoriteButton(cursor)}${relatedCards(cursor, true)}
  ${btn("fullArt", "View full art", c.playable ? "" : "cta")}
  ${c.playable ? btn("try", "Try in hand", "cta") + lists.map((d) => btn("linked:" + d.id, "View deck · " + esc(d.name))).join("") : ""}
  </div>`,
@@ -894,6 +895,7 @@ function handle(id: string) {
   if(op==="sandbox")return void sandboxTool(()=>go("Practice"));
   if (page === "Decks") return studio.handle(id);
   switch (op) {
+    case "buildBoss": studio.open();go("Decks");return studio.handle(id);
     case "report":
       return openReport(settingsBack ? "match" : "menu");
     case "online":

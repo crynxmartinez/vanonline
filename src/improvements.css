@@ -334,3 +334,8 @@
 .relationRow > span:first-child { position:relative; flex:0 0 3em; height:4em; overflow:hidden; }
 .relationRow img { width:100%; height:100%; object-fit:cover; }
 .relationRow b { display:block; color:var(--gold); }
+
+.bossLab summary { color:var(--ice); padding:.6em .25em; border-bottom:1px solid #316286; cursor:pointer }
+.bossLab .relationRow { display:flex; text-align:left; width:100%; gap:.8em; padding:.65em; margin:.35em 0; background:#0e2440; text-transform:none; font:inherit; }
+.bossLab .relationRow > span:last-child { flex:1; min-width:0 }
+.bossLab .relationRow > span:first-child { flex-basis:4em; height:5em; }

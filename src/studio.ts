@@ -49,6 +49,9 @@ import {
   snapshot,
 } from "./lab-lists";
 
+import {bossPicker,guide,bossButton,packagePreview} from "./boss-ui";
+import {bossKeys} from "./eligibility";
+import {startBoss,fillPackage} from "./boss-workshop";
 const button = (
   id: string,
   text: string,
@@ -352,7 +355,7 @@ export class Studio {
           button("save", saveLabel, "cta") +
           button("manage", "Manage"),
       ) +
-      `<div class="editorNav">${button("switch:cards", "Cards", this.tab === "cards" ? "current" : "")}${button("switch:list", "My list", this.tab === "list" ? "current" : "")}<span>${esc(d.nation)}</span></div>
+      `<div class="editorNav">${button("switch:cards", "Cards", this.tab === "cards" ? "current" : "")}${button("switch:list", "My list", this.tab === "list" ? "current" : "")}${bossKeys.has(d.ride[3])?button("bossGuide","Boss guide"):""}<span>${esc(d.nation)}</span></div>
  <main class="workArea ${this.tab}">
  <section><div class="workBar">${search(this.filters.search, "Name, race, skill or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
  <div class="album" data-scroll="pool">${results.map((k) => this.cardControls(d, k, true, issues)).join("") || `<div class="noResults">${g && !availableG ? "No eligible G units in this pool." : "No matches. " + button("reset", "Clear filters")}</div>`}</div></section>
@@ -418,6 +421,9 @@ export class Studio {
       "cta",
     );
     switch (this.modal) {
+      case "Choose a boss": return bossPicker();
+      case "Boss guide": return guide(d);
+      case "Proposed list": return packagePreview(d);
       case "Analysis": {
         const why = problem(d);
         return (
@@ -491,7 +497,7 @@ export class Studio {
           this.poolNote(deckNations[0]) +
           "</p>" +
           button("create", "Start with Main", "cta") +
-          button("create:Ride3", "Choose Grade 3 first") +
+          button("create:Ride3", "Choose Grade 3 first") + button("bossPicker","Build Around") +
           "<hr>" +
           button("templates:starter", "Copy a starter") +
           button(
@@ -626,7 +632,7 @@ export class Studio {
  ${skillList(c.skills)}
  <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name · ${Math.max(0, rules.limit - used)} remaining${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>
  ${selected && !this.slot.startsWith("Ride") && !this.out ? button("swap", "Swap one", "cta") : ""}
- ${this.editing && !why ? button("plus:" + c.key, this.out ? "Swap in" : this.slot.startsWith("Ride") ? "Use for Grade " + this.slot.slice(4) : "Add to " + this.slot, "cta") : ""}${favoriteButton(c.key)}${relatedCards(c.key, true, d)}`;
+ ${this.editing && !why ? button("plus:" + c.key, this.out ? "Swap in" : this.slot.startsWith("Ride") ? "Use for Grade " + this.slot.slice(4) : "Add to " + this.slot, "cta") : ""}${!this.editing?bossButton(c.key):""}${favoriteButton(c.key)}${relatedCards(c.key, true, d)}`;
       }
       case "Confirm swap": {
         const next = propose(d, this.slot, this.cursor, this.out).next!;
@@ -951,7 +957,7 @@ export class Studio {
       if (
         this.data.draft &&
         !this.editing &&
-        ["new", "edit", "manage", "duplicate", "copy", "importList"].includes(
+        ["buildBoss","new", "edit", "manage", "duplicate", "copy", "importList"].includes(
           op,
         )
       ) {
@@ -959,6 +965,16 @@ export class Studio {
         return this.paint();
       }
       switch (op) {
+        case "bossPicker": this.modal="Choose a boss";break;
+        case "buildBoss": this.edit(startBoss(k,id()),true); this.modal="Boss guide";break;
+        case "bossGuide": this.modal="Boss guide";break;
+        case "packagePreview": this.modal="Proposed list";break;
+        case "applyPackage": this.replace(fillPackage(d!).next);break;
+        case "bossAdd": {
+          const result=propose(d!,"Main",k);
+          if(!result.next)throw Error(result.reason);
+          this.replace(result.next);this.modal="Boss guide";break;
+        }
         case "bookFavorites":
           this.favoritesOnly = !this.favoritesOnly;
           this.offsets.delete("shelf");
