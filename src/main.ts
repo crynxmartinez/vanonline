@@ -151,7 +151,7 @@ let zone = "",
 let choices: Move[] = [];
 const redraw = new Set<string>();
 const detail = (c: Card, guarding?: string) => {
-  const d = {...info(c),skills:skillsFor(c,!game || !!game.players[0].roundTwo,!game || !!game.players[0].approvedSet,!game || !!game.players[0].personaSet)};
+  const d = {...info(c),skills:skillsFor(c,!game || !!game.players[0].roundTwo,!game || !!game.players[0].approvedSet,!game || !!game.players[0].personaSet,!game || !!game.players[0].supportSet)};
   const stats = guarding
     ? shieldBadge(guarding) + " shield"
     : `${number(d.power)} power` +
@@ -1974,7 +1974,7 @@ function dialog(s: State) {
   if (preview) {
     const c = preview, d = info(c);
     const unit = s.players.flatMap(p => p.field).find(u => u?.id === c.id);
-    const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
+    const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet,!!s.players[0].supportSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
       "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
       " · " + esc(a.duration) + "</p>").join("");
     return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
@@ -3070,7 +3070,7 @@ function remaining(c: Card) {
   if (!game) return "";
   const p = game.players.find((p) => p.field.some((u) => u?.id === c.id));
   if (!p) return "";
-  return skillsFor(c,!!p.roundTwo,!!p.approvedSet,!!p.personaSet).filter((a) => a.limit === "copy-turn")
+  return skillsFor(c,!!p.roundTwo,!!p.approvedSet,!!p.personaSet,!!p.supportSet).filter((a) => a.limit === "copy-turn")
     .map(
       (a) =>
         "<small>" +

@@ -1,4 +1,4 @@
-import { approvedActivate, approvedHook, approvedMoves, approvedResolve } from "./approved";
+import { approvedActivate, approvedHook, approvedMoves, approvedResolve, beginSupportAction, endSupportAction, supportPlacement } from "./approved";
 import {approvedGuard, approvedBeforePass, approvedClose, approvedIntercept, approvedGuardLegal, approvedPassLegal, approvedDeclare, approvedGuardStart} from "./approved-passive";
 import { windowStart, windowEnd, trackSteps } from "./timing";
 import { recordSkills, type SkillCue } from "./skill-events";
@@ -102,6 +102,20 @@ export type Player = {
   roundTwo?: boolean;
   approvedSet?: boolean;
   personaSet?: boolean;
+  supportSet?: boolean;
+  supportTurn?: {
+    looked?: number;
+    lookedTwo?: boolean;
+    vented?: number;
+    dropCalls?: number;
+    personaDropCall?: boolean;
+    personaZeroCall?: boolean;
+    personaStood?: string[];
+    personaRetires?: number;
+    opponentSoul?: boolean;
+    tripleCost?: boolean;
+    powerColumns?: number;
+  };
   approvedData?:Record<string,any>;
   restore?: boolean;
   hiddenBind?: Card[];
@@ -634,6 +648,7 @@ export function place(s: State, p: Player, c: Card, slot: number, origin="deck",
     s.log.push(retire(s, p, slot,true) + " retired on replacement.");
   p.field[slot] = ready(c);
   if(p.approvedSet)p.field[slot]!.approvedData={origin,fromSoul:origin==="soul",normal};
+  supportPlacement(s,p,slot,origin);
   s.log.push(names[s.active] + " called " + info(c).name + ".");
   const prior = windowStart(s);
   if(!p.approvedSet || p===s.players[s.active]) queuePlacement(s, slot);
@@ -686,7 +701,7 @@ function useSkill(s: State, p: Player, q: Player, m: SkillMove) {
     names[s.active] + " used " + info(source).name + " · " + m.effect + ".",
   );
   if(m.effect==="approved")return approvedActivate(s,m,source);
-  const rows=skillsFor(source,!!p.roundTwo,!!p.approvedSet,!!p.personaSet);
+  const rows=skillsFor(source,!!p.roundTwo,!!p.approvedSet,!!p.personaSet,!!p.supportSet);
   const spec = rows.find(
     (a) => a.timing === "ACT" && a.effect === (m.effect==="bladeCall"?"recruit":m.effect),
   );
@@ -913,6 +928,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       1,
     )[0];
   const a = s.attack!;
+  beginSupportAction(s, p, m);
   switch (m.kind) {
     case "first":
       s.active = m.seat;
@@ -1250,6 +1266,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       s.finishTurn = true;
       break;
   }
+  endSupportAction(s, old, id, m);
   const immediate = new Set<string>();
   extra.flushExpansion(s, immediate);
   if(!p.approvedSet)revealTop(s);
@@ -1280,8 +1297,11 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
     delete s.finishTurn;
     for (const player of s.players) if(player.approvedSet) {
       delete player.approvedData;
+      delete player.supportTurn;
       for(const u of player.field) if(u){
+        const keepMandala = player.supportSet && u.approvedData?.keepMandala;
         delete u.approvedData;delete u.backAttack;delete u.singleDrive;delete u.extraDrive;
+        if (keepMandala) u.approvedData = { mandala: true };
         u.bonus=0;delete u.effects;u.critical=1;u.noDrive=false
       }
     }

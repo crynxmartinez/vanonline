@@ -30,24 +30,44 @@ function choose(s: State, ...values: number[]) {
   for (const value of values) s = apply(s, { kind: "pick", value });
   return s;
 }
-it.each([false, true])(
-  "offers and resolves each BT05 and Extra Booster ACT in its eligible location, personaSet=%s",
-  (personaSet) => {
+it.each([
+  [false, false, 26],
+  [true, false, 27],
+  [true, true, 29],
+] as const)(
+  "offers and resolves each BT05 and Extra Booster ACT in its eligible location, personaSet=%s, supportSet=%s",
+  (personaSet, supportSet, count) => {
     const list = Object.values(cards).filter(
       (c) =>
         c.key >= 5000 &&
-        skillsFor(c, true, true, personaSet).some((a) => a.timing === "ACT"),
+        skillsFor(c, true, true, personaSet, supportSet).some(
+          (a) => a.timing === "ACT",
+        ),
     );
-    expect(list).toHaveLength(personaSet ? 27 : 26);
+    expect(list).toHaveLength(count);
     for (const c of list) {
-      const a = skillsFor(c, true, true, personaSet).find(
+      const a = skillsFor(c, true, true, personaSet, supportSet).find(
         (x) => x.timing === "ACT",
       )!;
       const slot = a.zone === "Persona" ? 1 : 5;
       let s = setup(),
         p = s.players[0];
-      for (const player of s.players) player.personaSet = personaSet;
+      for (const player of s.players) {
+        player.personaSet = personaSet;
+        player.supportSet = supportSet;
+      }
       p.field[slot] = ready({ key: c.key, id: "ability" });
+      if (c.key === 6017) {
+        p.soul = [6001, 6003, 6020].map((key, i) => ({
+          key,
+          id: "raizer" + i,
+        }));
+        p.field[0] = ready({ key: 6003, id: "front" });
+      }
+      if (c.key === 6029) {
+        p.field[1] = ready({ key: 5014, id: "persona" });
+        p.field[0] = ready({ key: 6030, id: "machining" });
+      }
       if (c.key === 5074) p.field[slot]!.rest = true;
       if (c.key === 5075) p.field[0]!.approvedData = { stood: true };
       const move = legal(s).find((m) => m.kind === "skill" && m.slot === slot);

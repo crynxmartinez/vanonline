@@ -50,7 +50,9 @@ describe("Legacy Prem skill presentation", () => {
   });
   it("keeps alternate costs and separate once-per-turn activations visible", () => {
     const blade = skillList(cards[2].skills);
-    expect(blade.match(/data-rule="Flip"/g)).toHaveLength(2);
+    expect(blade.match(/data-rule="Flip"/g)).toHaveLength(3);
+    expect(blade).toContain("placed by your Persona");
+    expect(skillList(cards[2].preSupportSkills!).match(/data-rule="Flip"/g)).toHaveLength(2);
     expect(blade).toContain('data-rule="Vent"');
     expect(blade).toContain("four or more Allies");
     expect(blade).not.toContain("grade 2 or greater");

@@ -45,6 +45,8 @@ export type Effect = {
   review?: ReviewOp;
   // Only one replacement can resolve before the original skill continues.
   afterRescue?: Effect;
+  retiredByPersona?: boolean;
+  enemyPersonaChosen?: boolean;
   onRetire?: "power" | "drive" | "refund" | "drawTwo";
   rewardedSource?: Card;
   announced?: boolean;
@@ -214,7 +216,8 @@ export function retire(s: State, p: Player, slot: number, combatOrReplace = fals
   if(!combatOrReplace && p.personaSet && c.key===2 && seat!==s.active && boss?.key===10 && p.hand.length &&
     !p.approvedData?.retireSource && !p.usedSkills?.includes(boss.id+"/10.AUTO.2")){
     p.drop.push(...(c.under??[]));
-    s.steps.unshift({...event(seat,10,"discard",1,true),source:{key:10,id:boss.id},review:"rescue",copy:c.id,used:[slot]});
+    s.steps.unshift({...event(seat,10,"discard",1,true),source:{key:10,id:boss.id},review:"rescue",copy:c.id,used:[slot],
+      ...(p.supportSet && c.approvedData?.enemyPersonaChosen ? {enemyPersonaChosen:true}: {})});
     return info(c).name;
   }
   p.drop.push({ key: c.key, id: c.id }, ...(c.under ?? []));

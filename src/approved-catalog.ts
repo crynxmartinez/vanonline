@@ -1,5 +1,6 @@
 import { gradeThree } from "./grade-three-data";
-import { priorRows, approvedRows } from "./approved-data";
+import { priorRows, personaRows, approvedRows } from "./approved-data";
+import { supportSkills } from "./support-data";
 import type { Zone } from "./skill-spec";
 
 // Printed text is data. Never execute workbook expressions as game rules.
@@ -22,10 +23,11 @@ const actions = {
   6: "insight",
   10: "focus",
   13: "vortex",
+  14: "supply",
 } as const;
-export function workbookSkills(key: number, personaSet = true) {
-  const rows = personaSet ? approvedRows : priorRows;
-  if ((key <= 27 && !(personaSet && gradeThree[key])) || !rows[key]) return;
+export function workbookSkills(key: number, personaSet = true, supportSet = personaSet) {
+  const rows = !personaSet ? priorRows : supportSet ? approvedRows : personaRows;
+  if ((key <= 27 && !(personaSet && (gradeThree[key] || supportSet && supportSkills[key]))) || !rows[key]) return;
   return rows[key].text.split(/\r?\n(?=\[)/).map((line, i) => {
     const match =
       /^\[(ACT|AUTO|CONT)\]\(([^)]+)\)\s*(\[1\/Turn(?: by name)?\])?:\s*(.*)$/is.exec(

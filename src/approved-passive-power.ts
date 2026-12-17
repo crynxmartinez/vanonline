@@ -27,6 +27,10 @@ const noStandingAllies = (p: Player) =>
 const count = (p: Player, key: number) =>
   occupied(p).filter((j) => p.field[j]!.key === key).length;
 const raizers = (p: Player) => p.soul.filter((c) => named(c, "Raizer")).length;
+export const chimera = (u: Card | null) =>
+  !!u && [3027, 3028, 3044, 5008, 6013].includes(u.key);
+export const handChimera = (u: Unit) =>
+  chimera(u) && u.approvedData?.origin === "hand";
 export function approvedCritical(p: Player, i: number) {
   if (i !== 1) return 0;
   switch (p.field[1]!.key) {
@@ -127,7 +131,7 @@ export function approvedContinuous(s: State, seat: Seat, i: number) {
       case 60:
         return u.approvedData?.stood ? 5 : 0;
       case 77:
-        return p.drop.length >= 10 ? 5 : 0;
+        return p.drop.length + (p.supportTurn?.dropCalls ?? 0) >= 10 ? 5 : 0;
       case 2016:
         return p.field[i + 3]?.key === 2062 ? 5 : 0;
       case 2079:
@@ -135,9 +139,18 @@ export function approvedContinuous(s: State, seat: Seat, i: number) {
       case 3028:
         return fromSoul(u) ? 5 : 0;
       case 3031:
-        return has(p, 3014) ? 5 : 0;
+        return has(p, 3014) ||
+          (p.supportSet &&
+            i >= 3 &&
+            occupied(p).length >= 4 &&
+            chimera(p.field[i - 3]))
+          ? 5
+          : 0;
       case 3044:
-        return p.soul.length >= 6 ? 3 : 0;
+        return p.soul.length >= 6 ||
+          (p.supportSet && p.soul.length >= 4 && count(p, 3022))
+          ? 3
+          : 0;
       case 3065:
         return p.soul.length >= 6 ? 5 : 0;
       case 4063:
@@ -189,7 +202,12 @@ export function duringAttack(s: State, i: number, boost: boolean, to?: number) {
     case 7021:
       return boost ? 3 : 0;
     case 3066:
-      return hasPair(p) ? 5 : 0;
+      return hasPair(p) ||
+        (p.supportSet &&
+          occupied(p).length === 5 &&
+          p.field.some((c) => c && info(c).grade === 3))
+        ? 5
+        : 0;
     case 6008:
       return occupied(p).length > occupied(q).length ? 3 : 0;
     case 6011:
@@ -209,31 +227,53 @@ export function duringBoost(
   if (!front) return 0;
   switch (p.field[i + 3]?.key) {
     case 55:
-      return i === 1 && p.hand.length >= 4 ? 5 : 0;
+      return i === 1 && p.hand.length >= (p.supportTurn?.lookedTwo ? 3 : 4)
+        ? 5
+        : 0;
     case 80:
       return occupied(q).some((j) => j % 3 === i && q.field[j]!.rest) ? 3 : 0;
     case 3036:
-      return hasPair(p) ? 5 : 0;
+      return hasPair(p) || (p.supportSet && count(p, 4081) && count(p, 4082))
+        ? 5
+        : 0;
     case 3045:
       return p.soul.length >= 6 ? (named(front, "Amon") ? 5 : 3) : 0;
     case 3052:
-      return fromSoul(front) ? 5 : 0;
+      return fromSoul(front) ||
+        (p.supportSet &&
+          handChimera(front) &&
+          (!s.attack || s.attack.approvedData?.bicorn))
+        ? 5
+        : 0;
     case 3068:
-      return p.soul.length >= 6 ? 5 : 0;
+      return p.soul.length + (p.supportTurn?.vented ?? 0) >= 6 ? 5 : 0;
     case 3081:
       return i === 1 && unboosted >= 14 ? 5 : 0;
     case 4038:
-      return i === 1 && occupied(q).length <= 2 ? 5 : 0;
+      return i === 1 &&
+        occupied(q).filter(
+          (j) => !p.supportSet || j < 3 || info(q.field[j]!).grade !== 2,
+        ).length <= 2
+        ? 5
+        : 0;
     case 4065:
       return i === 1 && noStandingAllies(q) ? 5 : 0;
     case 4066:
       return to !== undefined && q.field[to]?.rest ? 3 : 0;
     case 4079:
       return info(front).grade === 3 && named(front, "Blau") ? 3 : 0;
-    case 5042:
-      return i === 1 && p.soul.length >= 6 ? 5 : 0;
+    case 5042: {
+      const cols = p.supportTurn?.powerColumns ?? 0;
+      return i === 1 && p.soul.length >= 6 ? (cols & (cols - 1) ? 8 : 5) : 0;
+    }
     case 5058:
-      return i === 1 && p.hand.length > q.hand.length ? 5 : 0;
+      return i === 1 &&
+        (p.hand.length > q.hand.length ||
+          (p.supportSet &&
+            p.field[1]?.key === 35 &&
+            p.hand.length === q.hand.length))
+        ? 5
+        : 0;
     case 5071:
       return named(front, "Battle Sister") && p.hand.length >= 4 ? 3 : 0;
     case 7021:

@@ -17,7 +17,7 @@ const mixed = (p: Player, u: Unit) =>
 export function restrained(p: Player, i: number) {
   const u = p.field[i]!;
   if (p.approvedSet)
-    return (u.key === 3021 && !p.soul.length) || (u.key === 6034 && i === 1);
+    return (u.key === 3021 && !p.soul.length && !u.approvedData?.personaChosen) || (u.key === 6034 && i === 1);
   return (
     !u.released &&
     ([3021, 6004].includes(u.key) ||

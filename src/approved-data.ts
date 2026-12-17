@@ -1,5 +1,6 @@
 // VanOnline Round 2. Owner-approved Review columns B, C and F, 2026-12-17.
 import { gradeThree } from './grade-three-data';
+import { supportSkills } from './support-data';
 export const priorRows:Record<number,{print:string,name:string,text:string}> = {
   1: {"print": "BT01/001", "name": "King of Knights, Alfred", "text": "[CONT](P): During your turn, this unit gets Power +2,000 for each of your Allies.\n[ACT](P/A) [1/Turn]: COST [Flip 2], search your deck for up to one grade 2 or lower unit, call it to an Ally circle, and shuffle your deck. If this unit is on (P), you may instead pay COST [Flip 1] to search your deck for up to one “Blaster Blade”, call it to an Ally circle, and shuffle your deck. If you called it this way, it gets Power +3,000 until end of turn."},
   2: {"print": "BT01/002", "name": "Blaster Blade", "text": "[AUTO](P/A): When this unit is placed, COST [Flip 2] or COST [Flip 1 & Vent 1], choose one of your opponent’s Allies, and retire it.\n[CONT](P): During your turn, if you have four or more Allies, this unit gets Critical +1."},
@@ -478,5 +479,7 @@ export const priorRows:Record<number,{print:string,name:string,text:string}> = {
   7034: {"print": "EB02/034", "name": "Bermuda Triangle Cadet, Shizuku", "text": "[AUTO](Soul): When another unit rides this unit, call this card from your Soul to an Ally circle or draw a card.\n[ACT](A): COST [Flip 1 & put this unit into your Soul], look at the top five cards of your deck, choose up to one grade 3 unit from among them, reveal it and put it into your hand, and shuffle your deck."},
   7035: {"print": "EB02/035", "name": "Bermuda Triangle Cadet, Caravel", "text": "[AUTO](A) [1/Turn by name]: When this unit is placed, COST [Vent 1], draw a card."},
 };
-export const approvedRows = {...priorRows};
-for (const [key,text] of Object.entries(gradeThree)) approvedRows[+key]={...priorRows[+key],text};
+export const personaRows = {...priorRows};
+for (const [key,text] of Object.entries(gradeThree)) personaRows[+key]={...priorRows[+key],text};
+export const approvedRows = {...personaRows};
+for (const [key,text] of Object.entries(supportSkills)) approvedRows[+key]={...personaRows[+key],text};

@@ -17,6 +17,7 @@ type Setup = {
   roundTwo?: boolean;
   approvedSet?: boolean;
   personaSet?: boolean;
+  supportSet?: boolean;
   id: string;
   team: Team;
   seed: number;
@@ -34,7 +35,10 @@ export function newMatch(setup: Setup): Match {
     );
   const state = opening(setup.team, setup.seed, setup.lists);
   if (setup.approvedSet && setup.roundTwo) for(const p of state.players)p.approvedSet=true;
-  if(setup.personaSet && setup.approvedSet && setup.roundTwo)for(const p of state.players)p.personaSet=true;
+  if(setup.personaSet && setup.approvedSet && setup.roundTwo)for(const p of state.players){
+    p.personaSet=true;
+    if(setup.supportSet) p.supportSet=true;
+  }
   if (setup.roundTwo) for (const p of state.players) p.roundTwo = true;
   if (setup.timing !== 2) state.legacyQueue = true;
   state.redrawSeat = 0;

@@ -217,6 +217,13 @@ export function boostSkillLines(s: State, i: number): PowerLine[] {
   if (!front || !rear) return [];
   const rows: PowerLine[] = [];
   if (s.players[s.active].approvedSet) {
+    if (rear.key === 3045 && s.players[s.active].supportSet && s.players[s.active].soul.length >= 10)
+      rows.push({
+        source: info(rear).name + " · boosted unit",
+        unitId: front.id,
+        amount: 3,
+        duration: battle,
+      });
     if (rear.key === 27)
       rows.push({
         source: info(rear).name + " · boost skill",

@@ -74,7 +74,7 @@ export function skills(p: Player, moves: Move[], q?: Player) {
     if (!u || (p.approvedSet && u.key>27 && !info(u).mechanic)) return;
     function add(effect: Activation, cost = 0, target = -1) {
       const rows =
-        skillsFor(u!,!!p.roundTwo,!!p.approvedSet,!!p.personaSet);
+        skillsFor(u!,!!p.roundTwo,!!p.approvedSet,!!p.personaSet,!!p.supportSet);
       const skill = rows.find(
         (a) =>
           a.timing === "ACT" &&

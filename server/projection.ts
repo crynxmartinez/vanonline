@@ -44,7 +44,7 @@ function unit(u: Unit): Unit {
       "recycle",
       "retireAtEnd",
     ),
-    approvedData:u.approvedData && {...fields(u.approvedData,"stood","fromSoul","mandala","columnOnly"),...(u.approvedData.origin==="soul"?{origin:"soul"}:{})},
+    approvedData:u.approvedData && {...fields(u.approvedData,"stood","fromSoul","mandala","columnOnly","personaChosen","guardianBonus"),...(["soul","hand"].includes(u.approvedData.origin)?{origin:u.approvedData.origin}:{})},
     under: u.under?.map(card),
     effects: u.effects?.map((line) =>
       fields(line, "source", "duration", "amount"),
@@ -61,7 +61,9 @@ function player(p: Player, side: Seat): Player {
       ? { ...mask(zone)(c, j), up: false }
       : fields(c, "key", "id", "up");
   return {
-    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet","personaSet"),
+    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet","personaSet","supportSet"),
+    ...(p.supportTurn ? { supportTurn: fields(p.supportTurn,"vented","dropCalls","powerColumns","lookedTwo") } : {}),
+    ...(p.supportSet && p.approvedData?.personaTargetRetired ? {approvedData:{personaTargetRetired:true}} : {}),
     hasStandTriggers: !side && p.hasStandTriggers,
     field: p.field.map((u) => u && unit(u)),
     heart: p.heart && unit(p.heart),
@@ -245,7 +247,7 @@ export function project(s: State, seat: Seat) {
         "drive",
         "damage",
       ),
-      approvedData:a.approvedData && fields(a.approvedData,"critical","blockG2","noHighGuard","noIntercept","pairGuard","handGuards","soulGuardCount","imperial"),
+      approvedData:a.approvedData && fields(a.approvedData,"critical","blockG2","noHighGuard","noIntercept","pairGuard","handGuards","soulGuardCount","imperial","bicorn"),
       guards: a.guards.map(card),
       intercepts: a.intercepts?.slice(),
       blitz: a.blitz && fields(a.blitz, "id", "index"),

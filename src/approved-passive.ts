@@ -1,4 +1,5 @@
 import { approvedHook } from "./approved";
+import { handChimera } from "./approved-passive-power";
 import { grant, power } from "./battle";
 import { canFlip, type Effect, type Mode } from "./bt01";
 import { info, isOrder, type Card } from "./cards";
@@ -50,7 +51,13 @@ export function approvedIntercept(s: State, slot: number) {
     !u ||
     slot === 1 ||
     slot === a.to ||
-    info(u).grade !== 2 ||
+    (info(u).grade !== 2 &&
+      !(
+        slot >= 3 &&
+        p.supportSet &&
+        u.key === 5057 &&
+        u.approvedData?.guardianBonus
+      )) ||
     q.field[1]?.key === 2006 ||
     q.field[a.from]?.key === 6008 ||
     a.approvedData?.noIntercept
@@ -63,7 +70,18 @@ export function approvedIntercept(s: State, slot: number) {
     case 4023:
       return occupied(p).length >= 4;
     case 5044:
-      return sameName(p);
+      return (
+        sameName(p) ||
+        (!!p.supportSet &&
+          new Set(
+            occupied(p).flatMap((j) => {
+              const card = info(p.field[j]!);
+              return card.grade === 0 ? [card.name] : [];
+            }),
+          ).size >= 2)
+      );
+    case 5057:
+      return !!p.supportSet && !!u.approvedData?.guardianBonus;
     default:
       return false;
   }
@@ -93,6 +111,13 @@ export function approvedPassLegal(s: State) {
 
 export function interceptBonus(p: Player, c: Card, boosted?: boolean) {
   switch (c.key) {
+    case 21:
+      return p.supportSet &&
+        occupied(p).filter((i) => p.field[i]?.id !== c.id).length >= 4
+        ? 5
+        : 0;
+    case 5057:
+      return p.supportSet && (c as Unit).approvedData?.guardianBonus ? 5 : 0;
     case 2041:
     case 2049:
     case 2056:
@@ -135,6 +160,15 @@ export function approvedGuard(s: State, c: Card, intercept: boolean) {
   a.shield += info(c).guard;
   if (intercept) shieldBonus(s, c, interceptBonus(p, c, a.boost));
   const allies = occupied(p);
+  if (
+    p.supportSet &&
+    intercept &&
+    (([2065, 4044].includes(c.key) && !allies.length) ||
+      c.key === 2071 ||
+      (c.key === 2060 && p.damage.length === 5))
+  ) {
+    (data.mayEnterSoul ??= []).push(c.id);
+  }
   let boosted = false;
   switch (c.key) {
     case 47:
@@ -199,8 +233,22 @@ function decision(
 }
 
 export function approvedDeclare(s: State) {
-  const source = s.players[s.active].field[s.attack!.from]!;
-  if (source.key === 3021)
+  const p = s.players[s.active],
+    a = s.attack!,
+    source = p.field[a.from]!;
+  const booster = a.boost && p.field[a.from + 3];
+  if (p.supportSet && booster && booster.key === 3052 && handChimera(source))
+    s.steps.push(
+      decision(
+        s.active,
+        booster,
+        "bicorn",
+        "Power +5,000 for boosting a Chimera called from hand",
+        "option",
+        true,
+      ),
+    );
+  if (source.key === 3021 && !source.approvedData?.personaChosen)
     s.steps.push(
       decision(s.active, source, "saraqael", "Vent 1 to attack", "vent"),
     );
@@ -270,14 +318,31 @@ export function approvedBeforePass(s: State) {
     p = s.players[seat],
     q = s.players[s.active];
   const booster = a.boost ? q.field[a.from + 3] : null;
+  const elfVent = q.supportSet && a.to !== 1 && q.soul.length > 0;
   if (
     booster?.key === 2057 &&
     a.guards.some((c) => info(c).sentinel) &&
-    canFlip(q, 1) &&
+    (canFlip(q, 1) || elfVent) &&
     !q.usedSkills?.includes(elfToken(booster))
   )
     s.steps.push(
-      decision(s.active, booster, "elf", "Flip 1 to draw a card", "flip", true),
+      elfVent && canFlip(q, 1)
+        ? decision(
+            s.active,
+            booster,
+            "elfCost",
+            "Choose a cost to draw a card",
+            "option",
+            true,
+          )
+        : decision(
+            s.active,
+            booster,
+            "elf",
+            elfVent ? "Vent 1 to draw a card" : "Flip 1 to draw a card",
+            elfVent ? "vent" : "flip",
+            true,
+          ),
     );
   for (const c of a.guards) {
     const intercept = a.intercepts?.includes(c.id);
@@ -373,6 +438,21 @@ export function approvedClose(s: State) {
       (c.key === 2041 && a.intercepts?.includes(c.id))
     ) {
       soul(s, seat, c);
+      if (
+        p.supportSet &&
+        c.key === 2041 &&
+        p.soul.length === 6 &&
+        p.deck.length
+      )
+        s.steps.push(
+          decision(
+            seat,
+            c,
+            "look",
+            "Put the top card on the top or bottom",
+            "peek",
+          ),
+        );
       s.log.push(info(c).name + " moved to Soul.");
     } else p.drop.push(plain(c));
   }
@@ -384,6 +464,8 @@ export function approvedClose(s: State) {
       optional = true,
       n = 1,
     ) => s.steps.push(decision(seat, c, op, label, mode, optional, n));
+    if (a.approvedData?.mayEnterSoul?.includes(c.id))
+      ask("clara", "Move this Guardian to Soul", "option");
     switch (c.key) {
       case 65:
         ask("clara", "Move this Guardian to Soul", "option");
@@ -416,7 +498,12 @@ export function approvedClose(s: State) {
         break;
       case 5078:
       case 5080:
-        if (p.deck.length) ask("essence", "Essence 2", "option");
+        if (p.deck.length)
+          ask(
+            "essence",
+            p.supportSet ? "Choose how to fill your Soul" : "Essence 2",
+            "option",
+          );
         break;
     }
   }
@@ -482,7 +569,24 @@ export function choices(s: State, e: Effect): Move[] {
     case "mill02":
       if (p.deck.length >= 2) values = [1];
       break;
+    case "grant":
+      if (op === "guard.silence")
+        values = occupied(p).filter((i) => p.field[i]!.key === 5057);
+      break;
     case "option":
+      if (op === "guard.elfCost" || op === "guard.griffinCost") {
+        values = op === "guard.griffinCost" && !p.hand.length ? [1] : [0, 1];
+        break;
+      }
+      if (op === "guard.essence" && p.supportSet) {
+        if (p.deck.length) values.push(0);
+        if (p.deck.length >= 2) values.push(1);
+        break;
+      }
+      if (op === "guard.bearLook") {
+        if (p.deck.length >= 2) values = [0, 1];
+        break;
+      }
       if (op === "guard.mandalaPay") {
         if (p.hand.some((c) => c.key === 5001)) values.push(0);
         if (occupied(p).some((i) => alsoMandala(p.field[i]!))) values.push(1);
@@ -498,6 +602,22 @@ export function choices(s: State, e: Effect): Move[] {
 }
 
 export function label(e: Effect, value: number, _p: Player) {
+  if (e.approved?.op === "guard.elfCost") return value ? "Vent 1" : "Flip 1";
+  if (e.approved?.op === "guard.griffinCost")
+    return value ? "Vent 2" : "Discard a card";
+  if (e.approved?.op === "guard.essence" && _p.supportSet)
+    return !value
+      ? "Essence 2"
+      : e.key === 5078
+        ? "Essence 1, then look at the top card"
+        : "Look at two, put one into Soul";
+  if (e.approved?.op === "guard.bearLook")
+    return (
+      "Soul · " +
+      info(_p.deck.at(-1 - value)!).name +
+      " · " +
+      (value ? "Second" : "Top")
+    );
   if (e.approved?.op === "guard.bottom")
     return "Bottom · " + info({ key: value }).name;
   if (e.approved?.op === "guard.mandalaPay")
@@ -569,6 +689,22 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
           if (shareName(ally, p.field[i]!))
             (p.field[i]!.approvedData ??= {}).mandalaProtected = true;
         soul(s, seat, plain(ally));
+        if (p.supportSet) {
+          const token = info({ key: 5057 }).name + "/name.AUTO.1";
+          const eligible = occupied(p).filter((i) => p.field[i]!.key === 5057);
+          if (eligible.length && !p.usedSkills?.includes(token)) {
+            if (eligible.length > 1)
+              next(
+                "silence",
+                "Choose Shijimamaru to gain Shield and Intercept",
+                "grant",
+              );
+            else {
+              (p.field[eligible[0]]!.approvedData ??= {}).guardianBonus = true;
+              (p.usedSkills ??= []).push(token);
+            }
+          }
+        }
       } else {
         p.drop.push(...p.hand.splice(value, 1));
         approvedHook(s, "discard", seat, -1, p.drop.at(-1)!, c);
@@ -576,7 +712,14 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       (p.usedSkills ??= []).push(c.id + "/5001.AUTO.1");
       s.attack!.attackBonus = (s.attack!.attackBonus ?? 0) - 10;
       break;
+    case "guard.silence":
+      (p.field[value]!.approvedData ??= {}).guardianBonus = true;
+      (p.usedSkills ??= []).push(info({ key: 5057 }).name + "/name.AUTO.1");
+      break;
     case "guard.saraqael":
+      break;
+    case "guard.bicorn":
+      (s.attack!.approvedData ??= {}).bicorn = true;
       break;
     case "guard.pigeon": {
       const a = s.attack!,
@@ -589,6 +732,13 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       s.log.push(info(g).name + " guards from Soul.");
       break;
     }
+    case "guard.elfCost":
+      next(
+        "elf",
+        value ? "Vent 1 to draw a card" : "Flip 1 to draw a card",
+        value ? "vent" : "flip",
+      );
+      break;
     case "guard.elf":
       (p.usedSkills ??= []).push(elfToken(c));
       if (p.deck.length) p.hand.push(p.deck.pop()!);
@@ -625,10 +775,36 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
     }
     case "guard.griffin":
       shieldBonus(s, c, 5);
-      if (p.hand.length)
+      if (p.supportSet && p.damage.length === 5 && p.soul.length >= 2)
+        next("griffinCost", "Pay for Shield +10,000", "option", true);
+      else if (p.hand.length)
         next("griffinDiscard", "Discard for Shield +10,000", "discard", true);
       break;
+    case "guard.griffinCost":
+      if (value)
+        s.steps.unshift(
+          decision(
+            seat,
+            c,
+            "griffinVent",
+            "Vent for Shield +10,000",
+            "vent",
+            false,
+            2,
+          ),
+        );
+      else next("griffinDiscard", "Discard for Shield +10,000", "discard");
+      break;
+    case "guard.griffinVent":
+      if (e.remaining === 2) next("griffinVent", "Complete Vent", "vent");
+      else shieldBonus(s, c, 10);
+      break;
     case "guard.skeleton":
+      if (
+        p.supportSet &&
+        p.deck.slice(-2).some((x) => x.key === 2050 || x.key === 2052)
+      )
+        shieldBonus(s, c, 5);
       p.drop.push(p.deck.pop()!, p.deck.pop()!);
       break;
     case "guard.rest": {
@@ -636,11 +812,14 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       if (!u.rest) {
         u.rest = true;
         approvedHook(s, "rest", opponent(seat), value, u);
+        if (c.key === 4035 && p.supportSet)
+          (s.attack!.approvedData!.mayEnterSoul ??= []).push(c.id);
       }
       break;
     }
     case "guard.izumi": {
       const u = p.field[value]!;
+      if (p.supportSet && named(u, "Riviere")) shieldBonus(s, c, 5);
       p.field[value] = null;
       p.hand.push(plain(u));
       p.drop.push(...(u.under ?? []));
@@ -681,11 +860,25 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       p.hand.push(...p.soul.splice(value, 1));
       break;
     case "guard.essence": {
+      if (value && c.key === 5078) {
+        essence(s, seat, 1);
+        if (p.deck.length)
+          next("look", "Put the top card on the top or bottom", "peek");
+        break;
+      }
+      if (value && c.key === 5080) {
+        approvedHook(s, "look", seat, -1, c, undefined, 2);
+        next("bearLook", "Choose one of the top two cards for Soul", "option");
+        break;
+      }
       const gained = essence(s, seat, 2);
       if (c.key === 5080 && gained.some((v) => named(v, "Beast Tamer")))
         grant(p.field[1]!, 3, c, "Essence · Beast Tamer");
       break;
     }
+    case "guard.bearLook":
+      soul(s, seat, p.deck.splice(-1 - value, 1)[0]);
+      break;
     default:
       throw Error("Unknown guard choice");
   }

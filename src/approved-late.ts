@@ -17,6 +17,7 @@ import { retire, returnToDeck, type Effect, type Mode } from "./bt01";
 import { grant, power, offense } from "./battle";
 import { recordReveal } from "./reveals";
 import { approvedHook } from "./approved";
+import { chimera } from "./approved-passive-power";
 
 const slots = [0, 2, 3, 4, 5];
 const all = [0, 1, 2, 3, 4, 5];
@@ -30,7 +31,6 @@ const same = (a: Unit, b: Unit) =>
   name(a) === name(b) ||
   ((a.key === 5001 || a.approvedData?.mandala) &&
     (b.key === 5001 || b.approvedData?.mandala));
-const chimera = (c: Card) => [3027, 3028, 3044, 5008, 6013].includes(c.key);
 const copy = (p: Player, c: Card) => p.hand.some((h) => name(h) === name(c));
 const rich = (p: Player, x: number, y = 0) =>
   face(p) >= x && p.soul.length >= y;
@@ -41,7 +41,8 @@ const vacant = (p: Player) => slots.filter((i) => !p.field[i]);
 function draw(p: Player, n = 1) {
   while (n-- && p.deck.length) p.hand.push(p.deck.pop()!);
 }
-const skills = (p: Player, c: Card) => skillsFor(c, true, true, !!p.personaSet);
+const skills = (p: Player, c: Card) =>
+  skillsFor(c, true, true, !!p.personaSet, !!p.supportSet);
 const raizer = (p: Player, c: Card) =>
   p.personaSet ? /raizer/i.test(name(c)) : name(c).includes("Raizer");
 function token(p: Player, c: Card, index?: number) {
@@ -130,12 +131,45 @@ function costRetire(s: State, id: Seat, i: number, c: Card) {
   retire(s, p, i);
   delete meta(p).retireSource;
 }
-function peek(s: State, id: Seat, c: Card) {
-  approvedHook(s, "look", id, -1, c);
+function peek(s: State, id: Seat, c: Card, count = 1) {
+  approvedHook(
+    s,
+    "look",
+    id,
+    -1,
+    c,
+    undefined,
+    Math.min(count, s.players[id].deck.length),
+  );
 }
 function duplicate(p: Player, i: number) {
   const c = p.field[i]!;
   return allies(p).some((j) => j !== i && same(c, p.field[j]!));
+}
+const zeros = (p: Player) => allies(p).filter((j) => grade(p.field[j]!) === 0);
+const deckCall = (u: Unit) => u.approvedData?.origin === "deck";
+const battleDeckCall = (u: Unit) => deckCall(u) && !!u.approvedData?.battleCall;
+const distinct = (p: Player) =>
+  p.field.every(
+    (r, i) => !r || !p.field.some((x, j) => j !== i && x && same(r, x)),
+  );
+const flute = (p: Player, n: number) =>
+  n >= 4 || (p.supportSet && n === 3 && distinct(p));
+const openBack = (p: Player) => vacant(p).some((j) => j >= 3);
+const painterDrop = (p: Player, k: number, x: Card) =>
+  (grade(x) <= (k === 5064 ? 2 : 1) && (!p.supportSet || !isOrder(x))) ||
+  (!!p.supportSet &&
+    k === 5066 &&
+    p.field[1]?.key === 5002 &&
+    [2, 4024].includes(x.key));
+function mandala(u: Unit, p: Player) {
+  meta(u).mandala = true;
+  if (p.supportSet) meta(u).keepMandala = true;
+}
+function moveUnit(p: Player, from: number, to: number) {
+  if (!p.field[from] || p.field[to]) return;
+  p.field[to] = p.field[from];
+  p.field[from] = null;
 }
 const acts: Record<number, (p: Player, i: number) => boolean> = {
   5029: (p, i) =>
@@ -172,6 +206,14 @@ const acts: Record<number, (p: Player, i: number) => boolean> = {
   6005: (p) => !!p.personaSet && rich(p, 1) && !!p.hand.length,
   6006: (p) => !!p.deck.length,
   6009: (p, i) => !p.field[i]!.rest,
+  6017: (p, i) =>
+    !!p.supportSet &&
+    p.soul.filter((x) => raizer(p, x)).length === 3 &&
+    allies(p).some((j) => j !== i && j < 3 && raizer(p, p.field[j]!)),
+  6029: (p, i) =>
+    !!p.supportSet &&
+    grade(p.field[1]!) === 2 &&
+    allies(p).some((j) => j !== i && name(p.field[j]!).includes("Machining")),
   6015: (p) => rich(p, 0, 1) && allies(p).length > 1,
   7001: (p) => !!p.deck.length,
   7014: (p) => allies(p).length > 1,
@@ -258,6 +300,8 @@ export function activate(s: State, m: SkillMove, c: Card) {
       rest(s, id, m.slot);
       ask("bounce", "Return another grade 0 Ally", "bounce");
       break;
+    case 6017:
+    case 6029:
     case 5052:
     case 5053:
     case 5055:
@@ -305,16 +349,28 @@ export function previewAttack(
         a = n - (from !== 1 ? 1 : 0) >= 4 ? 5 : 3;
       break;
     case 5024:
-      if (b) a = b.key === 5050 ? 5 : 3;
+      if (b) a = b.key === 5050 || (p.supportSet && battleDeckCall(c)) ? 5 : 3;
       break;
     case 5025:
-      if (n >= 3) a = n === 5 ? 5 : 3;
+      if (
+        p.supportSet &&
+        [0, 2].every((col) => zeros(p).some((j) => j % 3 === col))
+      )
+        a = 5;
+      else if (n >= 3) a = n === 5 ? 5 : 3;
       break;
     case 5038:
       if (from !== 1) a = boss.includes("Overlord") ? 5 : 3;
       break;
     case 5069:
       if (from !== 1 && p.soul.length >= 6) a = 5;
+      if (
+        p.supportSet &&
+        from !== 1 &&
+        new Set(p.soul.map(name).filter((n) => n.includes("Tsukuyomi"))).size >=
+          3
+      )
+        a += 3;
       break;
     case 6010:
       if (n > allies(q).length) a = 5;
@@ -337,9 +393,9 @@ export function previewAttack(
       a += 3;
     if (c.key === 6003 && [32, 6020].includes(b.key)) a += 5;
     for (const r of [c, b])
-      if (r.key === 7012 && n >= 4 && unused(p, token(p, r))) a += 3;
+      if (r.key === 7012 && flute(p, n) && unused(p, token(p, r))) a += 3;
     if (b.key === 5057 && unused(p, token(p, b))) a += 3;
-  } else if (c.key === 7012 && n >= 4 && unused(p, token(p, c))) a += 3;
+  } else if (c.key === 7012 && flute(p, n) && unused(p, token(p, c))) a += 3;
   return a;
 }
 
@@ -398,6 +454,8 @@ export function hook(
           const list = [essence(s, id), essence(s, id)]
             .filter(Boolean)
             .map((x) => x!.id);
+          if (p.supportSet && list.length === 2)
+            approvedHook(s, "soulPair", id, 2, prev);
           if (p.hand.length && list.length && vacant(p).length)
             step(
               s,
@@ -409,6 +467,10 @@ export function hook(
               true,
               { list },
             );
+          else if (p.supportSet && p.deck.length) {
+            peek(s, id, prev);
+            step(s, id, prev, "peek", "Top or bottom", "peek");
+          }
         }
         if (prev.key === 6031)
           step(
@@ -427,7 +489,7 @@ export function hook(
         }
         if (prev.key === 7015) {
           if (k === 7024) {
-            peek(s, id, prev);
+            peek(s, id, prev, 7);
             step(s, id, prev, "search", "Search top seven", "library", true, {
               list: p.deck.slice(-7).map((x) => x.id),
             });
@@ -438,6 +500,27 @@ export function hook(
           (prev.key === 7011 && k === 7002 && has(p, 7024))
         )
           draw(p);
+        if (
+          p.supportSet &&
+          battle(s) &&
+          name(c).includes("Riviere") &&
+          openBack(p)
+        ) {
+          for (const j of field) {
+            const ally = p.field[j]!;
+            if (ally.key === 7024 && unused(p, token(p, ally)))
+              step(
+                s,
+                id,
+                ally,
+                "move",
+                "Move to an open back circle as Stand",
+                "circle",
+                true,
+                { limit: token(p, ally), asStand: true },
+              );
+          }
+        }
         if (name(c).includes("Riviere"))
           for (const j of field)
             if (p.field[j]?.key === 7011 && once(p, p.field[j]!))
@@ -445,6 +528,8 @@ export function hook(
       }
       if (rear) {
         meta(u).battleCall = battle(s);
+        if (p.supportSet && deckCall(u) && s.phase === "main")
+          meta(u).mainDeckCall = true;
         for (const j of field) {
           const r = p.field[j]!;
           if (r.id === c.id) continue;
@@ -521,7 +606,7 @@ export function hook(
           break;
         case 7002:
           if (p.personaSet && !rear && prev?.key === 7011) {
-            peek(s, id, c);
+            peek(s, id, c, 5);
             ask(
               "search",
               "Look at top five for Top Idol, Riviere",
@@ -609,8 +694,29 @@ export function hook(
           if (k === 6014) {
             if (grade(top) === grade(v))
               ask("zenon", "Ride " + name(top), "option", true);
+            else if (p.supportSet && name(top).includes("Galahad"))
+              ask(
+                "galahad",
+                "Put Galahad in Soul instead of Drop",
+                "option",
+                true,
+              );
             else p.drop.push(p.deck.pop()!);
-          } else if ([1, 2].includes(grade(top)))
+          } else if (
+            p.supportSet &&
+            k === 5045 &&
+            grade(top) === 0 &&
+            !isOrder(top) &&
+            openBack(p)
+          )
+            ask(
+              "circle",
+              "Call " + name(top) + " to an open back circle as Rest",
+              "circle",
+              true,
+              { chosen: top.id, zone: "deck", restZero: true },
+            );
+          else if ([1, 2].includes(grade(top)))
             ask("circle", "Call " + name(top), "circle", false, {
               chosen: top.id,
               zone: "deck",
@@ -657,7 +763,24 @@ export function hook(
           if (!rear) pay(1, 1);
           break;
         case 6003:
-          if (i < 3 && !p.field[i + 3] && (has(p, 32) || has(p, 6020)))
+          if (
+            p.supportSet &&
+            i < 3 &&
+            !p.field[i + 3] &&
+            p.soul.filter((x) => raizer(p, x)).length >= 4 &&
+            p.drop.some((x) => [32, 6020].includes(x.key))
+          ) {
+            if (has(p, 32) || has(p, 6020))
+              ask(
+                "battleraizer",
+                "Call Battleraizer behind this unit",
+                "option",
+                true,
+                { options: ["From Soul", "From Drop"] },
+              );
+            else
+              ask("raizerDrop", "Call Battleraizer from Drop", "drop02", true);
+          } else if (i < 3 && !p.field[i + 3] && (has(p, 32) || has(p, 6020)))
             ask(
               "soulCall",
               "Call Battleraizer behind this unit",
@@ -688,7 +811,7 @@ export function hook(
           break;
         case 6022:
           if (from === "soul") buff(3);
-          peek(s, id, c);
+          peek(s, id, c, 2);
           ask("topSoul", "Put one in Soul, bottom the other", "option");
           break;
         case 6024:
@@ -696,6 +819,26 @@ export function hook(
             for (const j of [0, 2])
               if (p.field[j]) grant(p.field[j]!, 3, c, "Soul call");
           break;
+        case 6027:
+        case 6028: {
+          const target = k === 6027 ? 2 : 0;
+          const other = k === 6027 ? 6028 : 6027;
+          if (
+            p.supportSet &&
+            i === 2 - target &&
+            !p.field[target] &&
+            field.some((j) => j >= 3 && p.field[j]?.key === other) &&
+            unused(p, token(p, c))
+          )
+            ask(
+              "pairArrester",
+              "Move the other Arrester to the front",
+              "grant",
+              true,
+              { target, other, limit: token(p, c) },
+            );
+          break;
+        }
         case 6029:
           pay();
           break;
@@ -703,7 +846,21 @@ export function hook(
           if (rear) ask("ready", "Stand another Machining Ally", "stand");
           break;
         case 6035:
-          if (rear) pay(1, 1);
+          if (rear) {
+            if (
+              p.supportSet &&
+              s.phase === "drive" &&
+              a?.driveCall === i &&
+              v.key === 2009 &&
+              face(p)
+            ) {
+              if (p.soul.length)
+                ask("spikeCost", "Choose Spike Bouncer cost", "option", true, {
+                  options: ["Flip 1", "Flip 1 & Vent 1"],
+                });
+              else pay();
+            } else pay(1, 1);
+          }
           break;
         case 7003:
           if (!rear && field.length)
@@ -714,14 +871,24 @@ export function hook(
             ask("power", "Choose Perla", "grant");
           break;
         case 7010:
-          if (rear && unused(p, token(p, c)))
+          if ((rear || p.supportSet) && unused(p, token(p, c)))
             ask("bounce", "Return another normal Ally", "bounce", true, {
               limit: token(p, c),
             });
           break;
         case 7019:
         case 7026:
-          if (rear) ask("power", "Choose another unit", "grant");
+          if (
+            p.supportSet &&
+            k === 7019 &&
+            rear &&
+            p.approvedData?.tripleReturn &&
+            field.length >= 2
+          )
+            ask("claire", "Choose the Power increase", "option", false, {
+              options: ["One unit +5,000", "Two units +3,000 each"],
+            });
+          else if (rear) ask("power", "Choose another unit", "grant");
           break;
         case 7022:
           if (once(p, c)) {
@@ -799,7 +966,91 @@ export function hook(
         }
       }
       break;
+    case "callPair": {
+      if (!p.supportSet || !prev || !u) break;
+      const first = p.field.findIndex((x) => x?.id === prev.id);
+      if (first < 0) break;
+      if (
+        [c.key, prev.key].includes(7004) &&
+        [c.key, prev.key].includes(7005)
+      ) {
+        const sister = c.key === 7004 ? u : p.field[first]!;
+        const perla = c.key === 7005 ? i : first;
+        // Perle may have entered first, before Perla was a legal target.
+        if (once(p, sister, 0))
+          step(s, id, sister, "power", "Choose Perla", "grant");
+        if (perla < 3 && !p.field[perla + 3] && unused(p, token(p, sister, 1)))
+          step(s, id, sister, "move", "Move behind Perla", "circle", true, {
+            slot: perla + 3,
+            perla: p.field[perla]!.id,
+            limit: token(p, sister, 1),
+          });
+      }
+      if (grade(c) !== grade(prev) && openBack(p)) {
+        for (const j of field) {
+          const ally = p.field[j]!;
+          if (ally.key === 5046 && unused(p, token(p, ally, 1)))
+            step(
+              s,
+              id,
+              ally,
+              "move",
+              "Move to an open back circle as Stand",
+              "circle",
+              true,
+              { asStand: true, limit: token(p, ally, 1) },
+            );
+        }
+      }
+      break;
+    }
+    case "personaSoul":
+      if (p.supportSet && i >= 0 && i !== 1) {
+        for (const j of field) {
+          const ally = p.field[j]!;
+          if (ally.key === 5014 && i % 3 !== j % 3 && once(p, ally, 2))
+            grant(ally, 3, ally, "Ally entered Soul");
+        }
+      }
+      break;
+    case "personaStand":
+      if (!p.supportSet || !u) break;
+      if (rear) {
+        for (const source of u.approvedData?.boomerang ?? [])
+          grant(u, 3, source, "Persona stood Ally");
+      }
+      if (
+        rear &&
+        k === 6030 &&
+        field.some((j) => j !== i && name(p.field[j]!).includes("Machining")) &&
+        once(p, c, 1)
+      )
+        ask("power", "Choose another Machining Ally", "grant");
+      if (!rear) {
+        const allRest = field.every((j) => p.field[j]?.rest);
+        for (const j of field) {
+          const ally = p.field[j]!;
+          if (
+            ally.key === 5074 &&
+            allRest &&
+            p.soul.length &&
+            unused(p, token(p, ally, 1))
+          )
+            step(s, id, ally, "anthro", "Vent 1 to Stand", "vent", true, {
+              limit: token(p, ally, 1),
+            });
+        }
+      }
+      break;
     case "stand":
+      if (p.supportSet && !rear && u?.approvedData?.hitAlly) {
+        delete u.approvedData.hitAlly;
+        for (const j of field) {
+          const ally = p.field[j]!;
+          if (ally.key === 6012 && once(p, ally, 2))
+            grant(ally, 3, ally, "Persona stood after hitting an Ally");
+        }
+      }
       for (const j of field) {
         const r = p.field[j]!;
         if (r.key === 5020 && i !== 1 && i % 3 === j % 3 && once(p, r) && u)
@@ -894,7 +1145,11 @@ export function hook(
     case "bounce":
       meta(p).bounced = true;
       (meta(p).returned ??= []).push(c.id);
-      if ([7006, 7017].includes(k)) pay();
+      if (
+        [7006, 7017].includes(k) &&
+        !(p.supportSet && k === 7006 && v.approvedData?.lenaReturning)
+      )
+        pay();
       if (k === 7027 && field.length && once(p, c))
         ask("power", "Choose an Ally", "grant");
       if (
@@ -973,11 +1228,38 @@ export function hook(
       if (!a || !u) return;
       const b = a.boost ? p.field[i + 3] : null;
       let bonus = previewAttack(s, i, a.to, a.boost);
+      if (p.supportSet && !rear) delete meta(u).hitAlly;
       if (b) {
         if ([6020, 6033].includes(b.key)) b.recycle = true;
         if (b.key === 5039 && name(c).includes("Overlord"))
           meta(b).boosted = c.id;
-        if (b.key === 5037 && name(c).includes("Blaster") && p.soul.length)
+        if (
+          p.supportSet &&
+          b.key === 5050 &&
+          rear &&
+          grade(c) === 0 &&
+          deckCall(u)
+        )
+          step(
+            s,
+            id,
+            b,
+            "boost",
+            "Give the boosted unit +5,000",
+            "option",
+            true,
+          );
+        if (
+          p.supportSet &&
+          b.key === 5037 &&
+          name(c).includes("Blaster") &&
+          p.soul.filter((x) => x.key === 4001).length === 1 &&
+          field.some((j) => j !== i + 3 && !p.field[j]!.rest)
+        )
+          step(s, id, b, "batCost", "Choose the boost cost", "option", true, {
+            options: ["Vent 1", "Rest another Standing Ally"],
+          });
+        else if (b.key === 5037 && name(c).includes("Blaster") && p.soul.length)
           step(s, id, b, "boost", "Boosted unit +5K", "vent", true);
         if (b.key === 7032 && k === 7033) once(p, b);
         if (b.key === 5057 && once(p, b)) {
@@ -994,7 +1276,7 @@ export function hook(
         }
       }
       for (const r of [u, b])
-        if (r?.key === 7012 && field.length >= 4 && once(p, r)) {
+        if (r?.key === 7012 && flute(p, field.length) && once(p, r)) {
           bonus -= 3;
           grant(r, 3, r, "Attack or Boost");
         }
@@ -1069,14 +1351,51 @@ export function hook(
       if (!a || !u) return;
       const b = a.boost ? p.field[i + 3] : null;
       if (!p.personaSet && k === 5005 && !rear && copy(p, c)) pay(2);
-      if (k === 5010 && (rear || hasAlly(k))) pay(rear ? 1 : 2);
+      if (p.supportSet && !rear && a.to !== 1) meta(u).hitAlly = true;
+      if (
+        p.supportSet &&
+        k === 5010 &&
+        rear &&
+        p.supportTurn?.personaZeroCall &&
+        zeros(p).length &&
+        unused(p, token(p, c))
+      ) {
+        if (face(p))
+          ask("glassCost", "Choose how to draw", "option", true, {
+            limit: token(p, c),
+            options: ["Flip 1", "Put a grade 0 Ally on the bottom"],
+          });
+        else
+          ask(
+            "bottomZero",
+            "Put a grade 0 Ally on the bottom to draw",
+            "grant",
+            true,
+            { limit: token(p, c) },
+          );
+      } else if (k === 5010 && (rear || hasAlly(k))) pay(rear ? 1 : 2);
       if (k === 5017) pay();
       if (!p.personaSet && k === 5027 && !rear) pay(3, 6);
       if (!p.personaSet && k === 5036 && field.some((j) => j !== i)) pay(3, 6);
       if ((k === 5056 && once(p, c)) || k === 6012) {
         if (p.damage.some((d) => !d.up))
           ask("refund", "Counter Flip", "counter");
-        if (k === 5056 && all.some((j) => j !== i && p.field[j]?.key === k))
+        if (
+          p.supportSet &&
+          k === 5056 &&
+          battleDeckCall(u) &&
+          field.some((j) => j !== i && p.field[j]?.key === k)
+        )
+          ask(
+            "mane",
+            "Return another White Mane instead of drawing",
+            "bounce",
+            true,
+          );
+        else if (
+          k === 5056 &&
+          all.some((j) => j !== i && p.field[j]?.key === k)
+        )
           draw(p);
       }
       if (
@@ -1088,13 +1407,23 @@ export function hook(
         ask("ventBounce", "Vent 1", "vent", true, { limit: token(p, c) });
       if (b?.key === 5041 && once(p, b)) {
         draw(p);
-        step(s, id, b, "discard", "Discard 1", "discard", false, {
-          boosted: true,
-        });
+        if (p.supportSet && k === 5006 && p.drop.some((x) => x.key === 5006))
+          step(s, id, b, "quilt", "Choose after drawing", "option", false, {
+            boosted: true,
+            options: ["Discard 1", "Put Miracle Beauty on the bottom"],
+          });
+        else
+          step(s, id, b, "discard", "Discard 1", "discard", false, {
+            boosted: true,
+          });
       }
       if (b?.key === 7025 && once(p, b)) {
         draw(p);
-        if (!u.approvedData?.battleCall)
+        if (p.supportSet && u.approvedData?.mainDeckCall)
+          step(s, id, b, "handCost", "Choose after drawing", "option", false, {
+            options: ["Discard 1", "Put a card on the bottom"],
+          });
+        else if (!u.approvedData?.battleCall)
           step(s, id, b, "discard", "Discard 1", "discard");
       }
       if (a.to !== 1) return;
@@ -1114,7 +1443,7 @@ export function hook(
           limit: token(p, c),
         });
       if ([5031, 5032].includes(k)) {
-        peek(s, id, c);
+        peek(s, id, c, 5);
         ask("search", "Choose Mandala Lord", "library", true, {
           list: p.deck.slice(-5).map((x) => x.id),
         });
@@ -1271,6 +1600,38 @@ function values(s: State, e: Effect): number[] {
     list.flatMap((x, j) => (test(x) ? [j] : []));
   if (!unused(p, d.limit)) return [];
   switch (d.op) {
+    case "pairArrester":
+      return p.field[d.target]
+        ? []
+        : own.filter((j) => j >= 3 && p.field[j]?.key === d.other);
+    case "raizerDrop":
+      return indexes(p.drop, (x) => [32, 6020].includes(x.key));
+    case "batRest":
+      return others.filter((j) => !p.field[j]!.rest);
+    case "followSeed":
+      return p.field[d.slot] || p.field[d.slot - 3]?.id !== d.gene
+        ? []
+        : zeros(p);
+    case "bottomZero":
+      return zeros(p);
+    case "dailadyStand":
+      return own.filter((j) => j >= 3 && p.field[j]?.rest);
+    case "frontMove":
+      return free.filter((j) => j < 3 && i >= 0);
+    case "zeroMove":
+      return free.filter(
+        (j) => j >= 3 && p.field.some((x) => x?.id === d.zeroId),
+      );
+    case "mane":
+      return others.filter((j) => p.field[j]?.key === 5056);
+    case "bottomDrop":
+      return indexes(p.drop, (x) =>
+        k === 5041
+          ? x.key === 5006
+          : k === 7022
+            ? !info(x).trigger && !isOrder(x)
+            : true,
+      );
     case "arrester":
       return own.filter((j) => [6027, 6028].includes(p.field[j]!.key));
     case "reviveLow":
@@ -1310,15 +1671,13 @@ function values(s: State, e: Effect): number[] {
       return [
         ...(p.hand.length ? [0] : []),
         ...((k === 5066 || !d.normal) &&
-        p.drop.some((x) => grade(x) <= (k === 5064 ? 2 : 1))
+        p.drop.some((x) => painterDrop(p, k, x))
           ? [1]
           : []),
       ];
     case "drop":
       return indexes(p.drop, (x) =>
-        k === 5003
-          ? name(x).includes("Blaster")
-          : grade(x) <= (k === 5064 ? 2 : 1),
+        k === 5003 ? name(x).includes("Blaster") : painterDrop(p, k, x),
       );
     case "topSoul":
       return p.deck.slice(-2).map((_, j) => j);
@@ -1331,6 +1690,7 @@ function values(s: State, e: Effect): number[] {
     case "circle":
       return slots.filter(
         (j) =>
+          (!d.restZero || (!p.field[j] && j >= 3)) &&
           !d.used?.includes(j) &&
           (![6021, 6023, 7003, 7016, 7018].includes(k) || !p.field[j]) &&
           (k !== 6021 || j >= 3) &&
@@ -1358,6 +1718,7 @@ function values(s: State, e: Effect): number[] {
                     : true),
       );
     case "move":
+      if (d.perla && p.field[d.slot - 3]?.id !== d.perla) return [];
       return (d.slot !== undefined ? [d.slot] : [3, 4, 5]).filter(
         (j) => !p.field[j] && i >= 0,
       );
@@ -1401,7 +1762,12 @@ function values(s: State, e: Effect): number[] {
           case 7027:
             return j !== 1;
           case 5048:
-            return name(r) === d.name;
+            return name(r) === d.name || (d.zero && j !== 1 && grade(r) === 0);
+          case 6017:
+            return j !== 1 && j < 3 && raizer(p, r);
+          case 6029:
+          case 6030:
+            return j !== 1 && j !== i && name(r).includes("Machining");
           case 5053:
             return grade(r) === 0;
           case 5057:
@@ -1519,6 +1885,7 @@ export function label(e: Effect, i: number, p: Player): string | undefined {
         : "Move both Blasters to Soul · +10,000";
     case "feedChoice":
       return i ? "Choose from Drop" : "Choose from hand";
+    case "bottomDrop":
     case "drop":
       return name(p.drop[i]) + " · Drop " + (i + 1);
     case "topSoul":
@@ -1582,7 +1949,7 @@ export function resolve(s: State, e: Effect, n?: number) {
   };
   const lookup = (top?: number) => {
     if (top === 0) return;
-    if (top) peek(s, id, c);
+    if (top) peek(s, id, c, top);
     next(
       "search",
       top ? "Look at top " + top : "Search deck",
@@ -1597,6 +1964,13 @@ export function resolve(s: State, e: Effect, n?: number) {
         next("order", "Choose next card for bottom");
     } else mix();
     const called: string[] = d.called ?? [];
+    if (
+      p.supportSet &&
+      k === 7021 &&
+      d.riviere &&
+      p.drop.some((x) => x.id === d.riviere)
+    )
+      next("sedna", "Put discarded Riviere into Soul", "option", true);
     if (p.personaSet && k === 5028 && !called.length) choose("power");
     if (p.personaSet && k === 5009 && d.calledZero) choose("power");
     if (k === 5009)
@@ -1612,7 +1986,23 @@ export function resolve(s: State, e: Effect, n?: number) {
     )
       for (const x of p.field)
         if (x && called.includes(x.id)) grant(x, 5, c, "Pacifica");
-    if (
+    if (p.supportSet && k === 5043 && called.length && zeros(p).length) {
+      if (face(p))
+        next(
+          "geneCost",
+          "Choose how to Stand the called unit",
+          "option",
+          true,
+          { options: ["Flip 1", "Put a grade 0 Ally on the bottom"] },
+        );
+      else
+        next(
+          "bottomZero",
+          "Put a grade 0 Ally on the bottom to Stand the called unit",
+          "grant",
+          true,
+        );
+    } else if (
       called.length &&
       ((k === 5022 && called.length === 2) || [5043, 5049].includes(k)) &&
       rich(p, 1)
@@ -1627,6 +2017,38 @@ export function resolve(s: State, e: Effect, n?: number) {
       if (s.active === id && once(p, u))
         grant(u, d.count >= 3 ? 10 : 5, c, "Allies returned");
     }
+    if (p.supportSet) {
+      if (d.count >= 3) meta(p).tripleReturn = true;
+      const rio: Card | undefined = d.rio;
+      if (rio && unused(p, token(p, rio))) {
+        const limit = token(p, rio);
+        if (d.count >= 3 && p.hand.length) {
+          if (face(p))
+            step(
+              s,
+              id,
+              rio,
+              "rioCost",
+              "Choose how to Essence and draw",
+              "option",
+              true,
+              { limit, options: ["Flip 1", "Put a hand card in Soul"] },
+            );
+          else
+            step(
+              s,
+              id,
+              rio,
+              "rioSoul",
+              "Put a hand card in Soul",
+              "handSoul",
+              true,
+              { limit },
+            );
+        } else if (face(p))
+          step(s, id, rio, "pay", "Flip", "flip", true, { limit });
+      }
+    }
     if (d.count >= 3) next("hand", "Call from hand", "handCall", true);
   };
   const land = (
@@ -1635,12 +2057,58 @@ export function resolve(s: State, e: Effect, n?: number) {
     slot: number,
   ) => {
     if (index < 0) return;
+    const open = !p.field[slot];
     const x = p[zone].splice(index, 1)[0];
     place(s, p, x, slot, zone);
     const unit = p.field[slot];
     if (!unit || unit.id !== x.id) return;
     (d.called ??= []).push(x.id);
     (d.used ??= []).push(slot);
+    if (p.supportSet) {
+      if (k === 5012 && slot < 3 && v.key === 5027)
+        grant(unit, 3, c, "Kurama Lord");
+      if (k === 5015 && has(p, 2) && has(p, 4024))
+        grant(unit, 3, c, "Both Blasters in Soul");
+      if (k === 5029 && u)
+        next("alias", "Also gain Mandala Lord's name", "option", true);
+      if (k === 5033 && slot >= 3 && slot !== 4 && p.field[slot - 3])
+        grant(p.field[slot - 3]!, 3, c, "Million Rat");
+      if (k === 5035 && open && !vacant(p).length)
+        grant(unit, 3, c, "Last open circle");
+      if (k === 5045 && d.restZero) unit.rest = true;
+      if (
+        k === 5049 &&
+        open &&
+        slot < 3 &&
+        !p.field[slot + 3] &&
+        zeros(p).length
+      )
+        step(
+          s,
+          id,
+          c,
+          "followSeed",
+          "Move a grade 0 Ally behind Gene",
+          "grant",
+          true,
+          { slot: slot + 3, gene: unit.id },
+        );
+      if (
+        k === 7022 &&
+        d.duetOwner === id &&
+        p.drop.some((x) => !info(x).trigger && !isOrder(x))
+      )
+        next(
+          "bottomDrop",
+          "Put a normal unit from Drop on the bottom",
+          "option",
+          true,
+        );
+      if (i === 1 && d.called.length === 2) {
+        const first = p.field.find((r) => r?.id === d.called[0]);
+        if (first) approvedHook(s, "callPair", id, slot, unit, first);
+      }
+    }
     if (p.personaSet) {
       (d.calledNames ??= []).push(name(x));
       if (k === 5009) {
@@ -1650,7 +2118,11 @@ export function resolve(s: State, e: Effect, n?: number) {
         }
         if (grade(x) === 0) d.calledZero = true;
       }
-      if (k === 5036) unit.rest = true;
+      if (k === 5036) {
+        unit.rest = true;
+        if (p.supportSet && zone === "drop")
+          approvedHook(s, "restDropCall", id, slot, unit, c);
+      }
       if (k === 7003) {
         if (d.called.length < 2)
           next("hand", "Call a different unit", "handCall", true);
@@ -1715,7 +2187,10 @@ export function resolve(s: State, e: Effect, n?: number) {
         );
     }
     if (d.op === "hand" && k === 7003 && p.personaSet) draw(p);
-    if (d.op === "raizers" && p.personaSet && d.count >= 2) lookup(5);
+    if (d.op === "raizers" && p.personaSet && d.count >= 2) {
+      if (p.supportSet) approvedHook(s, "soulPair", id, d.count, c);
+      lookup(5);
+    }
     if (d.op === "kurama" || d.op === "copyKurama") {
       if (d.op === "copyKurama" && d.names.length < 2)
         next(
@@ -1726,11 +2201,29 @@ export function resolve(s: State, e: Effect, n?: number) {
         );
       else mix();
     }
-    if (d.op === "zenon" && p.deck.length) p.drop.push(p.deck.pop()!);
+    if (d.op === "zenon" && p.deck.length) {
+      if (p.supportSet && name(p.deck.at(-1)!).includes("Galahad"))
+        next("galahad", "Put Galahad in Soul instead of Drop", "option", true);
+      else p.drop.push(p.deck.pop()!);
+    }
+    if (d.op === "galahad" && p.deck.length) p.drop.push(p.deck.pop()!);
+    if (d.op === "mane") draw(p);
+    if (d.op === "circle" && d.restZero && p.deck.at(-1)?.id === d.chosen) {
+      p.deck.unshift(p.deck.pop()!);
+      if (zeros(p).length >= 2) buff(5);
+    }
+    if (p.supportSet && k === 6023 && d.op === "feed" && p.deck.length) {
+      peek(s, id, c);
+      next("peek", "Top or bottom", "peek");
+    }
     if (d.op === "search") {
       if (k === 7015) draw(p);
-      if ([5031, 5032].includes(k)) grant(v, 3, c, "No card taken");
       finishSearch();
+      if (p.supportSet && k === 5031 && u)
+        next("breath", "No card taken", "option", false, {
+          options: ["Persona +3,000", "Gain Mandala Lord name"],
+        });
+      else if ([5031, 5032].includes(k)) grant(v, 3, c, "No card taken");
     }
     if (d.op === "returnAll") finishReturn();
     return;
@@ -1748,6 +2241,116 @@ export function resolve(s: State, e: Effect, n?: number) {
     return;
   }
   switch (d.op) {
+    case "spikeCost":
+      next("pay", "Flip", "flip", false, { vent: j });
+      break;
+    case "rioCost":
+      if (j) next("rioSoul", "Put a hand card in Soul", "handSoul");
+      else next("pay", "Flip", "flip");
+      break;
+    case "rioSoul": {
+      const x = p.hand.splice(j, 1)[0];
+      p.soul.push(x);
+      approvedHook(s, "soul", id, -1, x, c);
+      essence(s, id);
+      draw(p);
+      break;
+    }
+    case "sedna": {
+      const index = p.drop.findIndex((x) => x.id === d.riviere);
+      if (index < 0) break;
+      const x = p.drop.splice(index, 1)[0];
+      p.soul.push(x);
+      approvedHook(s, "soul", id, -1, x, c);
+      break;
+    }
+    case "claire":
+      next("power", "Choose another unit", "grant", false, {
+        split: !!j,
+        times: j ? 2 : 1,
+        used: [],
+      });
+      break;
+    case "quilt":
+    case "vaha":
+      if (j) next("bottomDrop", "Put a card from Drop on the bottom");
+      else next("discard", "Discard a card", "discard");
+      break;
+    case "bottomDrop":
+      p.deck.unshift(p.drop.splice(j, 1)[0]);
+      if (k === 5017) draw(p);
+      break;
+    case "handCost":
+      if (j) next("bottom", "Put a card on the bottom", "return");
+      else next("discard", "Discard a card", "discard");
+      break;
+    case "breath":
+      if (j && u) mandala(u, p);
+      else grant(v, 3, c, "No card taken");
+      break;
+    case "mane":
+      withdraw(s, id, j, "hand");
+      break;
+    case "galahad": {
+      const top = p.deck.pop();
+      if (top) {
+        p.soul.push(top);
+        approvedHook(s, "soul", id, -1, top, c);
+      }
+      break;
+    }
+    case "glassCost":
+    case "geneCost":
+      if (j) next("bottomZero", "Put a grade 0 Ally on the bottom", "grant");
+      else next(k === 5010 ? "pay" : "revive", "Flip", "flip");
+      break;
+    case "bottomZero":
+      withdraw(s, id, j, "bottom");
+      if (k === 5010) draw(p);
+      else choose("ready");
+      break;
+    case "followSeed":
+      moveUnit(p, j, d.slot);
+      break;
+    case "zeroMove":
+      moveUnit(
+        p,
+        p.field.findIndex((x) => x?.id === d.zeroId),
+        j,
+      );
+      break;
+    case "batCost":
+      if (j) next("batRest", "Rest another Standing Ally", "grant");
+      else next("boost", "Boosted unit +5K", "vent");
+      break;
+    case "batRest":
+      rest(s, id, j);
+      attack(5);
+      break;
+    case "anthro":
+      if (u) {
+        stand(s, id, i);
+        if (openBack(p))
+          next("move", "Move to an open back circle", "circle", true);
+      }
+      break;
+    case "dailady":
+      if (j) next("dailadyStand", "Stand a Rested back row Ally", "stand");
+      else grant(v, 5, c, "Skill");
+      break;
+    case "dailadyStand":
+      stand(s, id, j);
+      break;
+    case "pairArrester":
+      moveUnit(p, j, d.target);
+      break;
+    case "battleraizer":
+      if (j) next("raizerDrop", "Call Battleraizer from Drop", "drop02");
+      else next("soulCall", "Call Battleraizer from Soul", "soulPick");
+      break;
+    case "raizerDrop":
+      if (u && !p.field[i + 3]) land("drop", j, i + 3);
+      break;
     case "charge":
       essence(s, id);
       break;
@@ -1892,7 +2495,11 @@ export function resolve(s: State, e: Effect, n?: number) {
           break;
         case 5017:
           draw(p);
-          if (p.approvedData?.retired)
+          if (p.supportSet && p.supportTurn?.tripleCost && p.drop.length)
+            next("vaha", "Choose how to draw one more", "option", true, {
+              options: ["Discard 1", "Put a Drop card on the bottom"],
+            });
+          else if (p.approvedData?.retired)
             next("discard", "Discard to draw", "discard", true);
           break;
         case 5023:
@@ -1918,8 +2525,15 @@ export function resolve(s: State, e: Effect, n?: number) {
         }
         case 5047:
           buff(5);
-          if (allies(p).filter((l) => grade(p.field[l]!) === 0).length >= 2)
-            refund();
+          if (zeros(p).length >= 2) refund();
+          else if (p.supportSet && zeros(p).length === 1 && openBack(p))
+            next(
+              "zeroMove",
+              "Move the grade 0 Ally to an open back circle",
+              "circle",
+              true,
+              { zeroId: p.field[zeros(p)[0]]!.id },
+            );
           break;
         case 5074:
           stand(s, id, i);
@@ -1995,7 +2609,19 @@ export function resolve(s: State, e: Effect, n?: number) {
         next("blade", "Put Blaster Dark into Soul", "sacrifice", false, {
           key: 4024,
         });
-      else attack(10);
+      else {
+        attack(10);
+        if (p.supportSet) {
+          approvedHook(s, "soulPair", id, 2, c);
+          for (const slot of allies(p)) {
+            const ally = p.field[slot]!;
+            if (ally.key === 5018 && once(p, ally, 1)) {
+              stand(s, id, slot);
+              grant(ally, -5, ally, "Both Blasters entered Soul");
+            }
+          }
+        }
+      }
       break;
     case "select":
       next("search", "Search for same name", "library", true, {
@@ -2025,7 +2651,19 @@ export function resolve(s: State, e: Effect, n?: number) {
       if (k === 6005) choose("ready", 2, true);
       if (k === 5005 || k === 5007) draw(p);
       if ((k === 5070 && grade(x) === 3) || [5064, 5081].includes(k)) draw(p);
-      if (k === 5081 && name(x).includes("Beast Tamer")) buff(3);
+      if (
+        k === 5081 &&
+        (name(x).includes("Beast Tamer") || (p.supportSet && chimera(x)))
+      )
+        buff(3);
+      if (p.supportSet && k === 5064 && x.key === 4001) buff(5);
+      if (
+        p.supportSet &&
+        k === 5070 &&
+        grade(x) === 3 &&
+        name(v).includes(name(x))
+      )
+        buff(3);
       if (k === 6004 || k === 6023)
         next("soulCall", "Call from Soul", "soulPick", k === 6004, {
           paid: true,
@@ -2055,11 +2693,24 @@ export function resolve(s: State, e: Effect, n?: number) {
           if (p.personaSet) u.critical++;
         }
       }
+      if (p.supportSet && k === 7021 && name(x).includes("Riviere"))
+        d.riviere = x.id;
       if (k === 5009 || k === 7021) lookup(5);
       if (k === 5017) draw(p);
       if (k === 5041 && !d.boosted) grant(v, 5, c, "Discard");
       if (k === 5048)
-        next("power", "Choose same name", "grant", false, { name: name(x) });
+        next(
+          "power",
+          p.supportSet && grade(x) === 0
+            ? "Choose same name or grade 0 Ally"
+            : "Choose same name",
+          "grant",
+          false,
+          {
+            name: name(x),
+            ...(p.supportSet && grade(x) === 0 ? { zero: true } : {}),
+          },
+        );
       if (k === 7002) {
         if (d.left === 2)
           next("discard", "Discard another card", "discard", false, {
@@ -2097,7 +2748,10 @@ export function resolve(s: State, e: Effect, n?: number) {
       if (p.personaSet) d.count = (d.count ?? 0) + 1;
       if (allies(p).some((l) => raizer(p, p.field[l]!)))
         next("raizers", d.label, "sacrifice", true);
-      else if (p.personaSet && d.count >= 2) lookup(5);
+      else if (p.personaSet && d.count >= 2) {
+        if (p.supportSet) approvedHook(s, "soulPair", id, d.count, c);
+        lookup(5);
+      }
       break;
     case "otherSoul":
       withdraw(s, id, j, "soul");
@@ -2159,11 +2813,30 @@ export function resolve(s: State, e: Effect, n?: number) {
     }
     case "power": {
       let amount = 3;
+      if (
+        p.supportSet &&
+        k === 5076 &&
+        j === 1 &&
+        name(v).includes("Enigman") &&
+        allies(p).some((l) => l >= 3 && p.field[l]?.rest)
+      ) {
+        next("dailady", "Choose Enigman benefit", "option", false, {
+          options: ["Persona +5,000", "Stand a Rested back row Ally"],
+        });
+        break;
+      }
       if (k === 6016 || k === 6026) {
         r!.backAttack = true;
         meta(r!).columnOnly = k === 6016;
         if (k === 6016 && face(p) <= 1) refund();
-        if (k === 6016 || allies(p).length < 4) break;
+        if (p.supportSet && k === 6016 && j !== 1)
+          (meta(r!).boomerang ??= []).push(simple(c));
+        if (
+          k === 6016 ||
+          (allies(p).length < 4 &&
+            !(p.supportSet && [6027, 6028].includes(r!.key)))
+        )
+          break;
       }
       if (
         [5053, 5055, 7002, 7004, 7028].includes(k) ||
@@ -2172,7 +2845,11 @@ export function resolve(s: State, e: Effect, n?: number) {
         (k === 5065 && name(r!).includes("Blaster")) ||
         (k === 5076 && j === 1) ||
         (k === 6009 && power(s, id, j) >= 14) ||
-        (k === 7019 && p.approvedData?.bounced)
+        (k === 7019 && p.approvedData?.bounced && !d.split) ||
+        (p.supportSet &&
+          k === 7026 &&
+          u?.approvedData?.battleCall &&
+          distinct(p))
       )
         amount = 5;
       if (d.concentrated) {
@@ -2181,8 +2858,10 @@ export function resolve(s: State, e: Effect, n?: number) {
       }
       grant(r!, amount, c, "Skill");
       if (k === 7004) meta(r!).perle = true;
+      if (p.supportSet && k === 6009 && r?.key === 3020 && openBack(p))
+        next("move", "Move to an open back circle", "circle", true);
       if (d.times > 1)
-        next("power", d.label, "grant", true, {
+        next("power", d.label, "grant", !d.split, {
           used: [...d.used, j],
           times: d.times - 1,
         });
@@ -2199,7 +2878,10 @@ export function resolve(s: State, e: Effect, n?: number) {
             new Set(p.soul.filter((x) => raizer(p, x)).map(name)).size >= 3))
       )
         stand(s, id, j + 3);
-      if (k === 6005 && d.used.length === 1) draw(p);
+      if (k === 6005 && d.used.length === 1) {
+        if (p.supportSet) approvedHook(s, "personaStandPair", id, 2, c);
+        draw(p);
+      }
       if (d.times > 1)
         next("ready", d.label, "stand", true, {
           used: [...d.used, j],
@@ -2213,13 +2895,36 @@ export function resolve(s: State, e: Effect, n?: number) {
     case "bounce":
     case "returnAll":
       if (k === 7003 && p.personaSet && u) meta(u).lenaReturning = true;
+      if (p.supportSet && k === 7003 && r?.key === 7006) d.rio = simple(r);
       withdraw(s, id, j, "hand");
       if (k === 5030 || k === 7010) {
         draw(p);
-        next("discard", "Discard one", "discard");
+        if (
+          p.supportSet &&
+          ((k === 5030 && r && deckCall(r)) ||
+            (k === 7010 && u?.approvedData?.personaCall))
+        )
+          next("handCost", "Choose after drawing", "option", false, {
+            options: ["Discard 1", "Put a card on the bottom"],
+          });
+        else next("discard", "Discard one", "discard");
       }
+      if (
+        p.supportSet &&
+        k === 7005 &&
+        r?.key === 7004 &&
+        vacant(p).some((l) => l < 3)
+      )
+        next("frontMove", "Move to another open front circle", "circle", true);
       if (k === 7014 && grade(r!) >= 2) grant(v, 3, c, "Returned grade 2+");
-      if (k === 7013) next("move", "Move to open back row", "circle", true);
+      if (p.supportSet && k === 7013 && v.key === 7003) {
+        if (openBack(p))
+          next("tyrrhenia", "Move or return this Ally", "option", true, {
+            options: ["Move to an open back circle", "Return to hand"],
+          });
+        else next("selfBounce", "Return this Ally to hand", "option", true);
+      } else if (k === 7013)
+        next("move", "Move to open back row", "circle", true);
       if (k === 7028) choose("power");
       if (k === 7003) {
         d.count = (d.count ?? 0) + 1;
@@ -2234,17 +2939,25 @@ export function resolve(s: State, e: Effect, n?: number) {
     case "ventBounce":
       next("bounce", "Choose another Ally", "bounce");
       break;
+    case "tyrrhenia":
+      if (!j) next("move", "Move to an open back circle", "circle");
+      else if (u) withdraw(s, id, i, "hand");
+      break;
+    case "selfBounce":
+      if (u) withdraw(s, id, i, "hand");
+      break;
+    case "frontMove":
     case "move":
       if (u) {
-        p.field[j] = u;
-        p.field[i] = null;
+        moveUnit(p, i, j);
+        if (d.asStand) stand(s, id, j);
       }
       break;
     case "king":
       next("retire", "Retire another Ally", "retire");
       break;
     case "alias":
-      if (u) meta(u).mandala = true;
+      if (u) mandala(u, p);
       break;
     case "aermo":
       stand(s, id, i);
@@ -2294,7 +3007,7 @@ export function resolve(s: State, e: Effect, n?: number) {
       break;
     case "replaceEssence":
       if (j) {
-        peek(s, id, c);
+        peek(s, id, c, 2);
         next("topSoul", "Choose one for Soul");
       } else essence(s, id);
       break;
@@ -2302,7 +3015,15 @@ export function resolve(s: State, e: Effect, n?: number) {
       const x = p.deck.splice(-1 - j, 1)[0];
       p.soul.push(x);
       approvedHook(s, "soul", id, -1, x);
-      if (p.deck.length && d.two !== false) p.deck.unshift(p.deck.pop()!);
+      if (p.deck.length && d.two !== false) {
+        if (p.supportSet && k === 6022 && grade(x) !== grade(p.deck.at(-1)!))
+          next("peek", "Other card · top or bottom", "peek");
+        else {
+          const other = p.deck.pop()!;
+          p.deck.unshift(other);
+          if (p.supportSet && k === 7023 && other.key === 7001) refund();
+        }
+      }
       break;
     }
     case "ridden":
@@ -2329,7 +3050,16 @@ export function resolve(s: State, e: Effect, n?: number) {
     case "duet":
       for (const seat of [id, opp] as const)
         if (s.players[seat].hand.length) {
-          step(s, seat, c, "hand", "Call as Rest", "handCall", true);
+          step(
+            s,
+            seat,
+            c,
+            "hand",
+            "Call as Rest",
+            "handCall",
+            true,
+            p.supportSet ? { duetOwner: id } : {},
+          );
           s.steps.unshift(s.steps.pop()!);
         }
       break;

@@ -1,4 +1,5 @@
 import { approvedHook } from "./approved";
+import { alephDraw, discardOrBottom } from "./support-early";
 import { afterRescue } from "./approved-middle";
 import { retirementTarget } from "./approved-passive";
 import { skillsFor, info, type Card } from "./cards";
@@ -48,7 +49,13 @@ const draw = (p: Player, count = 1) => {
 const used = (p: Player, c: Card) =>
   c.id +
   "/" +
-  skillsFor(c, !!p.roundTwo, !!p.approvedSet, !!p.personaSet).find(
+  skillsFor(
+    c,
+    !!p.roundTwo,
+    !!p.approvedSet,
+    !!p.personaSet,
+    !!p.supportSet,
+  ).find(
     (a) =>
       a.timing === "AUTO" &&
       a.limit === "copy-turn" &&
@@ -81,7 +88,11 @@ function effect(
 export function reviewLabel(e: Effect, value: number, p: Player) {
   switch (e.review) {
     case "blade":
-      return value === 1 ? "Flip 1 & Vent 1" : "Flip 2";
+      return value === 3
+        ? "Flip 1"
+        : value === 1
+          ? "Flip 1 & Vent 1"
+          : "Flip 2";
     case "loh":
       return value === 1
         ? "Flip 2 & Vent 4 · Retire one"
@@ -123,9 +134,14 @@ export function reviewPlacement(
     u.key === 2 &&
     allies.some((i) => retirementTarget(q, i)) &&
     canFlip(p, 1) &&
-    (p.soul.length || canFlip(p, 2))
+    (p.soul.length ||
+      canFlip(p, 2) ||
+      (p.supportSet && u.approvedData?.personaCall))
   )
-    batch.push(effect(s, u, "blade", "option", true));
+    batch.push({
+      ...effect(s, u, "blade", "option", true),
+      ...(p.supportSet && u.approvedData?.personaCall ? { persona: true } : {}),
+    });
   if (u.key === 7 && p.deck.length) batch.push(effect(s, u, "cocoa", "peek"));
   if (u.key === 20) grant(u, 5, u, "On placement");
   if (u.key === 22 && slot !== 1 && canFlip(p, 1) && q.field[(slot % 3) + 3])
@@ -144,6 +160,7 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
     case "insight":
       p.soul.push(p.deck.pop()!);
       approvedHook(s, "essence", s.active, -1, p.soul.at(-1)!);
+      if (p.supportSet) approvedHook(s, "ceoEssence", s.active, 1, u);
       s.log.push("CEO Amaterasu · Essence 1.");
       if (p.deck.length)
         s.steps.unshift(
@@ -174,7 +191,7 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
       p.drop.push(...(u.under ?? []));
       p.field[m.slot] = null;
       approvedHook(s, "soul", s.active, m.slot, u);
-      if (m.effect === "supply") draw(p);
+      if (m.effect === "supply") alephDraw(s, s.active, u);
       else
         s.steps.unshift({
           kind: "material",
@@ -286,6 +303,7 @@ export function reviewChoices(s: State, e: Effect): Move[] {
           if (trio.includes(c.key) && !e.used?.includes(c.key)) add(i);
         });
       } else if (e.review === "blade") {
+        if (e.persona && canFlip(p, 1)) add(3);
         if (p.soul.length && canFlip(p, 1)) add(1);
         if (canFlip(p, 2)) add(2);
       } else if (e.review === "loh") {
@@ -367,6 +385,8 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       const p = s.players[e.seat],
         c = { key: 2, id: e.copy! };
       p.drop.push(c);
+      if (p.supportSet && e.enemyPersonaChosen)
+        (s.players[1-e.seat].approvedData ??= {}).personaTargetRetired=true;
       approvedHook(s, "retire", e.seat, e.used![0], c);
       if (e.afterRescue) afterRescue(s, e.afterRescue, true);
       const attacker = s.players[s.active],
@@ -493,11 +513,13 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       approvedHook(s, "soul", e.seat, -1, material);
       break;
     }
-    case "insightOrder":
+    case "insightOrder": {
+      const looked = Math.min(p.deck.length, 2);
       if (p.deck.length >= 2) p.deck.unshift(...p.deck.splice(i ? -1 : -2, 1));
       next("forecast", "option");
-      approvedHook(s, "look", e.seat, -1, c);
+      approvedHook(s, "look", e.seat, -1, c, undefined, looked);
       break;
+    }
     case "forecast":
       if (i && u) (u.approvedData ??= {}).forecast = true;
       else {
@@ -517,7 +539,7 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       } else if (e.used![0] !== 1 && i < 3) draw(p, 2);
       break;
     case "blade":
-      next(i === 1 ? "bladeMixed" : "bladeFlip", "flip", i);
+      next(i === 1 ? "bladeMixed" : "bladeFlip", "flip", i === 3 ? 1 : i);
       break;
     case "bladeMixed":
       next("bladeFlip", "vent");
@@ -527,7 +549,12 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "nehalem": {
       const j = e.used![0];
-      if (retirementTarget(q, j)) log(retire(s, q, j) + " retired.");
+      if (retirementTarget(q, j)) {
+        log(retire(s, q, j) + " retired.");
+        const front = q.field[j - 3];
+        if (p.supportSet && j !== 4 && front && info(front).grade === 2)
+          grant(front, -3, c, "Opposing back row retired");
+      }
       break;
     }
     case "overlord":
@@ -612,12 +639,22 @@ export function resolveReview(s: State, e: Effect, i?: number) {
     case "libraMiss":
       if (e.mode === "flip") {
         draw(p);
-        if (p.hand.length) next("libraMiss", "discard");
+        if (p.supportSet && !p.soul.length) discardOrBottom(s, e.seat, c);
+        else if (p.hand.length) next("libraMiss", "discard");
       }
       break;
     case "mocha":
       if (p.deck.length) {
-        if (p.approvedSet) approvedHook(s, "look", e.seat, -1, c);
+        if (p.approvedSet)
+          approvedHook(
+            s,
+            "look",
+            e.seat,
+            -1,
+            c,
+            undefined,
+            Math.min(p.deck.length, 2),
+          );
         else lookBonus(p);
         next("mochaPick", "option");
       }

@@ -39,6 +39,7 @@ const schema = z.strictObject({
   roundTwo: z.boolean().optional(),
   approvedSet: z.boolean().optional(),
   personaSet: z.boolean().optional(),
+  supportSet: z.boolean().optional(),
   rules: z.literal(rules.version),
   seed: z.int().min(0).max(4294967295),
   turn: z.int().min(1).max(999),
@@ -87,7 +88,7 @@ export function scenario(
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
-    approvedSet: true, personaSet: true,
+    approvedSet: true, personaSet: true, supportSet: true,
     rules: rules.version,
     seed: s.seed,
     turn: s.turn,
@@ -125,7 +126,7 @@ export function draftPractice(deck: Deck): Setup {
     format: "vanonline.sandbox",
     version: 1,
     roundTwo: true,
-    approvedSet: true, personaSet: true,
+    approvedSet: true, personaSet: true, supportSet: true,
     rules: rules.version,
     seed: s.seed,
     turn: 7,
@@ -141,7 +142,10 @@ function initial(setup: Setup) {
   );
   const s=start(a.team, setup.seed, 0, [a, b]);
   if(setup.approvedSet && setup.roundTwo)for(const p of s.players)p.approvedSet=true;
-  if(setup.personaSet && setup.approvedSet && setup.roundTwo)for(const p of s.players)p.personaSet=true;
+  if(setup.personaSet && setup.approvedSet && setup.roundTwo)for(const p of s.players){
+    p.personaSet=true;
+    if(setup.supportSet) p.supportSet=true;
+  }
   if(setup.roundTwo)for(const p of s.players)p.roundTwo=true;
   return s;
 }

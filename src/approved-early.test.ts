@@ -261,7 +261,7 @@ it.each([false,true])("offers every approved early ACT from its printed zone and
   for (const c of Object.values(cards).filter(
     (c) => c.key >= 28 && c.key <= 2080,
   )) {
-    const printed = (personaSet ? c.skills : c.prePersonaSkills).find(
+    const printed = (personaSet ? c.preSupportSkills : c.prePersonaSkills).find(
       (a) => a.timing === "ACT" && "effect" in a && a.effect === "approved",
     );
     if (!printed) continue;
