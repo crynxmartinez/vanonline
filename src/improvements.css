@@ -271,7 +271,19 @@
 }
 .videoExport::backdrop { background: #01091fcb; }
 .videoExport h2 { font: italic 800 28px Bar, sans-serif; color: #54edff; }
-.videoExport progress { display: block; margin: 1rem auto; width: 95%; accent-color: #39e5ff; }
+.videoExport progress:not([hidden]) { display: block; margin: .6rem auto; width: 95%; accent-color: #39e5ff; }
+.videoExport:has(.recordingStage) { width: min(1640px, 96vw, 158dvh); padding: .65rem 1rem; }
+.videoExport:has(.recordingStage) > p:first-of-type { display: none; }
+.recordingReplay .opening { position: absolute; inset: 15%; margin: auto; }
+.recordingReplay .opening .picture { width: 12cqw; }
+.videoExport .recordingStage { isolation: isolate; position: relative; overflow: hidden; background: #030719; aspect-ratio: 1556 / 720; margin: .4rem auto; }
+.videoExport iframe { display: block; width: 100%; height: 100%; border: 0; }
+.videoExport .cancelVideo { background: #294765; color: white; }
+@media (max-height: 460px) {
+  .videoExport:has(.recordingStage) { width: min(90vw, 116dvh); padding: 5px; }
+  .videoExport:has(.recordingStage) h2 { display: none; }
+  .videoExport:has(.recordingStage) button { margin-top: 0; }
+}
 .videoExport button {
   margin-top: 1rem;
   padding: .5rem 2rem;

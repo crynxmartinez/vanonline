@@ -16,7 +16,8 @@ import { payment, preparePayment, restorePayment } from "./payment";
 import { CardPicker, usesGallery } from "./picker";
 import { stepTitle } from "./abilities";
 import { Journal, publicEvents, type Row } from "./events";
-import { downloadReplay } from "./replay-download";
+import { connectRecorder, downloadReplay } from "./replay-download";
+import { inReplayVideo, replayIndex } from "./replay-video";
 import { mountGuards, mountPersona, playSteps, preparePresentation, type Played } from "./presentation";
 import { damagePulse } from "./persona-feedback";
 import {chooseMode,expanded,checkTiming,travelRate} from "./cinema";
@@ -818,18 +819,13 @@ function pending(s: State, presented=false) {
             : 470) / data.prefs.speed,
   );
 }
-const replayPoints = new Map<number, State>();
+let replayPoints = new Map<number, State>();
+let recordingFinished: (() => void) | undefined;
 function replay(r: Run, moments = false) {
   identity(r);
-  const initial = reconstruct(r, 0);
+  const { initial, points } = replayIndex(r, inReplayVideo);
   resetMatch();
-  let state = initial;
-  replayPoints.set(0, state);
-  for (const [i, e] of r.events.entries()) {
-    if (actor(state) !== e.seat) throw Error("Invalid recorded turn");
-    state = applyRecorded(state, e.move);
-    if ((i + 1) % 16 === 0) replayPoints.set(i + 1, state);
-  }
+  replayPoints = points;
   playback = r;
   reviewOpen = moments;
   momentType = "Key";
@@ -1025,7 +1021,7 @@ function custom(key: string, s: State) {
     else if (key === "video") {
       playing = false;
       render(s);
-      void downloadReplay(playback);
+      downloadReplay(playback, rate);
     }
     else if (key === "speed") {
       rate = rate === 1 ? 2 : rate === 2 ? 0.5 : 1;
@@ -2260,7 +2256,7 @@ function render(s: State, previous?: State, flipped = false, undo = false) {
   const frame = burst.find((e) => e.combat)?.combat;
   const mode=presentation();
   const reduced=mode==="Reduced Motion";
-  const playbackOptions={mode,offline:!online,manual:data.prefs.stepEffects,sound:cueSound,silence:silenceScene};
+  const playbackOptions={mode,offline:!online && !inReplayVideo,manual:data.prefs.stepEffects && !inReplayVideo,sound:cueSound,silence:silenceScene};
   if (
     previous &&
     arena?.querySelector(".middle") &&
@@ -2448,6 +2444,10 @@ function drawBoard(
               if (game === s) result(s);
             }, (expanded(mode)?1250:320) / data.prefs.speed);
           else result(s);
+        } else if (recordingFinished && playback && frame === playback.events.length) {
+          const finish = recordingFinished;
+          recordingFinished = undefined;
+          finish();
         } else if (playback && playing && !zone && !preview)
           timer = window.setTimeout(
             () => seek(frame + 1, true),
@@ -2485,7 +2485,11 @@ function drawBoard(
     ? `<div class="reveal side${actor(s)} ${flipped ? "flipping" : ""} ${info(s.check).trigger??""}" style="--flip-ms:${timing.duration}ms;--hold-ms:${timing.delay}ms" role="status" aria-label="${names[actor(s)]} ${s.phase} check, ${info(s.check).name}"><div class="revealCard"><span class="back"></span>${tile(s.check)}</div><small>${info(s.check).trigger || "Normal"}<span>${sixth?"Sixth check":Math.max(0,(s.phase==="drive"?s.attack?.drive??1:s.attack?.damage??1)-1)+" left"}</span></small></div>`
     : "";
   const aux = playback
-    ? transport(s)
+    ? inReplayVideo
+      ? frame === playback.events.length
+        ? `<div class="caption">${playback.result?.won ? "VICTORY" : "DEFEAT"} · ${esc(playback.result?.reason)}</div>`
+        : ""
+      : transport(s)
     : train &&
         !options &&
         !train.done &&
@@ -2501,7 +2505,7 @@ function drawBoard(
   }
   root.innerHTML = `<div class="arena">
  ${!playback && !zone && !options && !overlay ? gear() : ""}
- ${!zone && !options && !overlay ? action("inspectMode",inspectMode?"Cancel":"Inspect","readMode"+(inspectMode?" armed":""),"","Inspect a card · I") : ""}
+ ${!inReplayVideo && !zone && !options && !overlay ? action("inspectMode",inspectMode?"Cancel":"Inspect","readMode"+(inspectMode?" armed":""),"","Inspect a card · I") : ""}
  ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn">${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}<strong>${phase}</strong></div>
  <div class="middle">${read}</div>
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
@@ -3576,4 +3580,27 @@ root.addEventListener(
   },
   true,
 );
-mount({ launch, replay, online:findMatch, training: trainAt, challenge: challengeAt });
+if (inReplayVideo) {
+  // This document has its own game, clock and playback cursor. Never mount the menu or persist it.
+  connectRecorder(async (stream, recording, speed, signal, progress) => {
+    const { encodeReplay } = await import("./replay-encode");
+    data.prefs.mute = true;
+    try {
+      return await encodeReplay(stream, {
+        prepare: () => replay(recording),
+        play: finished => {
+          recordingFinished = finished;
+          playing = true;
+          rate = speed;
+          seek(0);
+        },
+        progress: () => recording.events.length ? frame / recording.events.length : 1,
+      }, signal, progress);
+    } finally {
+      recordingFinished = undefined;
+      resetMatch();
+    }
+  });
+} else {
+  mount({ launch, replay, online:findMatch, training: trainAt, challenge: challengeAt });
+}
