@@ -203,9 +203,15 @@ export function unitDetail(s: State, c: Card) {
       seat === s.active && i < 3 && s.attack?.from !== i
         ? boostRestriction(s, i)
         : "";
+    const lines = unitLines(s, seat, i);
+    const unit = s.players[seat].field[i]!;
+    const limits = [restriction, unit.noDrive ? "No drive checks" : "",
+      unit.approvedData?.personaOnly ? "Must target a Persona" : "",
+      unit.rest ? "Rested" : ""].filter(Boolean);
     return (
-      ledger(unitLines(s, seat, i), power(s, seat, i)) +
-      (restriction ? "<p>" + restriction + "</p>" : "")
+      "<p>Power · " + lines[0].amount + "K base → " + power(s, seat, i) + "K now</p>" +
+      ledger(lines, power(s, seat, i)) +
+      (limits.length ? "<p>" + esc(limits.join(" · ")) + "</p>" : "")
     );
   }
   return "";
@@ -234,7 +240,7 @@ export function battleDetail(
     ' power<button data-action="close">Close</button></header>' +
     ledger(isAttack ? c.attackLines : c.defenseLines, c[side]) +
     "<small>" +
-    help +
+    help + (c.defense > c.attack && !c.blocked ? " · " + (c.defense - c.attack) + "K short" : "") +
     "</small></section>"
   );
 }

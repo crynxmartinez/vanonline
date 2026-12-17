@@ -1,6 +1,7 @@
 import { actor, apply, legal, type Move, type State } from "./game";
 import { compareBattle } from "./battle";
 import { rules } from "./legacy";
+import { info } from "./cards";
 export function passCount(attack: number, defense: number, checks: number) {
   const n = Math.ceil((defense - attack) / rules.trigger);
   return n <= 0
@@ -13,12 +14,15 @@ export function passCount(attack: number, defense: number, checks: number) {
           ? "Two to pass"
           : n + " to pass";
 }
-export function suggestGuards(s: State) {
+type Preserve = "Heals" | "hand" | "Allies";
+function plansFor(s: State, preserve?: Preserve) {
   const result: {
     label: string;
     moves: Move[];
     shield: number;
     count: number;
+    defense: number;
+    cost: string;
   }[] = [];
   if (!s.attack || s.phase !== "guard" || s.steps.length || actor(s) !== 0)
     return result;
@@ -26,9 +30,21 @@ export function suggestGuards(s: State) {
     checks = s.attack.drive;
   if (base.blocked) return result;
   const choices = legal(s);
+  const hand = (id: string) => s.players[0].hand.find(c => c.id === id);
+  function cost(move: Move) {
+    if (move.kind === "intercept") return "Intercept · " + info(s.players[0].field[move.slot]!).name;
+    if ("id" in move) {
+      const card = hand(move.id);
+      if (card) return (move.kind === "gGuard" ? "Discard " : "") + info(card).name;
+    }
+    return move.kind;
+  }
   const groups = new Map<string, Move[]>();
   for (const m of choices) {
     if (!["guard", "gGuard", "intercept", "blitz"].includes(m.kind)) continue;
+    if (preserve === "Allies" && m.kind === "intercept") continue;
+    if (preserve === "hand" && m.kind !== "intercept") continue;
+    if (preserve === "Heals" && "id" in m && hand(m.id) && info(hand(m.id)!).trigger === "Heal") continue;
     const id = "id" in m ? m.id : "slot" in m ? "slot" + m.slot : "";
     groups.set(id, [...(groups.get(id) ?? []), m]);
   }
@@ -88,17 +104,39 @@ export function suggestGuards(s: State) {
           moves: plan.moves,
           count: plan.moves.length,
           shield: c.shield - base.shield,
+          defense: c.defense,
+          cost: plan.moves.map(cost).join(" + "),
         });
       break;
     }
   }
   const pg = choices.find((m) => m.kind === "sentinel");
-  if (pg)
+  if (pg && !preserve)
     result.push({
       label: "Perfect Guard · choose discard",
       moves: [pg],
       shield: 0,
       count: 2,
+      defense: base.defense,
+      cost: cost(pg) + " + one discard",
     });
   return result;
+}
+
+export function suggestGuards(s: State) {
+  const plans = plansFor(s);
+  const normal = plans.filter(p => p.shield);
+  if (!normal.length) return plans;
+  const spent = normal.flatMap(p => p.moves);
+  const keep: Preserve[] = [];
+  if (spent.some(m => "id" in m && s.players[0].hand.some(c => c.id === m.id && info(c).trigger === "Heal")))
+    keep.push("Heals");
+  if (spent.some(m => m.kind === "intercept")) keep.push("Allies");
+  if (spent.some(m => "id" in m) && legal(s).some(m => m.kind === "intercept")) keep.push("hand");
+  for (const resource of keep) {
+    const choice = plansFor(s, resource).find(p =>
+      !plans.some(q => JSON.stringify(q.moves) === JSON.stringify(p.moves)));
+    if (choice) plans.push({ ...choice, label: "Preserve " + resource + " · " + choice.label.replace("Minimum · ", "") });
+  }
+  return plans;
 }

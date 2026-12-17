@@ -50,7 +50,7 @@ import {
 import { previewBattle, boostRestriction } from "./battle";
 import { approvedLabel } from "./approved";
 import { reviewLabel } from "./review-effects";
-import { availability, forecast } from "./inspection";
+import { availability, forecast, resourceBranches, resourceCost } from "./inspection";
 import { prepareMovement } from "./card-motion";
 import { prepareSkillCues } from "./skill-motion";
 import { info, number, serial, rules, skillsFor, type Card } from "./cards";
@@ -229,7 +229,7 @@ function stepControls(s: State, moves: Move[]) {
     if (batch && batch.flip)
       return promptBar(
         "Flip · " + paymentIds.length + " / " + batch.count,
-        stepTitle(step),
+        stepTitle(step) + " · " + resourceCost(s, "Flip " + batch.count).changes,
         "<div>" +
           (moves.some((m) => m.kind === "skip")
             ? action("skip", "Decline", "mini")
@@ -310,7 +310,14 @@ function stepDialog(s: State) {
                   : step.mode === "look"
                     ? "Look at " + i
                     : "Draw " + i;
-        return action("pick:" + i, label, "quiet");
+        // The option text can omit the shared retirement cost. For the
+        // chain payment selector both routes follow printed COST order.
+        const branch = step.approved?.op === "chooseCost"
+          ? info(step).skills.find(a => a.text.includes("COST") && a.text.includes("or COST"))
+          : undefined;
+        const cost = branch ? [...branch.text.matchAll(/COST \[([^\]]+)\]/gi)][i]?.[1] : undefined;
+        const changes = step.mode === "option" ? resourceCost(s, cost ?? label.split(" · ")[0]).changes : "";
+        return action("pick:" + i, label + (changes ? "<br><small>" + esc(changes) + "</small>" : ""), "quiet");
       })
       .join("");
     return pane(
@@ -418,7 +425,8 @@ function recap(frame?:Combat){
 let staleDraft=false;
 const gear=()=>action("options",'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7" stroke-width="4" stroke-dasharray="3 2.5"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2.2"/></svg>'+(online?'<i data-connection="'+online.connection+'"></i>':""),"matchGear","","Match options");
 function receipt(){
- const notes=highlights(burst);
+ const skills = burst.filter(e => e.seat === 1 && e.kind === "skill").map(e => "Opponent · " + e.text);
+ const notes=[...skills, ...highlights(burst)];
  burst=[];
  if(staleDraft){notes.unshift("Decision changed · selection cleared");staleDraft=false}
  if(!notes.length)return;
@@ -1649,7 +1657,8 @@ function controls(s: State, moves: Move[]) {
         : paymentBadges(draft.moves[0]);
     return promptBar(
       message,
-      target || short(source) + " · " + draft.moves[0].effect,
+      (target || short(source) + " · " + draft.moves[0].effect) +
+        (cost ? " · " + resourceCost(s, "Flip " + cost).changes : ""),
       `<div>${action("close", "Cancel", "mini")}${draft.confirmed ? action("confirmSkill", "Confirm", "mini confirm") : ""}</div>`,
     );
   }
@@ -1757,10 +1766,13 @@ function controls(s: State, moves: Move[]) {
         )
       )
         extra += mini("defend", "Guard");
-      if (s.phase === "battle")
-        hint = moves.some((m) => m.kind === "strike" && m.from === i)
-          ? "Pick target"
+      if (s.phase === "battle") {
+        const attacks = moves.filter(m => m.kind === "strike" && m.from === i);
+        const best = attacks.find(m => m.kind === "strike" && m.boost) ?? attacks[0];
+        hint = best?.kind === "strike"
+          ? (best.boost ? "Boosted " : "Solo ") + previewBattle(s, best).attack + "K · Pick target"
           : "Cannot attack";
+      }
       if (s.phase === "main") {
         if (i % 3 !== 1) extra += mini("swap", "Swap");
         if (moves.some((m) => m.kind === "skill" && m.slot === i))
@@ -1980,9 +1992,12 @@ function dialog(s: State) {
     const c = preview;
     const side = s.players[0].field.some(u => u?.id === c.id) ? 0 : 1;
     const slot = s.players[side].field.findIndex(u => u?.id === c.id);
-    const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet,!!s.players[0].supportSet,!!s.players[0].chainSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
-      "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
-      " · " + esc(a.duration) + "</p>").join("");
+    const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet,!!s.players[0].supportSet,!!s.players[0].chainSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) => {
+      const costs = resourceBranches(s, c, a).map(b =>
+        "<br><small>" + esc([b.cost, ...b.missing, b.changes].filter(Boolean).join(" · ")) + "</small>").join("");
+      return "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
+        " · " + esc(a.duration) + costs + "</p>";
+    }).join("");
     return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
       '<header>' + backButton() + "Card details" + (slot >= 0 ? " · Critical " + unitCritical(s, side, slot) : "") + '</header>' +
       detail(c,zone==="Guardians" ? shieldInPlay(s,c) : undefined) +
@@ -3269,7 +3284,7 @@ function extraDialog(s: State) {
     const plans = suggestGuards(base);
     return pane(
       "Guard suggestions",
-      "<p>Replace your draft. Counts assume power triggers only.</p>" +
+      "<p>Replace your draft. " + base.attack!.drive + " checks left. Counts assume Power triggers only.</p>" +
         '<div class="momentList">' +
         (plans
           .map((p, i) =>
@@ -3279,7 +3294,8 @@ function extraDialog(s: State) {
                 " · " +
                 p.count +
                 (p.count === 1 ? " card" : " cards") +
-                (p.shield ? " · +" + p.shield + "K" : ""),
+                (p.shield ? " · +" + p.shield + "K shield" : "") +
+                " · " + p.defense + "K defense<br><small>" + esc(p.cost) + "</small>",
               "quiet",
             ),
           )
