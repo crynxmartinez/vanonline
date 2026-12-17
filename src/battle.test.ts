@@ -13,6 +13,7 @@ import {
 } from "./game";
 import {
   compareBattle,
+  unitCritical,
   unitLines,
   grant,
   outlook,
@@ -22,6 +23,7 @@ import {
 } from "./battle";
 import {
   roleFor,
+  criticalBadge,
   battleFocus,
   roleTag,
   score,
@@ -31,6 +33,7 @@ import {
   resultDetail,
 } from "./combat-ui";
 import { GuardDraft } from "./match";
+import { project } from "../server/projection";
 import { findCards, baseFilters, allCards, nation } from "./workshop";
 
 const strike: Strike = { kind: "strike", from: 1, to: 1, boost: true };
@@ -55,6 +58,50 @@ const play = (s: State, ...moves: Move[]) =>
 const pass = { kind: "pass" } as const,
   reveal = { kind: "reveal" } as const;
 const guard = { kind: "guard", id: "ten" } as const;
+it("marks 2+ Critical on either side, including Rested Allies, and clears at turn end", () => {
+  const s = board();
+  expect(criticalBadge(unitCritical(s, 0, 1))).toBe("");
+  expect(criticalBadge(unitCritical(s, 0, 0))).toBe("");
+  s.players[0].field[4]!.critical = 2;
+  s.players[0].field[4]!.rest = true;
+  s.players[1].field[1]!.critical = 3;
+  expect(criticalBadge(unitCritical(s, 0, 4))).toContain('data-critical="2"');
+  expect(criticalBadge(unitCritical(s, 1, 1))).toContain('data-critical="3"');
+  const next = apply(s, { kind: "end" });
+  expect(unitCritical(next, 0, 4)).toBe(1);
+  expect(unitCritical(next, 1, 1)).toBe(1);
+});
+it.each([2, 6001, 6006, 5002])("respects turn restrictions on passive Critical for %i", (key) => {
+  const s = board(), p = s.players[1];
+  p.approvedSet = p.roundTwo = true;
+  p.field[1] = ready({ key, id: "boss" });
+  if (key === 2) {
+    for (const slot of [0, 2, 3, 4]) p.field[slot] = ready({ key: 42, id: "ally" + slot });
+  }
+  p.soul = (key === 5002 ? [2, 4024] : [32, 32, 32, 32]).map((key, i) => ({ key, id: "soul" + i }));
+  expect(unitCritical(s, 1, 1)).toBe(key === 5002 ? 2 : 1);
+  s.active = 1;
+  expect(unitCritical(s, 1, 1)).toBe(2);
+});
+it("combines continuous and attack-only Critical on the attacker alone for both seats", () => {
+  const s = apply(board(), strike);
+  const p = s.players[0];
+  p.approvedSet = true;
+  p.field[1] = ready({ key: 5002, id: "majesty" });
+  p.soul = [{ key: 2, id: "blade" }, { key: 4024, id: "dark" }];
+  s.attack!.approvedData = { critical: 1 };
+  expect(compareBattle(s).critical).toBe(3);
+  for (const seat of [0, 1] as const) {
+    const { state } = project(s, seat);
+    expect(unitCritical(state, state.active, 1)).toBe(3);
+    expect(unitCritical(state, state.active, 4)).toBe(1);
+    expect(unitCritical(state, seat === 0 ? 1 : 0, 1)).toBe(1);
+  }
+  delete s.attack;
+  expect(unitCritical(s, 0, 1)).toBe(2);
+  p.soul.pop();
+  expect(unitCritical(s, 0, 1)).toBe(1);
+});
 function verify(s: State) {
   const c = compareBattle(s);
   expect(c.attack).toBe(offense(s, s.attack!.from, s.attack!.boost));

@@ -19,7 +19,7 @@ import { Journal, publicEvents, type Row } from "./events";
 import { mountGuards, mountPersona, playSteps, preparePresentation, type Played } from "./presentation";
 import { damagePulse } from "./persona-feedback";
 import {chooseMode,expanded,checkTiming,travelRate} from "./cinema";
-import {unitLines} from "./battle";
+import { unitCritical, unitLines } from "./battle";
 import {restrained} from "./expansion-power";
 const presentation=()=>chooseMode(data.prefs,matchMedia("(prefers-reduced-motion: reduce)").matches);
 import { verdict, type Combat } from "./battle-scene";
@@ -36,6 +36,7 @@ import {
   battleFocus,
   roleFor,
   roleTag,
+  criticalBadge,
   comparison,
   score,
   unitDetail,
@@ -1284,11 +1285,10 @@ function formation(
                 : "Call"
               : ""
         : "";
+      const critical = unitCritical(s, id, i);
       const active =
         u &&
-        (u.critical > 1
-          ? "★ " + u.critical
-          : u.blaze
+        (u.blaze
             ? "BLAZE"
             : u.under?.length
               ? "DRESS"
@@ -1302,17 +1302,21 @@ function formation(
           : i === 1
             ? "P"
             : "A") +
+          criticalBadge(critical) +
           roleTag(combat, focus?.possible) +
           (hint
             ? `<b class="targetLabel">${focused ? "✓ " : ""}${hint}</b>`
             : ""),
         `unit side${id} ${i === 1 ? "lead" : ""} ${pick || focused ? "pick" : ""} ${target ? "target" : ""} ${combat} ${candidate ? "candidate" : ""}`,
         pos(x, y),
-        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label} ${combat} ${hint}${intercept ? " " + intercept + " shield" : ""}`,
+        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label}${critical >= 2 ? " Critical " + critical : ""} ${combat} ${hint}${intercept ? " " + intercept + " shield" : ""}`,
       );
       return (
         area +
-        (u&&(unitLines(s,id,i).length>1||u.critical>1||u.frozen||restrained(p,i))?action("buff:"+id+":"+i,u.frozen||restrained(p,i)?"⛓":u.critical>1?"★":"Σ","buffInfo",pos(x-94,y+42),"Inspect "+info(u).name+" modifiers"):"")+
+        (u && (unitLines(s, id, i).length > 1 || critical >= 2 || u.frozen || restrained(p, i))
+          ? action("buff:" + id + ":" + i, u.frozen || restrained(p, i) ? "⛓" : "Σ",
+              "buffInfo", pos(x - 94, y + 42), "Inspect " + info(u).name + " modifiers")
+          : "") +
         (i === 1
           ? action(
               "zone:Soul",
@@ -1973,12 +1977,13 @@ function dialog(s: State) {
   if (options) return matchMenu();
   if (preview) {
     const c = preview, d = info(c);
-    const unit = s.players.flatMap(p => p.field).find(u => u?.id === c.id);
+    const side = s.players[0].field.some(u => u?.id === c.id) ? 0 : 1;
+    const slot = s.players[side].field.findIndex(u => u?.id === c.id);
     const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet,!!s.players[0].supportSet,!!s.players[0].chainSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
       "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
       " · " + esc(a.duration) + "</p>").join("");
     return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
-      '<header>' + backButton() + esc(cardNation(d.clan)) + (unit ? " · Critical " + unit.critical : "") + '</header>' +
+      '<header>' + backButton() + esc(cardNation(d.clan)) + (slot >= 0 ? " · Critical " + unitCritical(s, side, slot) : "") + '</header>' +
       detail(c,zone==="Guardians" ? shieldInPlay(s,c) : undefined) +
       '<div class="conditions">' + extra + '</div>' + unitDetail(s,c) +
       (s.attack ? "<p>" + esc(forecast(s)) + "</p>" : "") + '</section></div>';

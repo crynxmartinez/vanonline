@@ -1,6 +1,6 @@
 import {passCount} from "./guard-help";
 import { info, type Card } from "./cards";
-import { short, escapeText as esc } from "./visuals";
+import { short, escapeText as esc, triggerIcon } from "./visuals";
 import { guardianCards } from "./match";
 import { actor, type Move, type Seat, type State } from "./game";
 import {
@@ -80,6 +80,11 @@ export function roleTag(role: string, possible?: boolean) {
             : "Boost"
           : "";
   return text ? '<b class="battleTag">' + text + "</b>" : "";
+}
+export function criticalBadge(total: number) {
+  return total >= 2
+    ? `<span class="critBadge" data-critical="${total}" aria-hidden="true">${triggerIcon("Critical")}${total}</span>`
+    : "";
 }
 export const slotX = (i: number) => 675 + (i % 3) * 405;
 export const slotY = (seat: Seat, i: number) =>

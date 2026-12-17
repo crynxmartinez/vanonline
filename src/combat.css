@@ -1,3 +1,35 @@
+.unit .critBadge {
+  position: absolute;
+  z-index: 2;
+  top: 1%;
+  right: -22%;
+  display: flex;
+  align-items: center;
+  gap: 0.22cqw;
+  pointer-events: none;
+  padding: 0 0.64cqw 0 0;
+  color: #fff;
+  background: linear-gradient(#be2636, #710e25 60%, #370918);
+  border: max(1px, 0.1cqw) solid #ffda71;
+  border-radius: 1.3cqw 0.42cqw 0.42cqw 1.3cqw;
+  font: italic 800 2cqw/1 Bar;
+  text-shadow: 0 0.1cqw 0.16cqw #31010e;
+  box-shadow: 0 0 0 0.1cqw #20111c, 0 0.15cqw 0.42cqw #03061b;
+}
+.critBadge .frameTrigger {
+  width: 2.28cqw;
+  height: 2.28cqw;
+  margin: -0.1cqw 0 -0.1cqw -0.16cqw;
+}
+.unit:has(.critBadge) small {
+  left: 87%;
+  right: auto;
+  top: 31%;
+}
+.unit.lead .critBadge ~ .targetLabel {
+  left: 132%;
+  top: 5%;
+}
 .unit.candidate {
   outline: 0;
   background: transparent;

@@ -414,6 +414,30 @@ export function shieldLines(s: State): PowerLine[] {
     rows.push({ source: "Other shield", amount: rest, duration: battle });
   return rows;
 }
+// A pending attack bonus belongs to its attacker, never the booster or defender.
+export function unitCritical(
+  s: State,
+  seat: Seat,
+  slot: number,
+  attacking = seat === s.active && s.attack?.from === slot,
+) {
+  const p = s.players[seat], unit = p.field[slot];
+  if (!unit) return 0;
+  // Majesty's Soul bonus is continuous on both turns. The other passive
+  // Critical bonuses only apply during the controlling player's turn.
+  const ownTurn = seat === s.active;
+  let total = unit.critical;
+  if (ownTurn || unit.key === 5002) total += extraCritical(p, slot);
+  if (ownTurn && p.roundTwo && unit.key === 2 && slot === 1 && p.field.filter(Boolean).length >= 5)
+    total++;
+  if (!attacking) return total;
+  if (p.approvedSet) return total + (s.attack?.approvedData?.critical ?? 0);
+  if (slot !== 1) return total;
+  return total + thresholdCritical(
+    unit.key,
+    s.attack ? (s.attack.threshold ? 100 : 0) : power(s, seat, slot),
+  );
+}
 export function compareBattle(s: State, m: Pairing = s.attack!): Comparison {
   // An on-hit cost can remove or replace the attacker before damage checks.
   const settled = s.battles?.at(-1);
@@ -447,23 +471,7 @@ export function compareBattle(s: State, m: Pairing = s.attack!): Comparison {
   return {
     attacker: info(front).name,
     target: info(target).name,
-    critical:
-      front.critical +
-      (s.players[active].roundTwo &&
-      front.key === 2 &&
-      m.from === 1 &&
-      s.players[active].field.filter(Boolean).length >= 5
-        ? 1
-        : 0) +
-      extraCritical(s.players[active], m.from) +
-      (s.players[active].approvedSet
-        ? (s.attack?.approvedData?.critical ?? 0)
-        : m.from === 1
-          ? thresholdCritical(
-              front.key,
-              s.attack ? (s.attack.threshold ? 100 : 0) : power(s, active, 1),
-            )
-          : 0),
+    critical: unitCritical(s, active, m.from, true),
     blocked: !!s.attack?.blocked,
     shield: s.attack?.shield ?? 0,
     attackLines: attack,
