@@ -1,3 +1,4 @@
+import { drawEffect } from "./effect-draw";
 import { approvedHook } from "./approved";
 import { handChimera } from "./approved-passive-power";
 import { grant, power } from "./battle";
@@ -736,7 +737,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       break;
     case "guard.elf":
       (p.usedSkills ??= []).push(elfToken(c));
-      if (p.deck.length) p.hand.push(p.deck.pop()!);
+      if (p.deck.length) drawEffect(p);
       break;
     case "guard.genjo":
       next("counter", "Counter Flip 1", "counter");

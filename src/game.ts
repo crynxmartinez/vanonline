@@ -1,3 +1,4 @@
+import { drawEffect } from "./effect-draw";
 import { approvedActivate, approvedHook, approvedMoves, approvedResolve, beginSupportAction, endSupportAction, supportPlacement } from "./approved";
 import {approvedGuard, approvedBeforePass, approvedClose, approvedIntercept, approvedGuardLegal, approvedPassLegal, approvedDeclare, approvedGuardStart} from "./approved-passive";
 import { windowStart, windowEnd, trackSteps } from "./timing";
@@ -475,7 +476,7 @@ function win(s: State, winner: Seat, reason: string) {
 }
 function draw(s: State, id: Seat) {
   const p = s.players[id];
-  if (p.deck.length) p.hand.push(p.deck.pop()!);
+  drawEffect(p);
 }
 function begin(s: State) {
   s.phase = "ride";
@@ -495,7 +496,7 @@ function begin(s: State) {
         }
       : null,
   );
-  draw(s, s.active);
+  if (p.deck.length) p.hand.push(p.deck.pop()!);
   if(p.approvedSet)approvedHook(s,"rideStart",s.active,1,p.field[1]!);
   else extra.startRide(s);
   s.log.push("Turn " + s.turn + " · " + names[s.active] + " stands and draws.");

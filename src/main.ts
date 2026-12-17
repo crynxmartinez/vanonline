@@ -70,6 +70,7 @@ import {
   type Seat,
 } from "./game";
 import { policy } from "./ai";
+import {versionOf} from "./deck-version";
 import { recordOnlineResult } from "./player";
 import {
   mount,
@@ -445,8 +446,13 @@ let inSettings=false;
 function findMatch(decks: Deck[], selectedDeck: string, ranked = false) {
   if (online) return;
   resetMatch();
-  online = matchmaking(decks, selectedDeck, data.profile, (state, rival, matchId) => {
-    if (recordOnlineResult(data, matchId, state, rival.name)) save();
+  online = matchmaking(decks, selectedDeck, data.profile, (state, rival, matchId, submitted) => {
+    if (recordOnlineResult(data, matchId, state, rival.name)) {
+      const row=data.onlineResults![0];
+      if(submitted)row.deckVersion=versionOf(submitted);
+      row.rivalPersona=state.players[1].field[1]?.key;
+      save();
+    }
     const previous = game;
     const base=guardDraft?.base??previous;
     const seq=online?.events.at(-1)?.seq??0;
@@ -828,7 +834,7 @@ function pending(s: State, presented=false) {
 }
 let replayPoints = new Map<number, State>();
 let recordingFinished: (() => void) | undefined;
-function replay(r: Run, moments = false) {
+function replay(r: Run, moments = false, jump=0) {
   identity(r);
   const { initial, points } = replayIndex(r, inReplayVideo);
   resetMatch();
@@ -839,7 +845,7 @@ function replay(r: Run, moments = false) {
   rate = 1;
   frame = 0;
   game = initial;
-  render(game);
+  if(jump>0)seek(jump);else render(game);
 }
 function seek(next: number, autoplay=false) {
   if (!playback) return;

@@ -13,6 +13,7 @@ import {
 } from "./campaign";
 import "./campaign.css";
 import { challenges } from "./challenges";
+import {matchReport} from "./match-report";
 import { statistics, importReplay, exportReplay } from "./review";
 import { downloadReplay } from "./replay-download";
 import {
@@ -608,7 +609,7 @@ function historyPage() {
           ![a.name, result.won ? "Victory" : "Defeat"].includes(filterHistory))
       )
         return "";
-      return `<div class="entryRow"><b class="${result.won ? "good" : "bad"}">${result.won ? "Victory" : "Defeat"}</b><span>${r.imported ? "Imported" : r.campaign !== undefined ? "Campaign" : a.name}</span><span>${esc(r.setup.lists[0].name)}</span><small>${new Date(result.finished).toLocaleDateString()}</small><span>${result.turn}</span><span>${clock(r.elapsed)}</span>${btn("watch:" + i, "▷ Replay", "flat")}${btn("video:" + i, "↓ WebM", "flat videoLink")}${btn("exportReplay:" + i, "JSON", "flat")}${btn("erase:" + i, "Delete", "flat")}</div>`;
+      return `<div class="entryRow"><b class="${result.won ? "good" : "bad"}">${result.won ? "Victory" : "Defeat"}</b><span>${r.imported ? "Imported" : r.campaign !== undefined ? "Campaign" : a.name}</span><span>${esc(r.setup.lists[0].name)}</span><small>${new Date(result.finished).toLocaleDateString()}</small><span>${result.turn}</span><span>${clock(r.elapsed)}</span>${btn("analysisRun:" + i, "Report", "flat")}${btn("watch:" + i, "▷ Replay", "flat")}${btn("video:" + i, "↓ WebM", "flat videoLink")}${btn("exportReplay:" + i, "JSON", "flat")}${btn("erase:" + i, "Delete", "flat")}</div>`;
     })
     .join("");
   return view(
@@ -664,7 +665,7 @@ function matchup(r: Run, done: boolean) {
     res = r.result;
   const d = r.setup.lists[0];
   if (done && res)
-    return `<div class="versus outcome">${horizon()}<div class="resultArt">${artwork("card-"+d.ride[3],crest(deckArt(d),"outcome-"+d.id))}<b>${esc(info(sample(d.ride[3])).name)}</b></div><div><strong class="${res.won ? "good" : "bad"}">${res.won ? "Victory" : "Defeat"}</strong><h3>${esc(d.name)} / ${esc(r.profile.name)}</h3><p>${esc(res.reason)} · vs ${ai.name}</p><p>Turn ${res.turn} &nbsp; · &nbsp; ${res.damage}/6 damage &nbsp; · &nbsp; ${clock(r.elapsed)}</p><p class="finishStats">${esc(recapText(r))}</p>${r.test?"":`<small>Local level ${career(data).level} · ${career(data).next} matches to next level</small><br>`}${r.test ? btn("returnEditor", "Return to editor", "cta") + btn("Home", "Home") : btn("Home", "Home") + btn("review:0", "Review key turns") + btn("editResult", "Edit deck") + (r.campaign !== undefined ? btn("Campaign", "Campaign") : "") + btn("again", "Rematch", "cta")}</div></div>`;
+    return `<div class="versus outcome">${horizon()}<div class="resultArt">${artwork("card-"+d.ride[3],crest(deckArt(d),"outcome-"+d.id))}<b>${esc(info(sample(d.ride[3])).name)}</b></div><div><strong class="${res.won ? "good" : "bad"}">${res.won ? "Victory" : "Defeat"}</strong><h3>${esc(d.name)} / ${esc(r.profile.name)}</h3><p>${esc(res.reason)} · vs ${ai.name}</p><p>Turn ${res.turn} &nbsp; · &nbsp; ${res.damage}/6 damage &nbsp; · &nbsp; ${clock(r.elapsed)}</p><p class="finishStats">${esc(recapText(r))}</p>${r.test?"":`<small>Local level ${career(data).level} · ${career(data).next} matches to next level</small><br>`}${r.test ? btn("returnEditor", "Return to editor", "cta") + btn("Home", "Home") : btn("Home", "Home") + btn("analysisRun:0", "Match report") + btn("editResult", "Edit deck") + (r.campaign !== undefined ? btn("Campaign", "Campaign") : "") + btn("again", "Rematch", "cta")}</div></div>`;
   const still = data.prefs.reduced || data.prefs.presentation==="Reduced Motion" ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
   return `<div class="versus${still?" staticIntro":""}">${[r.profile,ai].map((a,i)=>{
@@ -682,6 +683,9 @@ function popup() {
   const input = (value: string) =>
     `<input aria-label="Name" id="name" maxlength="24" value="${esc(value)}" placeholder="Enter a name">`;
   switch (modal) {
+    case "Match report":
+      content=matchReport(data,data.history[historyIndex],btn);
+      break;
     case "Progress":
       content=progressPage(data,equipped());
       break;
@@ -729,7 +733,7 @@ type Hooks = {
   online: (decks: Deck[], selected: string, ranked?: boolean) => void;
   launch: (r: Run) => void;
   training: (index: number, guided: boolean, card?: number) => void;
-  replay: (r: Run, moments?: boolean) => void;
+  replay: (r: Run, moments?: boolean,jump?:number) => void;
   challenge: (index: number) => void;
 };
 let hooks: Hooks,
@@ -914,6 +918,19 @@ function handle(id: string) {
     case "favoriteCard":
       toggleFavorite(i);
       return paint();
+    case "analysisRun":
+      historyIndex=i;
+      return pop("Match report");
+    case "editPlayed":
+      modal="";
+      studio.copyRecommendation(data.history[historyIndex].setup.lists[0]);
+      return go("Decks");
+    case "jumpBattle":
+      modal="";
+      historyScroll=root.querySelector(".history")?.scrollTop || 0;
+      returnFromReplay=page;
+      root.className="";
+      return hooks.replay(data.history[historyIndex],false,i);
     case "editResult": {
       const id = result!.setup.lists[0].id;
       if (!decks().some((x) => x.id === id))

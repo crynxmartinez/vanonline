@@ -1,3 +1,4 @@
+import { drawEffect } from "./effect-draw";
 import { protectedAlly } from "./approved-passive";
 import { skillsFor, skillUsageKey } from "./cards";
 import type { Card } from "./cards";
@@ -39,7 +40,7 @@ const battle = (s: State) =>
 const has = (p: Player, k: number) => p.soul.some((c) => c.key === k);
 const vacant = (p: Player) => slots.filter((i) => !p.field[i]);
 function draw(p: Player, n = 1) {
-  while (n-- && p.deck.length) p.hand.push(p.deck.pop()!);
+  while (n-- && p.deck.length) drawEffect(p);
 }
 const skills = (p: Player, c: Card) =>
   skillsFor(c, true, true, !!p.personaSet, !!p.supportSet);

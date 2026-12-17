@@ -3,6 +3,7 @@ import { checkDeck, type Deck } from "./workshop";
 import { newMatch } from "./session";
 import { actor, apply, legal, type State } from "./game";
 import { rules } from "./legacy";
+import {versionOf} from "./deck-version";
 import { teams } from "./cards";
 
 export function canTakeOver(s: State) {
@@ -160,12 +161,16 @@ export function importReplay(raw: string) {
 
 export function statistics(history: Run[], by: string) {
   const rows = new Map<string, { wins: number; total: number }>();
+  const seen=new Set<string>(), labels=new Map<string,string>();
   for (const r of history) {
     if (r.test || r.imported || r.campaign !== undefined || !r.result) continue;
     const d = r.setup.lists[0],
       first = r.events[0]?.move;
     let hash = 0;
-    for (const c of JSON.stringify(snapshot(d)))
+    if(seen.has(r.setup.id))continue;
+    seen.add(r.setup.id);
+    const version=versionOf(d,r.setup);
+    for (const c of version)
       hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0;
     const label =
       by === "Opponent"
@@ -181,12 +186,14 @@ export function statistics(history: Run[], by: string) {
                   : "First"
                 : "Undecided"
               : d.name + " · " + hash.toString(36);
-    const row = rows.get(label) ?? { wins: 0, total: 0 };
+    const key=by==="Deck revision"?version:label;
+    if(!labels.has(key))labels.set(key,label);
+    const row = rows.get(key) ?? { wins: 0, total: 0 };
     row.total++;
     if (r.result.won) row.wins++;
-    rows.set(label, row);
+    rows.set(key, row);
   }
-  return [...rows];
+  return [...rows].map(([key,row])=>[labels.get(key)!,row] as const);
 }
 export function moment(r: Run, i: number) {
   const e = r.events[i];

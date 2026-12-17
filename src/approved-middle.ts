@@ -1,3 +1,4 @@
+import { drawEffect } from "./effect-draw";
 // BT03 and BT04 approved ACT/AUTO rules. Decisions carry only plain data.
 // A queue entry owns the entire payment and continuation, including any
 // ownership change. An optional first payment can be declined, later parts cannot.
@@ -76,7 +77,7 @@ function bossCosts(p: Player, k: number) {
   };
 }
 function draw(p: Player, n = 1) {
-  while (n-- > 0 && p.deck.length) p.hand.push(p.deck.pop()!);
+  while (n-- > 0 && p.deck.length) drawEffect(p);
 }
 function essence(s: State, id: Seat, n = 1) {
   const p = s.players[id];

@@ -132,7 +132,7 @@ export function matchmaking(
   decks: Deck[],
   equipped: string,
   profile: Profile,
-  show: (s: State, opponent: Profile, matchId: string) => void,
+  show: (s: State, opponent: Profile, matchId: string, submitted?:Deck) => void,
   exit: () => void,
   ranked = false,
 ) {
@@ -148,6 +148,7 @@ export function matchmaking(
   dialog.className = "matchFinder";
   document.body.append(dialog);
   let chosen = decks.find((d) => d.id === equipped) ?? decks[0];
+  let submitted:Deck|undefined;
   let last: Update | undefined;
   let events: Row[] = [],
     recovered = false,
@@ -303,6 +304,7 @@ export function matchmaking(
   let chain = Promise.resolve();
   function send(op: string, moves?: Move[]) {
     if (closed || waiting || (op === "sync" && busy)) return;
+    if(op==="find") submitted=structuredClone(chosen);
     const decision = op === "move" || op === "surrender";
     if (decision && (last?.status !== "playing" || connection !== "connected"))
       return;
@@ -403,7 +405,7 @@ export function matchmaking(
             return;
           onlineMoves.set(answer.state, answer.moves);
           dialog.close();
-          show(answer.state, answer.opponent, answer.match);
+          show(answer.state, answer.opponent, answer.match, submitted);
           updateTime();
           return;
         }
@@ -411,6 +413,7 @@ export function matchmaking(
         markMatch();
         last = answer;
         events = [];
+        if(answer.status==="idle")submitted=undefined;
         if (answer.status === "idle" && after) {
           if (after === "home") return close();
           after = undefined;

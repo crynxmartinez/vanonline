@@ -114,6 +114,8 @@ export type Data = {
   onlineResults?: OnlineResult[];
 };
 export type OnlineResult = {
+  deckVersion?:string;
+  rivalPersona?:number;
   id: string;
   opponent: string;
   won: boolean;

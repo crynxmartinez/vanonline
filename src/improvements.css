@@ -97,7 +97,7 @@
   overflow: auto;
 }
 .screenHistory .entryRow {
-  grid-template-columns: 9% 9% 16% 12% 6% 8% 11% 11% 8% 10%;
+  grid-template-columns: 8% 8% 14% 11% 6% 8% 9% 10% 10% 7% 9%;
 }
 .screenHistory .entryRow .key {
   font-size: 1.5cqw;

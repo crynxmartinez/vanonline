@@ -1,3 +1,4 @@
+import { drawEffect } from "./effect-draw";
 import { skillUsageKey, skillsFor } from "./cards";
 import { dinosaur, protectedAlly } from "./approved-passive";
 import { alephDraw, discardOrBottom } from "./support-early";
@@ -52,7 +53,7 @@ function first(p: Player, c: Card, index = 0, byName = false) {
   return true;
 }
 function draw(p: Player, count = 1) {
-  for (let i = 0; i < count && p.deck.length; i++) p.hand.push(p.deck.pop()!);
+  for (let i = 0; i < count && p.deck.length; i++) drawEffect(p);
 }
 function mill(p: Player, n: number) {
   for (let i = 0; i < n && p.deck.length; i++) p.drop.push(p.deck.pop()!);
