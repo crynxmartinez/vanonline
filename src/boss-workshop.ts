@@ -170,3 +170,18 @@ export function fillPackage(d: Deck) {
   fill((c) => !c.trigger, full);
   return { next, warning: problem(next) };
 }
+
+export function chainPreview(d:Deck,replace=false){
+ const line=chainFor(d.ride[3]);if(!line)throw Error("No approved chain for this Grade 3.");
+ const next=structuredClone(d);
+ const steps=line.map((key,i)=>{
+  const current=d.ride[i];
+  const keep=current===key;
+  if(keep || (current&&!replace))return {key,current,status:keep?"Matched":"Keep current",reason:""};
+  const check=propose(next,"Ride"+i,key);
+  if(check.next)next.ride[i]=key;
+  return {key,current,status:current?"Replace":"Fill",reason:check.reason??""};
+ });
+ const copy=d.units.some(([k,n])=>cards[k].name===cards[line[3]].name&&n>0);
+ return {next,steps,copy,change:steps.some(({key},i)=>d.ride[i]!==next.ride[i]),blocked:steps.some(s=>!!s.reason)};
+}

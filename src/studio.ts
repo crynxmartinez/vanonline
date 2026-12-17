@@ -49,9 +49,9 @@ import {
   snapshot,
 } from "./lab-lists";
 
-import {bossPicker,guide,bossButton,packagePreview} from "./boss-ui";
+import {chainPanel,bossPicker,guide,bossButton,packagePreview} from "./boss-ui";
 import {bossKeys} from "./eligibility";
-import {startBoss,fillPackage} from "./boss-workshop";
+import {chainPreview,startBoss,fillPackage} from "./boss-workshop";
 const button = (
   id: string,
   text: string,
@@ -421,6 +421,7 @@ export class Studio {
       "cta",
     );
     switch (this.modal) {
+      case "Complete Ride Chain": return chainPanel(d);
       case "Choose a boss": return bossPicker();
       case "Boss guide": return guide(d);
       case "Proposed list": return packagePreview(d);
@@ -965,6 +966,15 @@ export class Studio {
         return this.paint();
       }
       switch (op) {
+        case "viewChain": this.modal="Complete Ride Chain";break;
+        case "fillChain":
+        case "replaceChain": {
+          const plan=chainPreview(d!,op==="replaceChain");
+          if(plan.blocked||!plan.change)throw Error("Check Ride copy limits.");
+          this.replace(plan.next);
+          this.modal="Boss guide";
+          break;
+        }
         case "bossPicker": this.modal="Choose a boss";break;
         case "buildBoss": this.edit(startBoss(k,id()),true); this.modal="Boss guide";break;
         case "bossGuide": this.modal="Boss guide";break;

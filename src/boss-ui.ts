@@ -41,7 +41,7 @@ export function guide(d: Deck) {
     c = cards[b];
   const rows = partners(d);
   return `<section class="bossLab"><h3>${esc(c.name)}</h3>
- ${btn("packagePreview", "Preview full list", true)} ${btn("inspect:" + b, "Read skills")}
+ ${chainFor(b)?btn("viewChain","Complete Ride Chain"):""} ${btn("packagePreview", "Preview full list", true)} ${btn("inspect:" + b, "Read skills")}
  ${resourcePanel(d)}
  <details><summary>Strategy · ${esc(c.clan)}</summary>${c.skills.map((a) => "<p>" + esc(a.text) + "</p>").join("")}</details>
  <p>Suggestions by effect and copies missing. Review costs before adding.</p>
@@ -65,4 +65,17 @@ export function packagePreview(d: Deck) {
  <p>${next.ride.map((k) => esc(cards[k]?.name ?? "Empty")).join(" → ")}</p>
  ${next.units.map(([k, n]) => `<div>${n} × ${esc(cards[k].name)} <small>+${n - (d.units.find((r) => r[0] === k)?.[1] ?? 0)}</small></div>`).join("")}
  ${resourcePanel(next)}<p>${esc(warning || "Legal · Ready for practice")}</p>${btn("applyPackage", "Apply to draft", true)}`;
+}
+
+import { chainPreview } from "./boss-workshop";
+export function chainPanel(d:Deck){
+ const plan=chainPreview(d,true),empty=chainPreview(d);
+ return `<section class="bossLab"><p>Review your Ride slots. Fill empty keeps all custom choices. Replace applies all four links.</p>
+ ${plan.steps.map(({key,current,status,reason},i)=>`<div class="relationRow">${portrait(key)}<span><b>G${i} · ${status} · ${esc(cards[key].name)}</b>
+ ${current&&current!==key?"Currently "+esc(cards[current].name):""}
+ ${reason?"<p>"+esc(reason)+" · Remove a Main copy first.</p>":""}
+ <details><summary>Link effects</summary>${cards[key].skills.map(s=>"<p>"+esc(s.text)+"</p>").join("")}</details></span></div>`).join("")}
+ <p>${plan.copy?"Main has a boss copy.":"No spare boss in Main. Add one to enable its discard option."} The copy must be in hand when paying.</p>
+ ${empty.change&&!empty.blocked?btn("fillChain","Fill empty",true):""}
+ ${plan.change&&!plan.blocked?btn("replaceChain","Apply reviewed replacements"):""}</section>`;
 }
