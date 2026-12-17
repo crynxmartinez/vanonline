@@ -107,8 +107,14 @@ export function approvedContinuous(s: State, seat: Seat, i: number) {
         return has(p, 4016) ? 5 : 0;
       case 4006:
         return has(p, 4018) ? 5 : 0;
+      case 6002:
+        return p.personaSet &&
+          p.field[0]?.key === 6027 &&
+          p.field[2]?.key === 6028
+          ? 5
+          : 0;
       case 4020:
-        return (count(p, 4081) + count(p, 4082)) * 2;
+        return p.personaSet ? 0 : (count(p, 4081) + count(p, 4082)) * 2;
       case 6001:
         return Math.min(raizers(p) * 3, 12);
       case 6006:
@@ -170,6 +176,10 @@ export function duringAttack(s: State, i: number, boost: boolean, to?: number) {
   const p = s.players[s.active],
     q = s.players[1 - s.active];
   switch (p.field[i]?.key) {
+    case 9:
+      return p.personaSet && i === 1 && to !== undefined && to !== 1 ? 10 : 0;
+    case 5006:
+      return p.personaSet && i === 1 && boost && count(p, 5006) > 0 ? 4 : 0;
     case 41:
       return p.hand.length > q.hand.length ? 5 : 0;
     case 2036:

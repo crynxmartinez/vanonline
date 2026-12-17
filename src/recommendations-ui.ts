@@ -35,11 +35,11 @@ const guides = [
     keys: [5005, 5038, 5039],
     redraw: "Keep a spare The End and Burning Horn. Return extra grade 3s.",
     opening:
-      "Follow the Ride Deck. Call Burning Horn in front once Overlord is your Persona. Compare a safer Ally target with a Persona attack.",
+      "Follow the Ride Deck. Call Burning Horn in front once Overlord is your Persona. Attack the Persona to enable a second swing.",
     budget:
-      "Keep Flip 2 and another The End in hand. A hit on either target can Stand The End with drive -1. With Overlord in Soul, gain 5,000 Power.",
+      "Keep Flip 2 and another The End in hand. After attacking the Persona, Stand with full drive even if guarded. With Overlord in Soul, gain 5,000 Power and 1 Critical.",
     counter:
-      "Your rival can deny the first hit. Save a boosted Ally for later.",
+      "Watch the second attack. Keep enough shield for the extra Critical.",
     fallback:
       "Use Burning Horn for a second lane of pressure and keep the spare for next turn.",
   },
@@ -53,7 +53,7 @@ const guides = [
     budget:
       "Save Flip 2 and two discards. On a hit, Stand both. With Blaukluger in Soul, Wolf gains 5,000 plus its own 3,000. Stern gets drive -1.",
     counter:
-      "Guarding the first attack denies the Stand. Attack before spending resources elsewhere.",
+      "Guarding denies the Stand. With Blaukluger in Soul, you can return the booster on a miss.",
     fallback:
       "Keep the discards for guarding and use a side column to finish the turn.",
   },
@@ -66,11 +66,11 @@ const guides = [
     opening:
       "Ride through grade 2. Leave a front circle empty for Seifried. Attack with the Persona while that circle is free.",
     budget:
-      "No Flip for the drive call. You need an open circle and a compatible grade 3 check.",
+      "No Flip for the drive call. You need an open circle and a compatible grade 2 or 3 check.",
     counter:
       "A guard can stop damage. The drive call still works without a hit.",
     fallback:
-      "Without a grade 3 check, rely on the other front Ally and save the open call for next turn.",
+      "Without a grade 2 or 3 check, rely on the other front Ally and save the open call for next turn.",
   },
   {
     style: "Replace rested Allies",
@@ -80,7 +80,7 @@ const guides = [
     opening:
       "Follow the Ride Deck. Attack with side columns before Rose so a successful call can replace a Rested Ally.",
     budget:
-      "Save Flip 1 and another Rose. On a Persona hit look at the top five, call up to two to distinct circles, then shuffle. Your grade 0 Allies gain 3,000.",
+      "Save Flip 1 and another Rose. On a Persona hit look at the top five, call up to two to distinct circles, then shuffle. Your grade 0 Allies gain 3,000. Call a grade 0 this way to give a higher-grade Ally 5,000.",
     counter:
       "A guard denies the whole sequence. Leave a strong Ally ready if you expect it.",
     fallback:
@@ -95,7 +95,7 @@ const guides = [
     opening:
       "Ride Mermaid Idol, Super Idol and Top Idol in order. Call three Allies and lead with the Persona so the power bonuses matter.",
     budget:
-      "Hold Flip 1 and another Top Idol. After a Persona hit, give up to three Allies 5,000 each.",
+      "Hold Flip 1 and another Top Idol. After a Persona hit, give up to three Allies 5,000 each. On a miss, discard two other cards to ride a spare Top Idol as Stand with drive -1.",
     counter:
       "If blocked, discard two to ride a grade 3 Riviere from hand as Stand with drive -1.",
     fallback:
@@ -254,7 +254,7 @@ export function analyzerView(
       <p>One seeded shuffle per trial. Keep named keeps all Hand or Ally choices and named spares, returning the rest. Kept five is after redraw, before drawing. Otherwise check your Main phases through the deadline and count a trial once. Ride means remaining Ride Deck. Grade 0 begins as Persona.</p>
       <p>Ride from the Ride Deck, discarding non-pieces first. Use visible ride searches, Gancelot and Star Call for Majesty. Call requested Allies into empty circles and fill to three for Riviere. Decline other optional skills where possible. Take the first other mandatory choice. No Strides or early attacks of your own.</p>
       <p>The Royal Paladin starter keeps five, rides, fills a booster and one side column and attacks your Persona until you have two damage. You pass guard. Actual checks and healing affect the budget. Going first changes the available attacks.</p>
-      <p>Start means a legal Persona attack with the route’s costs ready before checks. Test hit costs separately on a copy. No hit is guaranteed. Seifried still needs a grade 3 drive. Rose’s calls are unmeasured. Results describe this policy only. Zero observed starts do not prove impossibility or predict wins.</p>
+      <p>Start means a legal Persona attack with the route’s costs ready before checks. Test hit costs separately on a copy. No hit is guaranteed. Seifried still needs a grade 2 or 3 drive. Rose’s calls are unmeasured. Results describe this policy only. Zero observed starts do not prove impossibility or predict wins.</p>
       <p>95% Wilson intervals show sampling uncertainty among evaluated trials. Unsupported decisions are excluded. Both builds use paired seeds, so the intervals describe each build separately.</p>
     </details>
   </div>`;
@@ -280,7 +280,7 @@ export function reportView(report: Report, label: string, settings: Settings) {
       : "";
   const condition =
     settings.boss === 2009
-      ? "Starts needing a grade 3 drive"
+      ? "Starts needing a grade 2 or 3 drive"
       : "Starts requiring a hit";
   return `<section><h3>${esc(label)}</h3>
     <small>${evaluated} evaluated · ${skipped} unmeasured</small>

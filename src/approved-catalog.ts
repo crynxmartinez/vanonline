@@ -1,4 +1,5 @@
-import { approvedRows } from "./approved-data";
+import { gradeThree } from "./grade-three-data";
+import { priorRows, approvedRows } from "./approved-data";
 import type { Zone } from "./skill-spec";
 
 // Printed text is data. Never execute workbook expressions as game rules.
@@ -14,9 +15,18 @@ const locations: Record<string, Zone> = {
   Drop: "Drop",
   Deck: "Deck",
 };
-export function workbookSkills(key: number) {
-  if (key <= 27 || !approvedRows[key]) return;
-  return approvedRows[key].text.split(/\r?\n(?=\[)/).map((line, i) => {
+const actions = {
+  1: "recruit",
+  4: "ignite",
+  5: "fury",
+  6: "insight",
+  10: "focus",
+  13: "vortex",
+} as const;
+export function workbookSkills(key: number, personaSet = true) {
+  const rows = personaSet ? approvedRows : priorRows;
+  if ((key <= 27 && !(personaSet && gradeThree[key])) || !rows[key]) return;
+  return rows[key].text.split(/\r?\n(?=\[)/).map((line, i) => {
     const match =
       /^\[(ACT|AUTO|CONT)\]\(([^)]+)\)\s*(\[1\/Turn(?: by name)?\])?:\s*(.*)$/is.exec(
         line,
@@ -59,7 +69,12 @@ export function workbookSkills(key: number) {
               ? "turn"
               : "instant",
       target: text.match(/choose ([^,\.]+)/i)?.[1] ?? "source",
-      ...(timing === "ACT" ? { effect: "approved" as const } : {}),
+      ...(timing === "ACT"
+        ? {
+            effect:
+              actions[key as keyof typeof actions] ?? ("approved" as const),
+          }
+        : {}),
     };
   });
 }

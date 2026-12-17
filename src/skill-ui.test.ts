@@ -39,7 +39,7 @@ describe("Legacy Prem skill presentation", () => {
       for (const a of c.skills)
         expect(a.text).not.toMatch(/\b(?:clan|Royal Paladin|Kagero)\b/i);
     const overlord = skillList(cards[4].skills);
-    expect(overlord).toContain("discard two cards");
+    expect(overlord).toContain("discard a card");
     expect(overlord).toContain("t-AUTO");
     expect(overlord).toContain('data-rule="Stand"');
     expect(overlord).toContain("Power +5,000");
@@ -62,7 +62,7 @@ describe("Legacy Prem skill presentation", () => {
     expect(cards[2051].skills[0].text).toContain("boosts your Persona");
     expect(
       skillList(cards[5005].skills).match(/class="vanSkill"/g),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
   it("keeps named costs and multi-step payments intact", () => {
     const aleph = skillList(cards[5].skills);
@@ -70,7 +70,7 @@ describe("Legacy Prem skill presentation", () => {
     expect(aleph).toContain('data-rule="Counter Flip"');
     const vortex = skillList(cards[13].skills);
     expect(vortex.match(/class="amount">\d+/g)).toEqual(
-      [1, 2, 2, 4].map((n) => 'class="amount">' + n),
+      [1, 1, 2, 2, 4].map((n) => 'class="amount">' + n),
     );
     expect(vortex).toContain("up to two more");
     expect(skillText("COST [Flip 1 & <script>]")).toContain(

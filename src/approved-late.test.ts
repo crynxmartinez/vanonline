@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { cards } from "./cards";
+import { cards, skillsFor } from "./cards";
 import { apply, legal, start, ready, place, type State } from "./game";
 import { approvedHook } from "./approved";
 import { availability } from "./inspection";
@@ -30,32 +30,40 @@ function choose(s: State, ...values: number[]) {
   for (const value of values) s = apply(s, { kind: "pick", value });
   return s;
 }
-it("offers and resolves each BT05 and Extra Booster ACT in its eligible location", () => {
-  const list = Object.values(cards).filter(
-    (c) => c.key >= 5000 && c.skills.some((a) => a.timing === "ACT"),
-  );
-  expect(list).toHaveLength(26);
-  for (const c of list) {
-    const a = c.skills.find((x) => x.timing === "ACT")!;
-    const slot = a.zone === "Persona" ? 1 : 5;
-    let s = setup(),
-      p = s.players[0];
-    p.field[slot] = ready({ key: c.key, id: "ability" });
-    if (c.key === 5074) p.field[slot]!.rest = true;
-    if (c.key === 5075) p.field[0]!.approvedData = { stood: true };
-    const move = legal(s).find((m) => m.kind === "skill" && m.slot === slot);
-    expect(move, c.name).toBeDefined();
-    s = apply(s, move!);
-    for (let i = 0; i < 32 && s.steps.length; i++) {
-      const pick = legal(s)[0];
-      expect(pick, c.name).toBeDefined();
-      const n = apply(s, pick);
-      expect(apply(s, pick), c.name).toEqual(n);
-      s = n;
+it.each([false, true])(
+  "offers and resolves each BT05 and Extra Booster ACT in its eligible location, personaSet=%s",
+  (personaSet) => {
+    const list = Object.values(cards).filter(
+      (c) =>
+        c.key >= 5000 &&
+        skillsFor(c, true, true, personaSet).some((a) => a.timing === "ACT"),
+    );
+    expect(list).toHaveLength(personaSet ? 27 : 26);
+    for (const c of list) {
+      const a = skillsFor(c, true, true, personaSet).find(
+        (x) => x.timing === "ACT",
+      )!;
+      const slot = a.zone === "Persona" ? 1 : 5;
+      let s = setup(),
+        p = s.players[0];
+      for (const player of s.players) player.personaSet = personaSet;
+      p.field[slot] = ready({ key: c.key, id: "ability" });
+      if (c.key === 5074) p.field[slot]!.rest = true;
+      if (c.key === 5075) p.field[0]!.approvedData = { stood: true };
+      const move = legal(s).find((m) => m.kind === "skill" && m.slot === slot);
+      expect(move, c.name).toBeDefined();
+      s = apply(s, move!);
+      for (let i = 0; i < 32 && s.steps.length; i++) {
+        const pick = legal(s)[0];
+        expect(pick, c.name).toBeDefined();
+        const n = apply(s, pick);
+        expect(apply(s, pick), c.name).toEqual(n);
+        s = n;
+      }
+      expect(s.steps, c.name).toHaveLength(0);
     }
-    expect(s.steps, c.name).toHaveLength(0);
-  }
-});
+  },
+);
 it("Spike Bouncer cannot search under grade zero or consume the later hit bonus on placement", () => {
   const s = setup(46),
     p = s.players[0];

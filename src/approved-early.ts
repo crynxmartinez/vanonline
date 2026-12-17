@@ -1,4 +1,5 @@
-import { skillUsageKey } from "./cards";
+import { skillUsageKey, skillsFor } from "./cards";
+import { protectedAlly } from "./approved-passive";
 // BT01 028 onward and BT02. Pending choices are ordinary serializable engine
 // effects. A continuation records physical cards, never their previous slots.
 import { info, isOrder, type Card } from "./cards";
@@ -14,7 +15,7 @@ import {
   type SkillMove,
   type Unit,
 } from "./game";
-import { retire, type Effect, type Mode } from "./bt01";
+import { pendingRescue, retire, type Effect, type Mode } from "./bt01";
 import { grant } from "./battle";
 import { recordReveal } from "./reveals";
 import { approvedHook } from "./approved";
@@ -27,8 +28,11 @@ const flips = (p: Player) => p.damage.filter((c) => c.up).length;
 const fresh = (c: Card): Card => ({ id: c.id, key: c.key });
 const current = (p: Player, c: Card) => p.field.find((u) => u?.id === c.id);
 const normal = (c: Card) => !isOrder(c) && !info(c).trigger;
-const vulnerable = (q: Player) =>
-  occupied(q).filter((i) => q.field[i]!.key !== 6011 || q.hand.length < 4);
+const targetable = (q: Player) =>
+  occupied(q).filter((i) => !q.personaSet || !protectedAlly(q, i));
+const canRetire = (q: Player, i: number) =>
+  q.field[i]!.key !== 6011 || q.hand.length < 4;
+const vulnerable = (q: Player) => targetable(q).filter((i) => canRetire(q, i));
 // Keep the original search tags and include the later Royal Paladin hounds.
 const highBeasts = [
   3, 44, 46, 57, 58, 64, 2030, 2033, 2040, 2059, 2068, 2079, 4081, 4082, 5016,
@@ -109,6 +113,7 @@ type Options = {
   target?: string;
   sourceZone?: "deck" | "drop" | "hand";
   bonus?: number;
+  small?: boolean;
   picks?: number[];
   pool?: string[];
   plan?: { id: string; slot: number }[];
@@ -202,8 +207,11 @@ function auto(
 ) {
   payment(s, seat, c, [{ flip, vent, outcome, value: 1 }], true, token);
 }
-function actToken(c: Card) {
-  const i = info(c).skills.findIndex((a) => a.timing === "ACT");
+function actToken(c: Card, p: Player) {
+  const skills = skillsFor(c, true, true, !!p.personaSet);
+  const i = skills.findIndex((a) => a.timing === "ACT");
+  if (c.key === 2002 && !p.personaSet) return info(c).name + "/name.ACT.0";
+  if (c.key === 36 && p.personaSet) return once(c, 1);
   if ([37, 2002, 2013, 2025, 2050].includes(c.key)) return once(c, i, true);
   if (
     [
@@ -218,7 +226,7 @@ function retirementTargets(p: Player, c: Card) {
     const grade = info(p.field[i]!).grade;
     switch (c.key) {
       case 2006:
-        return grade === 2;
+        return p.personaSet || grade === 2;
       case 2032:
         return grade <= 1;
       default:
@@ -263,6 +271,7 @@ function canAct(
         return grade === 2 && (up >= 2 || (up > 0 && p.deck.length >= 3));
       case 2002:
         return (
+          !p.personaSet &&
           grade >= 2 &&
           [2050, 2052].every((key) => p.field.some((x) => x?.key === key))
         );
@@ -278,20 +287,34 @@ function canAct(
         return false;
     }
   }
-  if (k === 39) return up > 0 && occupied(q).length > 0;
+  if (k === 39) return up > 0 && targetable(q).length > 0;
   if (k === 43) return !self!.rest;
   if (slot === 1) {
     switch (k) {
+      case 36:
+        return (
+          !!p.personaSet &&
+          up > 0 &&
+          p.soul.length >= 3 &&
+          targetable(q).length > 0
+        );
       case 2004:
-        return p.soul.length >= 5 && occupied(p).length > 0;
+        return p.personaSet
+          ? p.soul.length >= 3
+          : p.soul.length >= 5 && occupied(p).length > 0;
       case 2005:
+        if (p.personaSet)
+          return (
+            p.soul.length >= 5 ||
+            (p.soul.length >= 2 && vulnerable(q).some((i) => i >= 3))
+          );
         return p.soul.length >= 2 && vulnerable(q).length > 0;
       case 2006:
         return up > 0;
       case 2011:
         return p.soul.length >= 2 && up > 0;
       case 2021:
-        return p.soul.length >= 6;
+        return p.soul.length >= (p.personaSet ? 3 : 6);
       case 2031:
         return (
           up > 0 &&
@@ -336,7 +359,7 @@ function canAct(
     case 2064:
       return (
         up > 0 &&
-        occupied(q).some(
+        (q.personaSet ? vulnerable(q) : occupied(q)).some(
           (i) => info(q.field[i]!).grade <= (p.field[1]?.key === 2031 ? 1 : 0),
         )
       );
@@ -352,7 +375,7 @@ export function mainMoves(s: State, moves: Move[]) {
     up = flips(p);
   function add(c: Card, slot: number, target = -1) {
     if (!canAct(p, q, c, slot, up)) return;
-    const token = actToken(c);
+    const token = actToken(c, p);
     if (!token || !used(p, token))
       moves.push({
         kind: "skill",
@@ -372,7 +395,7 @@ export function activate(s: State, m: SkillMove, c: Card) {
   const seat = s.active,
     p = s.players[seat],
     slot = m.slot;
-  mark(p, actToken(c));
+  mark(p, actToken(c, p));
   const pay = (flip: number, vent: number, outcome: string) =>
     payment(s, seat, c, [{ flip, vent, outcome, value: 1 }], false);
   const prompt = (
@@ -381,6 +404,36 @@ export function activate(s: State, m: SkillMove, c: Card) {
     mode: Mode = "option",
     opts: Options = {},
   ) => queue(s, decision(seat, c, op, title, mode, opts));
+  if (p.personaSet) {
+    const twoVents = (
+      low: number,
+      first: string,
+      high: number,
+      second: string,
+    ) =>
+      payment(
+        s,
+        seat,
+        c,
+        [
+          { flip: 0, vent: low, outcome: first, value: low },
+          { flip: 0, vent: high, outcome: second, value: high },
+        ],
+        false,
+      );
+    switch (c.key) {
+      case 36:
+        return pay(1, 3, "demon");
+      case 2004:
+        return twoVents(3, "saverColumn", 5, "saver");
+      case 2005:
+        return vulnerable(s.players[other(seat)]).some((i) => i >= 3)
+          ? twoVents(2, "flareRear", 5, "flareColumn")
+          : pay(0, 5, "flareColumn");
+      case 2021:
+        return twoVents(3, "uniteSmall", 6, "unite");
+    }
+  }
   switch (c.key) {
     case 37:
       payment(
@@ -587,6 +640,30 @@ function selection(s: State, e: Effect): number[] {
   const own = occupied(p),
     others = own.filter((i) => p.field[i]!.id !== c.id);
   switch (d.op) {
+    case "extraEssence":
+    case "frankBoost":
+      return p.deck.length ? [1] : [];
+    case "millChoice":
+      return Array.from(
+        { length: Math.min(p.deck.length, k === 2011 ? 2 : 3) },
+        (_, i) => i + 1,
+      );
+    case "spiritSoul":
+      return ids(p.soul, (x) => [2050, 2052].includes(x.key));
+    case "spiritCost":
+      return own.filter((i) => p.field[i]!.rest);
+    case "cocoBottom":
+      return p.soul.map((_, i) => i);
+    case "cocoReturn":
+      return p.hand.map((_, i) => i);
+    case "flareColumn":
+      return [0, 1, 2];
+    case "flareRear":
+      return vulnerable(q).filter((i) => i >= 3);
+    case "dinoBoost":
+      return others.filter((i) => p.field[i]!.rest);
+    case "dinoTarget":
+      return field(p).filter((i) => p.field[i]!.id !== c.id);
     case "price":
       return (d.prices as Price[])
         .filter((v) => flips(p) >= v.flip && p.soul.length >= v.vent)
@@ -630,7 +707,11 @@ function selection(s: State, e: Effect): number[] {
     case "deathrex":
       return others;
     case "grant3":
-      return own.filter((i) => !d.picks?.includes(i));
+      return own.filter(
+        (i) =>
+          !d.picks?.includes(i) &&
+          (d.next !== "column" || !d.picks?.length || i % 3 === d.picks[0] % 3),
+      );
     case "power":
       switch (k) {
         case 51:
@@ -663,9 +744,9 @@ function selection(s: State, e: Effect): number[] {
         );
       return retirementTargets(q, c);
     case "freeze":
-      return occupied(q).filter((i) => k !== 79 || q.field[i]!.rest);
+      return targetable(q).filter((i) => k !== 79 || q.field[i]!.rest);
     case "soulEnemy":
-      return occupied(q);
+      return targetable(q);
     case "wonder":
       return ids(p.drop, normal);
     case "drop":
@@ -676,6 +757,20 @@ function selection(s: State, e: Effect): number[] {
               (x) =>
                 !isOrder(x) &&
                 (k !== 2012 || x.key !== 2012) &&
+                (k !== 2002 || [2050, 2052].includes(x.key)) &&
+                !(
+                  p.personaSet &&
+                  (k === 2002 || k === 2011) &&
+                  d.plan?.some((f: { id: string }) => {
+                    const chosen = p.drop.find((card) => card.id === f.id);
+                    return (
+                      chosen &&
+                      (k === 2002
+                        ? x.key === chosen.key
+                        : info(x).grade === info(chosen).grade)
+                    );
+                  })
+                ) &&
                 (k !== 34 || x.key === 67) &&
                 !d.plan?.some((f: { id: string }) => f.id === x.id),
             )
@@ -694,7 +789,7 @@ function selection(s: State, e: Effect): number[] {
       return p.drop.some((x) => x.key === 67) ? [0, 1] : [1];
     case "place":
     case "multiPlace":
-      return (k === 2021 || k === 2023 ? open(p) : ally).filter(
+      return (k === 2021 || k === 2023 || k === 2002 ? open(p) : ally).filter(
         (i) => !d.plan?.some((f: { slot: number }) => f.slot === i),
       );
     case "callPool":
@@ -731,6 +826,14 @@ export function choices(s: State, e: Effect): Move[] {
 export function label(e: Effect, i: number, p: Player): string | undefined {
   const d = e.approved!;
   switch (d.op) {
+    case "extraEssence":
+      return "Essence 1";
+    case "frankBoost":
+      return "Send top card to Drop";
+    case "millChoice":
+      return "Send " + i + " to Drop";
+    case "flareColumn":
+      return ["Left column", "Center column", "Right column"][i];
     case "price": {
       const price = (d.prices as Price[]).find((v) => v.value === i);
       if (!price) return;
@@ -783,7 +886,7 @@ function startTop(s: State, seat: Seat, c: Card, n: number) {
       .map((v) => v.id);
   if (!pool.length) return;
   approvedHook(s, "look", seat, -1, c);
-  nextTop(s, seat, c, pool, []);
+  nextTop(s, seat, c, pool, [], false, c.key === 2021 && n === 3);
 }
 type Plan = { id: string; slot: number }[];
 // Reserve all selected cards before calling. Changing the deck during a call
@@ -795,22 +898,24 @@ function nextTop(
   pool: string[],
   plan: Plan,
   done = false,
+  small = false,
 ) {
   const p = s.players[seat],
-    opts = { pool, plan };
+    opts = { pool, plan, small },
+    limit = c.key === 2021 && !small ? 3 : 1;
   const e = decision(
     seat,
     c,
     "callPool",
     "Choose up to " +
-      (c.key === 2021 ? 3 - plan.length : 1) +
+      (limit - plan.length) +
       " units from the top of your deck",
     "option",
     { ...opts, optional: true },
   );
   if (
     !done &&
-    plan.length < (c.key === 2021 ? Math.min(open(p).length, 3) : 1) &&
+    plan.length < (c.key === 2021 ? Math.min(open(p).length, limit) : 1) &&
     selection(s, e).length
   ) {
     s.steps.unshift(e);
@@ -831,7 +936,7 @@ function nextTop(
     return;
   }
   if (left.length) p.deck.unshift(findCard(p.deck, left[0].id)!);
-  finishPlan(s, seat, c, plan, "deck");
+  finishPlan(s, seat, c, plan, "deck", small);
 }
 function finishPlan(
   s: State,
@@ -839,14 +944,56 @@ function finishPlan(
   c: Card,
   plan: Plan,
   zone: "deck" | "drop",
+  small = false,
 ) {
   const p = s.players[seat],
     calls = plan.map((x) => ({ ...x, card: findCard(p[zone], x.id) }));
   for (const { card, slot } of calls)
     if (card) {
       place(s, p, card, slot, zone);
-      if (c.key === 2021) grant(p.field[slot]!, 5, c, "Called from top five");
+      if (c.key === 2021 && !small)
+        grant(p.field[slot]!, 5, c, "Called from top five");
+      if (c.key === 2002) bonus(s, 5);
+      if (p.personaSet && c.key === 2011 && calls.length === 3)
+        grant(p.field[slot]!, 5, c, "Three grades called");
     }
+  if (p.personaSet && c.key === 2021 && calls.length === 3)
+    outcome(s, seat, c, "refund");
+}
+function blockade(c: Card, p: Player, q: Player) {
+  const unit = current(p, c);
+  const count = occupied(q).filter((i) => info(q.field[i]!).grade === 2).length;
+  if (!unit) return;
+  if (count) grant(unit, 5 * count, c, "Opposing grade 2 Allies");
+  if (count >= 3) unit.critical++;
+}
+function afterMill(s: State, seat: Seat, c: Card) {
+  if (c.key === 2011) essence(s, seat);
+  else
+    queue(
+      s,
+      decision(
+        seat,
+        c,
+        "spiritSoul",
+        "Put Samurai Spirit or Knight Spirit into Drop",
+        "soulPick",
+        { optional: true },
+      ),
+      true,
+    );
+}
+function cocoDraw(s: State, seat: Seat, c: Card) {
+  if (s.players[seat].soul.length <= 1)
+    payment(
+      s,
+      seat,
+      c,
+      [{ flip: 2, vent: 0, outcome: "draw2", value: 1 }],
+      true,
+      undefined,
+      true,
+    );
 }
 function outcome(s: State, seat: Seat, c: Card, op: string) {
   const p = s.players[seat],
@@ -880,6 +1027,41 @@ function outcome(s: State, seat: Seat, c: Card, op: string) {
     case "freeze":
       prompt("freeze", "Freeze an opposing Ally", "freeze");
       break;
+    case "refund":
+      prompt("counter", "Counter Flip 1", "counter");
+      break;
+    case "void":
+      if (p.hand.length === q.hand.length) {
+        draw(p);
+        outcome(s, seat, c, "refund");
+      } else {
+        bonus(s, 5);
+        if (p.hand.length < q.hand.length) outcome(s, seat, c, "forceDiscard");
+        else if (s.attack) {
+          const flags = (s.attack.approvedData ??= {});
+          flags.critical = (flags.critical ?? 0) + 1;
+        }
+      }
+      break;
+    case "uniteSmall":
+      startTop(s, seat, c, 3);
+      break;
+    case "spirit":
+      prompt("spiritCost", "Put a Rested Ally into Soul", "material02");
+      break;
+    case "flareColumn":
+      prompt("flareColumn", "Retire opposing Allies in a column", "option");
+      break;
+    case "flareRear":
+      prompt("flareRear", "Retire an opposing back row Ally", "enemy");
+      break;
+    case "saverColumn":
+      prompt("grant3", "Choose up to two Allies in one column", "grant", {
+        optional: true,
+        remaining: 2,
+        next: "column",
+      });
+      break;
     case "saver":
       prompt("grant3", "Power +5,000 to up to three Allies", "grant", {
         optional: true,
@@ -891,6 +1073,14 @@ function outcome(s: State, seat: Seat, c: Card, op: string) {
       enemy(op === "flare2" ? 2 : 1);
       break;
     case "blockade":
+      if (p.personaSet) {
+        if (vulnerable(q).length)
+          prompt("enemy", "Retire up to one opposing Ally", "enemy", {
+            optional: true,
+          });
+        else blockade(c, p, q);
+        break;
+      }
       if (!occupied(q).some((i) => info(q.field[i]!).grade === 2)) {
         if (u) u.critical++;
       } else enemy();
@@ -1033,12 +1223,78 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
   if (value === undefined) {
     if (d.op === "deck") shuffleDeck(s, p);
     if (d.op === "drop" && d.plan) finishPlan(s, seat, c, d.plan, "drop");
-    if (d.op === "callPool") nextTop(s, seat, c, d.pool, d.plan, true);
+    if (d.op === "callPool") nextTop(s, seat, c, d.pool, d.plan, true, d.small);
+    if (d.op === "enemy" && k === 2006 && p.personaSet) blockade(c, p, q);
+    if (d.op === "millChoice") afterMill(s, seat, c);
+    if (d.op === "cocoBottom") cocoDraw(s, seat, c);
     return;
   }
   const i = value;
   mark(p, d.token);
   switch (d.op) {
+    case "extraEssence":
+      essence(s, seat);
+      break;
+    case "millChoice":
+      mill(p, i);
+      afterMill(s, seat, c);
+      break;
+    case "spiritSoul":
+      p.drop.push(...p.soul.splice(i, 1));
+      break;
+    case "spiritCost":
+      moveAlly(s, seat, i, "soul");
+      prompt("drop", "Call up to one of each Spirit", "drop02", {
+        optional: true,
+        remaining: 2,
+      });
+      break;
+    case "cocoBottom":
+      p.deck.unshift(p.soul.splice(i, 1)[0]);
+      if (remaining > 1 && p.soul.length)
+        prompt(
+          "cocoBottom",
+          "Put one more Soul card on deck bottom",
+          "soulPick",
+          { optional: true },
+        );
+      else cocoDraw(s, seat, c);
+      break;
+    case "cocoReturn":
+      p.deck.unshift(p.hand.splice(i, 1)[0]);
+      if (u) grant(u, 5, c, "Last Soul card left");
+      break;
+    case "frankBoost":
+      mill(p, 1);
+      prompt("power", "Choose another Ally for Power +3,000", "grant");
+      break;
+    case "dinoBoost":
+      sacrifice(s, p, i, c);
+      prompt("dinoTarget", "Choose another unit for Power +3,000", "grant");
+      break;
+    case "dinoTarget":
+      grant(p.field[i]!, 3, c, "Retired a Rested Ally");
+      break;
+    case "flareRear":
+      retire(s, q, i);
+      if (i !== 4 && q.field[i - 3])
+        grant(q.field[i - 3]!, -5, c, "Back row retired");
+      break;
+    case "flareColumn": {
+      // A column, not individual units, is chosen. Retirement immunity still applies.
+      const victims = occupied(q).filter((j) => j % 3 === i && canRetire(q, j));
+      const ids = victims.map((j) => q.field[j]!.id);
+      for (const slot of victims) retire(s, q, slot);
+      if (victims.length === 2 && u) {
+        const pending = ids.map((id) => pendingRescue(s, id)).find(Boolean);
+        if (pending) {
+          pending.onRetire = "drive";
+          pending.pool = ids;
+          pending.rewardedSource = c;
+        } else u.extraDrive = true;
+      }
+      break;
+    }
     case "price": {
       const price = (d.prices as Price[]).find((v) => v.value === i)!;
       charge(s, seat, c, price, false, undefined, true);
@@ -1125,15 +1381,28 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       sacrifice(s, p, i, c, false);
       if (u) grant(u, 5, c, "Ally retired");
       break;
-    case "deathrex":
+    case "deathrex": {
+      const refund = p.personaSet && p.field[i]?.approvedData?.attacked;
       sacrifice(s, p, i, c);
       if (u) grant(u, 5, c, "Ally retired");
-      prompt("enemy", "Retire an opposing Ally", "enemy");
+      prompt("enemy", "Retire an opposing Ally", "enemy", {
+        optional: !!p.personaSet,
+        next: refund ? "refund" : undefined,
+      });
       break;
+    }
     case "grant3":
     case "stand": {
       if (d.op === "stand") stand(s, seat, i);
-      else grant(p.field[i]!, 5, c, "Soul Saver");
+      else {
+        grant(p.field[i]!, 5, c, "Soul Saver");
+        if (
+          p.personaSet &&
+          u &&
+          new Set<number>([...(d.picks ?? []), i].map((n) => n % 3)).size === 3
+        )
+          u.critical++;
+      }
       if (remaining > 1) {
         const repeat = {
           ...e,
@@ -1147,7 +1416,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
     case "power": {
       const target = p.field[i]!;
       const amount =
-        [2028, 2053, 2061, 2075].includes(k) ||
+        [37, 2028, 2053, 2061, 2075].includes(k) ||
         (k === 2062 && target.key !== 2016)
           ? 3
           : 5;
@@ -1163,11 +1432,21 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
     case "peek":
       if (i === 1) p.deck.unshift(p.deck.pop()!);
       break;
-    case "enemy":
+    case "enemy": {
+      const target = q.field[i]!;
       retire(s, q, i);
+      const pending = pendingRescue(s, target.id);
+      if (pending && d.next === "refund") {
+        pending.onRetire = "refund";
+        pending.rewardedSource = c;
+        break;
+      }
       if (k === 2005 && u) grant(u, 5, c, "Retired an opposing Ally");
+      if (k === 2006 && p.personaSet) blockade(c, p, q);
+      if (d.next === "refund") outcome(s, seat, c, "refund");
       if (remaining > 1) prompt("enemy", "Retire one more Ally", "enemy");
       break;
+    }
     case "freeze": {
       const victim = q.field[i]!;
       victim.frozen = true;
@@ -1177,9 +1456,16 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       }
       break;
     }
-    case "soulEnemy":
+    case "soulEnemy": {
+      const grade = info(q.field[i]!).grade;
       moveAlly(s, other(seat), i, "soul");
+      if (p.personaSet && u && grade) {
+        essence(s, seat, grade);
+        grant(u, 3 * grade, c, "Consumed opposing Ally");
+        if (grade >= 3) u.critical++;
+      }
       break;
+    }
     case "wonder":
       p.deck.unshift(...p.drop.splice(i, 1));
       if (u) grant(u, 5, c, "On place");
@@ -1216,7 +1502,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
       }
       if (k === 34) revealed(s, seat, c, selected);
       prompt(
-        k === 2011 ? "multiPlace" : "place",
+        k === 2011 || k === 2002 ? "multiPlace" : "place",
         "Choose an Ally circle",
         "circle",
         {
@@ -1251,9 +1537,14 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
           "drop02",
           { plan, remaining: remaining - 1, optional: true },
         );
-        if (remaining > 1 && selection(s, again).length) s.steps.unshift(again);
+        if (
+          remaining > 1 &&
+          (k !== 2002 || plan.length < open(p).length) &&
+          selection(s, again).length
+        )
+          s.steps.unshift(again);
         else finishPlan(s, seat, c, plan, "drop");
-      } else nextTop(s, seat, c, d.pool, plan);
+      } else nextTop(s, seat, c, d.pool, plan, false, d.small);
       break;
     }
     case "callPool":
@@ -1262,6 +1553,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
         target: poolCards(p, e)[i].id,
         plan: d.plan,
         pool: d.pool,
+        small: d.small,
       });
       break;
     case "bottom": {
@@ -1274,6 +1566,7 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
         d.pool.filter((x: string) => x !== id),
         d.plan,
         true,
+        d.small,
       );
       break;
     }
@@ -1337,10 +1630,10 @@ export function previewAttack(
       if (boost) add += 5;
       break;
     case 33:
-      add += 5;
+      if (!p.personaSet || from === 1) add += 5;
       break;
     case 35:
-      if (from === 1)
+      if (!p.personaSet && from === 1)
         add +=
           p.hand.length > q.hand.length
             ? 3
@@ -1352,7 +1645,7 @@ export function previewAttack(
       add += p.hand.length > q.hand.length ? 5 : 3;
       break;
     case 2004:
-      if (to === 1) add += 3;
+      if (to === 1 && (!p.personaSet || from === 1)) add += 3;
       break;
     case 2009:
       if (from === 1 && boost) add += 5;
@@ -1383,7 +1676,7 @@ function onAttack(s: State, seat: Seat, slot: number, u: Unit) {
   bonus(s, extra);
   switch (u.key) {
     case 33:
-      if (slot === 1)
+      if (slot === 1 && (!p.personaSet || !used(p, once(u, 1))))
         queue(
           s,
           decision(
@@ -1392,12 +1685,25 @@ function onAttack(s: State, seat: Seat, slot: number, u: Unit) {
             "deathrex",
             "Retire an Ally to retire an opposing Ally",
             "sacrifice",
-            { optional: true },
+            { optional: true, token: p.personaSet ? once(u, 1) : undefined },
           ),
         );
       break;
     case 35:
-      if (slot === 1 && q.hand.length) auto(s, seat, u, 1, 0, "forceDiscard");
+      if (p.personaSet) {
+        if (slot === 1 && a.to === 1)
+          auto(s, seat, u, 1, 0, "void", once(u, 0));
+      } else if (slot === 1 && q.hand.length)
+        auto(s, seat, u, 1, 0, "forceDiscard");
+      break;
+    case 2002:
+      if (
+        p.personaSet &&
+        slot === 1 &&
+        a.to === 1 &&
+        occupied(p).some((i) => p.field[i]!.rest)
+      )
+        auto(s, seat, u, 1, 0, "spirit", once(u, 1));
       break;
     case 74:
       if (slot !== 1) auto(s, seat, u, 0, 1, "brakki");
@@ -1411,7 +1717,7 @@ function onAttack(s: State, seat: Seat, slot: number, u: Unit) {
       );
       break;
     case 2005:
-      if (first(p, u)) essence(s, seat);
+      if (!p.personaSet && first(p, u)) essence(s, seat);
       break;
     case 2022:
       if (slot !== 1) auto(s, seat, u, 0, 1, "panther");
@@ -1477,7 +1783,7 @@ function onHit(s: State, seat: Seat, slot: number, u: Unit) {
       if (rear?.key === 31) auto(s, seat, u, 1, 0, "otherStand");
       break;
     case 36:
-      if (occupied(q).length)
+      if (!p.personaSet && occupied(q).length)
         payment(
           s,
           seat,
@@ -1592,6 +1898,38 @@ function onPlacement(s: State, seat: Seat, slot: number, u: Unit) {
     opts: Options = {},
   ) => queue(s, decision(seat, u, name, title, mode, opts));
   switch (u.key) {
+    case 37:
+      if (
+        p.personaSet &&
+        isAlly &&
+        allyTargets(p, u).length &&
+        !used(p, once(u, 1, true))
+      )
+        prompt(
+          "frankBoost",
+          "Send top card to Drop for Power +3,000",
+          "option",
+          { optional: true, token: once(u, 1, true) },
+        );
+      break;
+    case 2069:
+      if (p.personaSet && isAlly && !used(p, once(u, 1, true)))
+        prompt(
+          "dinoBoost",
+          "Retire a Rested Ally for Power +3,000",
+          "sacrifice",
+          { optional: true, token: once(u, 1, true) },
+        );
+      break;
+    case 2002:
+      if (p.personaSet && !isAlly) {
+        if (p.deck.length)
+          prompt("millChoice", "Send up to three cards to Drop", "option", {
+            optional: true,
+          });
+        else afterMill(s, seat, u);
+      }
+      break;
     case 59:
       prompt("counter", "Counter Flip 1", "counter");
       break;
@@ -1609,14 +1947,21 @@ function onPlacement(s: State, seat: Seat, slot: number, u: Unit) {
         });
       break;
     case 79:
-      if (occupied(q).some((i) => q.field[i]!.rest))
+      if (targetable(q).some((i) => q.field[i]!.rest))
         auto(s, seat, u, 1, 0, "freeze");
       break;
     case 2001:
       grant(u, 5, u, "On place");
       break;
     case 2007:
-      if (!isAlly && p.soul.length <= 1) auto(s, seat, u, 2, 0, "draw2");
+      if (p.personaSet && !isAlly && p.soul.length)
+        prompt(
+          "cocoBottom",
+          "Put up to two Soul cards on deck bottom",
+          "soulPick",
+          { optional: true, remaining: 2 },
+        );
+      else if (!isAlly && p.soul.length <= 1) auto(s, seat, u, 2, 0, "draw2");
       break;
     case 2012:
       payment(
@@ -1724,10 +2069,58 @@ export function hook(
     q = s.players[other(seat)],
     u = p.field[slot];
   switch (kind) {
+    case "seifried":
+      if (p.personaSet && c.key === 2009)
+        auto(s, seat, c, 0, 1, "refund", once(c, 2));
+      break;
+    case "emptySoul":
+      if (
+        p.personaSet &&
+        s.phase === "main" &&
+        s.active === seat &&
+        p.field[1]?.key === 2007 &&
+        !p.soul.length &&
+        first(p, p.field[1], 2)
+      ) {
+        draw(p);
+        queue(
+          s,
+          decision(
+            seat,
+            p.field[1],
+            "cocoReturn",
+            "Put one card on deck bottom",
+            "return",
+          ),
+        );
+      }
+      break;
     case "main":
       if (c.key === 28) {
         essence(s, seat);
         queue(s, decision(seat, c, "counter", "Counter Flip 1", "counter"));
+        if (p.personaSet && p.damage.length >= 4)
+          queue(
+            s,
+            decision(seat, c, "extraEssence", "Essence 1 again", "option", {
+              optional: true,
+            }),
+          );
+      } else if (p.personaSet && c.key === 2011) {
+        if (p.deck.length)
+          queue(
+            s,
+            decision(
+              seat,
+              c,
+              "millChoice",
+              "Send up to two cards to Drop",
+              "option",
+              { optional: true },
+            ),
+          );
+      } else if (p.personaSet && [36, 2005].includes(c.key)) {
+        essence(s, seat);
       } else if ([36, 2011, 2021].includes(c.key)) {
         essence(s, seat);
         grant(p.field[1]!, 5, c, "Main phase");
@@ -1747,7 +2140,11 @@ export function hook(
       if (u) onPlacement(s, seat, slot, u);
       break;
     case "drive":
-      if (p.field[1]?.key === 2009 && info(c).grade === 3 && !isOrder(c))
+      if (
+        p.field[1]?.key === 2009 &&
+        (info(c).grade === 3 || (p.personaSet && info(c).grade === 2)) &&
+        !isOrder(c)
+      )
         queue(
           s,
           decision(

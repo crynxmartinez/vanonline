@@ -115,6 +115,8 @@ export function unitLines(s: State, id: Seat, i: number): PowerLine[] {
     !s.attack.boost
   )
     add("Striken · unboosted attack", 5, battle);
+  if (id!==s.active && i===1 && s.attack?.approvedData?.imperial)
+    add("Imperial Daughter",s.attack.approvedData.imperial,battle);
   // Older saves and exercises can carry a total without individual effects.
   add("Other bonus", u.bonus - sum(u.effects ?? []), "This turn");
   if (u.key === 6 && i === 1 && s.active === id && p.hand.length >= 4)

@@ -1,11 +1,21 @@
-import {approvedHook} from "./approved";
-import { info, type Card } from "./cards";
+import { approvedHook } from "./approved";
+import { afterRescue } from "./approved-middle";
+import { retirementTarget } from "./approved-passive";
+import { skillsFor, info, type Card } from "./cards";
 import { grant, power } from "./battle";
-import { retire, canFlip, type Mode, type Effect } from "./bt01";
+import { pendingRescue, retire, canFlip, type Mode, type Effect } from "./bt01";
 import { observeStand } from "./expansions";
 import type { Player, State, Move, SkillMove, Unit } from "./game";
 
 export type ReviewOp =
+  | "filled"
+  | "rescue"
+  | "findBlade"
+  | "loadTrio"
+  | "insightOrder"
+  | "forecast"
+  | "asuraCrit"
+  | "hunt"
   | "blade"
   | "bladeMixed"
   | "bladeFlip"
@@ -38,7 +48,7 @@ const draw = (p: Player, count = 1) => {
 const used = (p: Player, c: Card) =>
   c.id +
   "/" +
-  info(c).skills.find(
+  skillsFor(c, !!p.roundTwo, !!p.approvedSet, !!p.personaSet).find(
     (a) =>
       a.timing === "AUTO" &&
       a.limit === "copy-turn" &&
@@ -76,6 +86,14 @@ export function reviewLabel(e: Effect, value: number, p: Player) {
       return value === 1
         ? "Flip 2 & Vent 4 · Retire one"
         : "Flip 4 & Vent 8 · Retire all";
+    case "insightOrder":
+      return "Keep on top - " + info(p.deck.at(-1 - value)!).name;
+    case "forecast":
+      return value
+        ? "Leave on top - first drive trigger refunds Flip 1"
+        : "Draw one - Power +3,000";
+    case "loadTrio":
+      return "To Soul - " + info(p.drop[value]).name;
     case "mochaPick":
       return "Take " + info(p.deck.at(-1 - value)!).name;
     case "matchPower":
@@ -93,11 +111,17 @@ export function reviewPlacement(
     q = s.players[1 - s.active],
     u = p.field[slot]!;
   const batch: Effect[] = [];
+  if (p.personaSet && slot === 1) {
+    if (u.key === 10 && p.hand.length && (!p.field[0] || !p.field[2]))
+      batch.push(effect(s, u, "findBlade", "discard", true));
+    if (u.key === 5 && p.drop.some((c) => trio.includes(c.key)))
+      batch.push(effect(s, u, "loadTrio", "option", true));
+  }
   if (previous?.key === 18 && p.soul.length && p.deck.length)
     batch.push(effect(s, previous, "mocha", "vent", true));
   if (
     u.key === 2 &&
-    allies.some((i) => q.field[i]) &&
+    allies.some((i) => retirementTarget(q, i)) &&
     canFlip(p, 1) &&
     (p.soul.length || canFlip(p, 2))
   )
@@ -119,9 +143,14 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
       break;
     case "insight":
       p.soul.push(p.deck.pop()!);
-      approvedHook(s,"essence",s.active,-1,p.soul.at(-1)!);
+      approvedHook(s, "essence", s.active, -1, p.soul.at(-1)!);
       s.log.push("CEO Amaterasu · Essence 1.");
-      if (p.deck.length) s.steps.unshift(effect(s, u, "insight", "peek"));
+      if (p.deck.length)
+        s.steps.unshift(
+          p.personaSet
+            ? effect(s, u, "insightOrder", "option")
+            : effect(s, u, "insight", "peek"),
+        );
       break;
     case "ignite":
       s.steps.unshift(effect(s, u, "ignite", "vent"));
@@ -144,7 +173,7 @@ export function reviewMain(s: State, m: SkillMove, u: Unit): boolean {
       p.soul.push({ key: u.key, id: u.id });
       p.drop.push(...(u.under ?? []));
       p.field[m.slot] = null;
-      approvedHook(s,"soul",s.active,m.slot,u);
+      approvedHook(s, "soul", s.active, m.slot, u);
       if (m.effect === "supply") draw(p);
       else
         s.steps.unshift({
@@ -180,6 +209,14 @@ export function reviewHit(s: State) {
     a = s.attack!,
     u = p.field[a.from]!;
   if (![4, 9, 25].includes(u.key) || !unused(p, u)) return;
+  if (p.personaSet && (u.key === 4 || u.key === 9)) {
+    if (a.from !== 1 || !canFlip(p, 1)) return;
+    if (u.key === 4 && a.to !== 1 && p.hand.length)
+      s.steps.push(effect(s, u, "overlord", "flip", true));
+    if (u.key === 9 && p.soul.length >= 3)
+      s.steps.push({ ...effect(s, u, "hunt", "flip", true), used: [a.to] });
+    return;
+  }
   if (u.key === 4 && canFlip(p, 2) && p.hand.length >= 2)
     s.steps.push(effect(s, u, "overlord", "flip", true, 2));
   if (u.key === 9 && canFlip(p, 2) && p.soul.length >= 4)
@@ -191,6 +228,15 @@ export function reviewClose(s: State) {
   const p = s.players[s.active],
     a = s.attack!,
     u = p.field[a.from];
+  if (
+    p.personaSet &&
+    u?.key === 8 &&
+    a.from === 1 &&
+    a.approvedData?.asura &&
+    unused(p, u) &&
+    allies.some((i) => p.field[i] && !p.field[i]!.rest)
+  )
+    s.steps.push(effect(s, u, "asuraCrit", "grant"));
   if (u?.key !== 17 || !unused(p, u) || !canFlip(p, 1)) return;
   const hit =
     s.battles?.at(-1)?.outcome !== "Blocked" &&
@@ -201,6 +247,17 @@ export function reviewClose(s: State) {
 export function reviewDrive(s: State) {
   const p = s.players[s.active],
     grade = info(s.check!).grade;
+  const boss = p.field[1]!;
+  if (boss.key === 6) {
+    if (boss.approvedData?.forecast) {
+      delete boss.approvedData.forecast;
+      if (info(s.check!).trigger && p.damage.some((d) => !d.up))
+        s.steps.push(effect(s, boss, "refund", "counter"));
+    }
+    return;
+  }
+  if (p.personaSet && (grade === 2 || grade === 3))
+    (s.attack!.approvedData ??= {}).asura = true;
   if (!allies.some((i) => p.field[i])) return;
   if (grade === 2) s.steps.push(effect(s, p.field[1]!, "asura", "stand"));
   if (grade === 3 && canFlip(p, 1))
@@ -221,13 +278,20 @@ export function reviewChoices(s: State, e: Effect): Move[] {
   const add = (value: number) => choices.push({ kind: "pick", value });
   switch (e.mode) {
     case "option":
-      if (e.review === "blade") {
+      if (e.review === "forecast") {
+        add(0);
+        add(1);
+      } else if (e.review === "loadTrio") {
+        p.drop.forEach((c, i) => {
+          if (trio.includes(c.key) && !e.used?.includes(c.key)) add(i);
+        });
+      } else if (e.review === "blade") {
         if (p.soul.length && canFlip(p, 1)) add(1);
         if (canFlip(p, 2)) add(2);
       } else if (e.review === "loh") {
         if (p.soul.length >= 4 && canFlip(p, 2)) add(1);
         if (p.soul.length >= 8 && canFlip(p, 4)) add(2);
-      } else if (e.review === "mochaPick") {
+      } else if (e.review === "mochaPick" || e.review === "insightOrder") {
         if (p.deck.length) add(0);
         if (p.deck.length >= 2) add(1);
       } else add(1);
@@ -235,7 +299,7 @@ export function reviewChoices(s: State, e: Effect): Move[] {
     case "flip":
       if (
         canFlip(p, e.remaining) &&
-        (e.review !== "overlord" || p.hand.length >= 2)
+        (e.review !== "overlord" || p.hand.length >= (p.personaSet ? 1 : 2))
       )
         p.damage.forEach((d, i) => {
           if (d.up) add(i);
@@ -254,6 +318,11 @@ export function reviewChoices(s: State, e: Effect): Move[] {
         });
       break;
     case "discard":
+      if (
+        e.review === "rescue" &&
+        p.usedSkills?.includes(e.source!.id + "/10.AUTO.2")
+      )
+        break;
       p.hand.forEach((_, i) => add(i));
       break;
     case "peek":
@@ -264,12 +333,21 @@ export function reviewChoices(s: State, e: Effect): Move[] {
       break;
     case "enemy":
       allies.forEach((i) => {
-        if (q.field[i]) add(i);
+        if (
+          retirementTarget(q, i) &&
+          !(e.review === "hunt" && e.used?.includes(i))
+        )
+          add(i);
       });
       break;
     case "grant":
       p.field.forEach((u, i) => {
-        if (u) add(i);
+        if (
+          u &&
+          (e.review !== "asuraCrit" || (i !== 1 && !u.rest)) &&
+          (e.review !== "filled" || (i !== 1 && !e.used?.includes(i)))
+        )
+          add(i);
       });
       break;
     case "stand":
@@ -284,7 +362,30 @@ export function reviewChoices(s: State, e: Effect): Move[] {
   return choices;
 }
 export function resolveReview(s: State, e: Effect, i?: number) {
-  if (i === undefined) return;
+  if (i === undefined) {
+    if (e.review === "rescue") {
+      const p = s.players[e.seat],
+        c = { key: 2, id: e.copy! };
+      p.drop.push(c);
+      approvedHook(s, "retire", e.seat, e.used![0], c);
+      if (e.afterRescue) afterRescue(s, e.afterRescue, true);
+      const attacker = s.players[s.active],
+        source = e.rewardedSource;
+      const unit = attacker.field.find((v) => v && v.id === source?.id);
+      if (source && unit && e.onRetire === "power")
+        grant(unit, 5, source, "Retired Ally");
+      if (
+        unit &&
+        e.onRetire === "drive" &&
+        e.pool?.every((id) => p.drop.some((x) => x.id === id))
+      )
+        unit.extraDrive = true;
+      if (e.onRetire === "drawTwo") draw(attacker, 2);
+      if (source && e.onRetire === "refund")
+        s.steps.unshift(effect(s, source, "refund", "counter"));
+    }
+    return;
+  }
   const p = s.players[e.seat],
     q = s.players[1 - e.seat],
     c = e.source!,
@@ -299,7 +400,9 @@ export function resolveReview(s: State, e: Effect, i?: number) {
   if (
     e.optional &&
     [4, 5, 9, 17, 25].includes(c.key) &&
-    e.review !== "alephVent"
+    e.review !== "alephVent" &&
+    e.review !== "loadTrio" &&
+    !(e.review === "hunt" && e.mode === "enemy")
   )
     remember(p, c);
   switch (e.mode) {
@@ -317,18 +420,49 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "discard":
       p.drop.push(...p.hand.splice(i, 1));
-      approvedHook(s,"discard",e.seat,-1,p.drop.at(-1)!,c);
+      approvedHook(s, "discard", e.seat, -1, p.drop.at(-1)!, c);
       log("Discarded one card.");
       break;
     case "peek":
-      if(p.approvedSet)approvedHook(s,"look",e.seat,-1,c);else lookBonus(p);
+      if (p.approvedSet) approvedHook(s, "look", e.seat, -1, c);
+      else lookBonus(p);
       if (i) p.deck.unshift(p.deck.pop()!);
       break;
-    case "enemy":
-      log(retire(s, q, i) + " retired.");
+    case "enemy": {
+      const target = q.field[i]!;
+      const name = retire(s, q, i);
+      const pending = pendingRescue(s, target.id);
+      if (pending) {
+        pending.rewardedSource = c;
+        if (e.review === "hunt" && e.used![0] !== 1 && i < 3)
+          pending.onRetire = "drawTwo";
+        if (c.key === 13) pending.onRetire = "power";
+        if (
+          e.review === "extraRetire" &&
+          e.remaining > 1 &&
+          allies.some((j) => retirementTarget(q, j))
+        )
+          s.steps.splice(1, 0, { ...e, remaining: 1 });
+        if (
+          e.review === "vortex" &&
+          p.damage.length === 5 &&
+          p.soul.length >= 4 &&
+          allies.some((j) => retirementTarget(q, j))
+        )
+          s.steps.splice(1, 0, effect(s, c, "extraVent", "vent", true, 4));
+        return;
+      }
+      log(name + " retired.");
       break;
+    }
     case "stand":
-      if(p.approvedSet){const r=p.field[i]!;if(r.rest){r.rest=false;approvedHook(s,"stand",e.seat,i,r)}} else observeStand(p, i);
+      if (p.approvedSet) {
+        const r = p.field[i]!;
+        if (r.rest) {
+          r.rest = false;
+          approvedHook(s, "stand", e.seat, i, r);
+        }
+      } else observeStand(p, i);
       break;
   }
   if (e.remaining > 1 && e.mode !== "enemy") {
@@ -336,6 +470,52 @@ export function resolveReview(s: State, e: Effect, i?: number) {
     return;
   }
   switch (e.review) {
+    case "filled":
+      grant(p.field[i]!, 5, c, "Full field");
+      break;
+    case "rescue":
+      if (p.approvedData?.skullVictim === e.copy)
+        delete p.approvedData?.skullVictim;
+      if (e.afterRescue) afterRescue(s, e.afterRescue, false);
+      p.hand.push({ key: 2, id: e.copy! });
+      remember(p, c);
+      log("Returned Blaster Blade to hand instead.");
+      break;
+    case "findBlade":
+      s.steps.unshift({ kind: "find", search: "gancelot" });
+      break;
+    case "loadTrio": {
+      const material = p.drop.splice(i, 1)[0];
+      p.soul.push(material);
+      const used = [...(e.used ?? []), material.key];
+      if (p.drop.some((x) => trio.includes(x.key) && !used.includes(x.key)))
+        s.steps.unshift({ ...e, used });
+      approvedHook(s, "soul", e.seat, -1, material);
+      break;
+    }
+    case "insightOrder":
+      if (p.deck.length >= 2) p.deck.unshift(...p.deck.splice(i ? -1 : -2, 1));
+      next("forecast", "option");
+      approvedHook(s, "look", e.seat, -1, c);
+      break;
+    case "forecast":
+      if (i && u) (u.approvedData ??= {}).forecast = true;
+      else {
+        draw(p);
+        if (u) grant(u, 3, c, "Insight");
+      }
+      break;
+    case "asuraCrit":
+      p.field[i]!.critical++;
+      remember(p, c);
+      break;
+    case "hunt":
+      if (e.mode === "flip") next("hunt", "vent", 3);
+      else if (e.mode === "vent") {
+        if (allies.some((j) => retirementTarget(q, j) && !e.used?.includes(j)))
+          next("hunt", "enemy", 1, true);
+      } else if (e.used![0] !== 1 && i < 3) draw(p, 2);
+      break;
     case "blade":
       next(i === 1 ? "bladeMixed" : "bladeFlip", "flip", i);
       break;
@@ -347,13 +527,20 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "nehalem": {
       const j = e.used![0];
-      if (q.field[j]) log(retire(s, q, j) + " retired.");
+      if (retirementTarget(q, j)) log(retire(s, q, j) + " retired.");
       break;
     }
     case "overlord":
-      if (e.mode === "flip") next("overlord", "discard", 2);
+      if (e.mode === "flip") next("overlord", "discard", p.personaSet ? 1 : 2);
       else if (u) {
-        if(p.approvedSet){u.rest=false;approvedHook(s,"stand",e.seat,p.field.indexOf(u),u)}else observeStand(p, p.field.indexOf(u));
+        if (p.approvedSet) {
+          u.rest = false;
+          approvedHook(s, "stand", e.seat, p.field.indexOf(u), u);
+        } else observeStand(p, p.field.indexOf(u));
+        if (p.personaSet) {
+          grant(u, 5, c, "Overlord");
+          (u.approvedData ??= {}).personaOnly = true;
+        }
         u.singleDrive = true;
         log("Stand · drive −1 this turn.");
       }
@@ -378,7 +565,7 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       }
       break;
     case "alephVent":
-      next("refund", "counter", 3);
+      next("refund", "counter", p.personaSet ? 2 : 3);
       break;
     case "asuraPower":
       if (e.mode === "flip") next("asuraPower", "stand");
@@ -392,20 +579,21 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       if (e.mode === "flip")
         next(e.review, "vent", e.review === "lohOne" ? 4 : 8);
       else if (e.review === "lohOne") {
-        if (allies.some((j) => q.field[j])) next("bladeTarget", "enemy");
+        if (allies.some((j) => retirementTarget(q, j)))
+          next("bladeTarget", "enemy");
       } else
         for (const j of allies)
           if (q.field[j]) log(retire(s, q, j) + " retired.");
       break;
     case "vortex":
       if (e.mode === "vent") {
-        if (allies.some((j) => q.field[j])) next("vortex", "enemy");
+        if (allies.some((j) => retirementTarget(q, j))) next("vortex", "enemy");
       } else {
         if (u) grant(u, 5, c, "Retired Ally");
         if (
           p.damage.length === 5 &&
           p.soul.length >= 4 &&
-          allies.some((j) => q.field[j])
+          allies.some((j) => retirementTarget(q, j))
         )
           next("extraVent", "vent", 4, true);
       }
@@ -415,7 +603,7 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "extraRetire":
       if (u) grant(u, 5, c, "Retired Ally");
-      if (e.remaining > 1 && allies.some((j) => q.field[j]))
+      if (e.remaining > 1 && allies.some((j) => retirementTarget(q, j)))
         next("extraRetire", "enemy", 1, true);
       break;
     case "draw":
@@ -429,7 +617,8 @@ export function resolveReview(s: State, e: Effect, i?: number) {
       break;
     case "mocha":
       if (p.deck.length) {
-        if(p.approvedSet)approvedHook(s,"look",e.seat,-1,c);else lookBonus(p);
+        if (p.approvedSet) approvedHook(s, "look", e.seat, -1, c);
+        else lookBonus(p);
         next("mochaPick", "option");
       }
       break;

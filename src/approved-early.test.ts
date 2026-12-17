@@ -257,11 +257,11 @@ it("Black Panther can move itself into Soul on a blocked attack", () => {
   expect(n.battles?.at(-1)?.outcome).toBe("Blocked");
 });
 
-it("offers every approved early ACT from its printed zone and resolves each with reproducible choices", () => {
+it.each([false,true])("offers every approved early ACT from its printed zone and resolves each with reproducible choices, personaSet=%s", (personaSet) => {
   for (const c of Object.values(cards).filter(
     (c) => c.key >= 28 && c.key <= 2080,
   )) {
-    const printed = c.skills.find(
+    const printed = (personaSet ? c.skills : c.prePersonaSkills).find(
       (a) => a.timing === "ACT" && "effect" in a && a.effect === "approved",
     );
     if (!printed) continue;
@@ -275,6 +275,7 @@ it("offers every approved early ACT from its printed zone and resolves each with
             : 0;
     const s = setup(slot === 1 ? c.key : c.key === 2061 ? 2031 : 21),
       [p, q] = s.players;
+    p.personaSet = q.personaSet = personaSet;
     const tag = "ACT " + c.key + " " + c.name;
     p.damage[4].up = false;
     p.field[2] = unit(60);

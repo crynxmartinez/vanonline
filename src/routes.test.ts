@@ -17,7 +17,7 @@ import { routePosition as currentPosition } from "./routes";
 // Replay the pre-workbook command sequences. Current presets run in sandbox.test.ts.
 function routePosition(...args: Parameters<typeof currentPosition>) {
   const s = currentPosition(...args);
-  for (const p of s.players) delete p.approvedSet;
+  for (const p of s.players) {delete p.approvedSet;delete p.personaSet;}
   return s;
 }
 import { builtins } from "./workshop";

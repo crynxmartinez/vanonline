@@ -101,6 +101,7 @@ export type Unit = Card & {
 export type Player = {
   roundTwo?: boolean;
   approvedSet?: boolean;
+  personaSet?: boolean;
   approvedData?:Record<string,any>;
   restore?: boolean;
   hiddenBind?: Card[];
@@ -380,7 +381,7 @@ function availableMoves(s: State, replayBonus: boolean): Move[] {
           2,
           ...(u.backAttack ? u.approvedData?.columnOnly?[from+3]:[3, 4, 5] : u.key === 23 ? [from + 3] : []),
         ])
-          if (q.field[to]) {
+          if (q.field[to] && (to===1 || !u.approvedData?.personaOnly)) {
             moves.push({ kind: "strike", from, to, boost: false });
             if (!p.field[from + 3]?.rest && support(s, from))
               moves.push({ kind: "strike", from, to, boost: true });
@@ -502,6 +503,9 @@ function main(s: State, p: Player) {
   if ((p.approvedSet ? [9,13] : [9, 13, 36, 2011, 2021]).includes(key) && p.deck.length) {
     p.soul.push(p.deck.pop()!);
     if(p.approvedSet)approvedHook(s,"essence",s.active,-1,p.soul.at(-1)!);
+    if(p.personaSet && key===9){s.log.push("Lohengrin - Essence 1.");return;}
+    if(p.personaSet && key===13 && p.damage.length===5 && p.damage.some(d=>!d.up))
+      s.steps.push({...event(s.active,13,"counter"),source:{key,id:p.field[1]!.id},review:"refund"});
     const amount=p.roundTwo && (key===9 || key===13) ? 5 : 2;
     grant(p.field[1]!, amount, p.field[1]!, "Essence 1");
     s.log.push(
@@ -577,7 +581,7 @@ function settle(s: State) {
     s.log.push("Hit · " + a.damage + " damage to check.");
     return;
   }
-  s.log.push(retire(s, q, a.to) + " retired.");
+  s.log.push(retire(s, q, a.to, true) + " retired.");
   if (u.blaze) {
     u.rest = false;
 
@@ -599,7 +603,7 @@ function collect(s: State) {
   if (s.phase === "drive") {
     if (a.driveCall !== undefined) {
       place(s, p, c, a.driveCall,"deck");
-      if(p.approvedSet && p.field[1]?.key===2009 && p.field[a.driveCall]?.id===c.id) grant(p.field[a.driveCall]!,5,p.field[1]!,"Drive call");
+      if(p.approvedSet && p.field[1]?.key===2009 && p.field[a.driveCall]?.id===c.id){grant(p.field[a.driveCall]!,5,p.field[1]!,"Drive call");if(p.personaSet)approvedHook(s,"seifried",s.active,1,p.field[1]!)}
       delete a.driveCall;
     } else p.hand.push(c);
     a.drive--;
@@ -627,7 +631,7 @@ function mulligan(s: State, id: Seat, ids: string[]) {
 }
 export function place(s: State, p: Player, c: Card, slot: number, origin="deck",normal=false) {
   if (p.field[slot])
-    s.log.push(retire(s, p, slot) + " retired on replacement.");
+    s.log.push(retire(s, p, slot,true) + " retired on replacement.");
   p.field[slot] = ready(c);
   if(p.approvedSet)p.field[slot]!.approvedData={origin,fromSoul:origin==="soul",normal};
   s.log.push(names[s.active] + " called " + info(c).name + ".");
@@ -682,7 +686,7 @@ function useSkill(s: State, p: Player, q: Player, m: SkillMove) {
     names[s.active] + " used " + info(source).name + " · " + m.effect + ".",
   );
   if(m.effect==="approved")return approvedActivate(s,m,source);
-  const rows=skillsFor(source,!!p.roundTwo,!!p.approvedSet);
+  const rows=skillsFor(source,!!p.roundTwo,!!p.approvedSet,!!p.personaSet);
   const spec = rows.find(
     (a) => a.timing === "ACT" && a.effect === (m.effect==="bladeCall"?"recruit":m.effect),
   );
@@ -819,9 +823,9 @@ function resolveStep(
       const copy = selected ?? searchCopies(p, i)[0];
       if (
         value !== undefined &&
-        (step.search === "scout" || step.search === "recruit" || step.search==="bladeCall")
+        (step.search === "scout" || step.search === "recruit" || step.search==="bladeCall" || step.search==="gancelot")
       ) {
-        s.steps.unshift({ kind: "call", key: i, copy,...(step.search==="bladeCall"?{powered:true}:{}) });
+        s.steps.unshift({ kind: "call", key: i, copy,...(step.search==="gancelot"?{gancelot:true}:{}),...(p.personaSet && (step.search==="bladeCall"||step.search==="recruit")?{alfred:true}:{}),...(step.search==="bladeCall"?{powered:true}:{}) });
         break;
       }
       if (value !== undefined) {
@@ -845,7 +849,9 @@ function resolveStep(
         p.deck.findIndex((v) => v.id === step.copy),
         1,
       )[0];
+      const filled=step.alfred && !p.field[i] && allies.every(j=>i===j||p.field[j]);
       place(s, p, c, i);
+      if(filled) s.steps.unshift({...event(s.active,1,"grant"),source:{key:1,id:p.field[1]!.id},review:"filled",used:[i]});
       if(step.powered)grant(p.field[i]!,3,p.field[1]!,"Blaster Blade call");
       s.seed = shuffle(p.deck, s.seed);
       break;
@@ -1060,6 +1066,10 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
         blocked: false,
       };
       if(p.approvedSet){
+        if(p.personaSet){
+          (u.approvedData??={}).attacked=true;
+          delete u.approvedData.personaOnly;
+        }
         approvedDeclare(s);
         if(m.from!==1)approvedHook(s,"rest",id,m.from,u);
         if(m.boost)approvedHook(s,"rest",id,m.from+3,p.field[m.from+3]!);
@@ -1162,7 +1172,7 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
       const checkWindow = windowStart(s);
       s.check = p.deck.pop()!;
       if(!p.approvedSet)drive02(s);
-      if(p.roundTwo && s.phase==="drive" && p.field[1]?.key===8)reviewDrive(s);
+      if(p.roundTwo && s.phase==="drive" && (p.field[1]?.key===8 || (p.personaSet && p.field[1]?.key===6)))reviewDrive(s);
       if(!p.approvedSet)extra.onDrive(s);
       else if(s.phase==="drive")approvedHook(s,"drive",id,1,s.check);
       if (
@@ -1279,6 +1289,8 @@ function applyMove(old: State, m: Move, replayBonus: boolean): State {
     s.active = other(s.active);
     begin(s);
   }
+  if(p.personaSet && old.players[id].soul.length && !p.soul.length && p.field[1]?.key===2007)
+    approvedHook(s,"emptySoul",id,1,p.field[1]);
   if(!p.approvedSet)soulGrowth(s, old);
   if (s.check && s.secondary && s.effectDone) collect(s);
   extra.flushExpansion(s, immediate);

@@ -61,7 +61,7 @@ function player(p: Player, side: Seat): Player {
       ? { ...mask(zone)(c, j), up: false }
       : fields(c, "key", "id", "up");
   return {
-    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet"),
+    ...fields(p, "team", "restore", "divineUsed", "orderPlayed", "roundTwo","approvedSet","personaSet"),
     hasStandTriggers: !side && p.hasStandTriggers,
     field: p.field.map((u) => u && unit(u)),
     heart: p.heart && unit(p.heart),
@@ -245,7 +245,7 @@ export function project(s: State, seat: Seat) {
         "drive",
         "damage",
       ),
-      approvedData:a.approvedData && fields(a.approvedData,"critical","blockG2","noHighGuard","noIntercept","pairGuard","handGuards","soulGuardCount"),
+      approvedData:a.approvedData && fields(a.approvedData,"critical","blockG2","noHighGuard","noIntercept","pairGuard","handGuards","soulGuardCount","imperial"),
       guards: a.guards.map(card),
       intercepts: a.intercepts?.slice(),
       blitz: a.blitz && fields(a.blitz, "id", "index"),
@@ -264,7 +264,7 @@ export function project(s: State, seat: Seat) {
   const p = state.players[0];
   if (mine && step?.kind === "effect" && step.mode === "peek" && p.deck.length)
     p.deck.at(-1)!.key = s.players[seat].deck.at(-1)!.key;
-  if (mine && step?.kind === "effect" && step.review === "mochaPick")
+  if (mine && step?.kind === "effect" && (step.review === "mochaPick" || step.review === "insightOrder"))
     for (let j = 1; j <= Math.min(2, p.deck.length); j++)
       p.deck.at(-j)!.key = s.players[seat].deck.at(-j)!.key;
   const moves=mine ? choices(s,p).map(opt=>opt.view) : [];

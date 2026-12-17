@@ -19,9 +19,9 @@ import "./sandbox.css";
 const storageKey = "vanonline.sandbox.v1";
 const hints = [
   "Try attacking with Silent Tom before or after Majesty moves both Blasters to Soul.",
-  "Hit either target with The End. Flip 2 and discard its spare copy to Stand.",
+  "Attack the Persona with The End, even through a guard. Flip 2 and discard its spare copy to Stand.",
   "Boost Stern into the Persona. Try No guard, pay Flip 2, then discard twice. Retry with a guard.",
-  "Boost Seifried. Call the second drive check into the open circle, even through a guard.",
+  "Boost Seifried. Call a grade 2 or 3 drive check into the open circle, even through a guard.",
   "Attack first with the left column. Use Rose to replace Rested Allies or fill empty circles.",
   "Hit the Persona with Riviere. Pay with the spare copy and power up three Allies.",
 ];

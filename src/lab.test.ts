@@ -59,7 +59,7 @@ describe("Deck analysis and filters", () => {
     expect(g).toEqual({});
     expect(errors).toEqual([]);
     expect(analysisView(d)).toContain("Legality errors · 0");
-    expect(analyze(builtins[1]).zones[0]["Counter Flip"]).toBe(7);
+    expect(analyze(builtins[1]).zones[0]["Counter Flip"]).toBe(10);
   });
   it("distinguishes optional named-piece warnings from legality", () => {
     const deck = structuredClone(builtins[0]);
@@ -104,7 +104,7 @@ describe("Deck analysis and filters", () => {
     expect(filterAdvanced([1, 2, 11], ["Trait:Sentinel"])).toEqual([11]);
     expect(
       filterAdvanced([2, 5002, 5003], ["Keyword:Blaster", "Effect:Search"]),
-    ).toEqual([5003]);
+    ).toEqual([5002, 5003]);
     storage();
     toggleFavorite(11);
     expect(filterAdvanced([1, 2, 11], ["Saved:Favorites"])).toEqual([11]);

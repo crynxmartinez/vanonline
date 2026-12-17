@@ -472,6 +472,7 @@ function defineCard(
     drive: grade === 3 ? 2 : 1,
     legacySkills: identify(key, skills),
     previousSkills,
+    prePersonaSkills: workbookSkills(key,false) ?? previousSkills,
     skills: workbookSkills(key) ?? previousSkills,
     sentinel,
     playable: grade === 3 || Number.isFinite(power),
@@ -491,13 +492,13 @@ export const info = (card: Pick<Card, "key">) => cards[card.key];
 export function skillUsageKey(c: Card, a:{id:string,timing:string,byName?:boolean}, shared = a.byName) {
   if (!shared) return c.id + "/" + a.id;
   const d = info(c);
-  if (c.key === 4003) return d.name + "/name.AUTO.0";
+  if (c.key === 4003 || c.key === 7017) return d.name + "/name.AUTO.0";
   return d.name + "/name." + a.timing + "." + d.skills.findIndex(x => x.id === a.id);
 }
 
-export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = true) {
+export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = true, personaSet = true) {
   const d=info(card);
-  return !reviewed && card.key<=27 ? d.legacySkills : approved || d.mechanic ? d.skills : d.previousSkills;
+  return !reviewed && card.key<=27 ? d.legacySkills : approved || d.mechanic ? (personaSet || d.mechanic ? d.skills : d.prePersonaSkills) : d.previousSkills;
 }
 // Titles are part of the catalog name even when the board shows a short label.
 export function matchesCard(card: Pick<Card, "key">, query: string) {

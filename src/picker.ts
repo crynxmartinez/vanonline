@@ -51,6 +51,7 @@ export function groups(s: State) {
   return searching ? result.sort((a, b) => a.card.key - b.card.key) : result;
 }
 const searches = {
+  gancelot: ["Blaster Blade", "Open front Ally circle"],
   bladeCall: ["Blaster Blade · +3,000","Choose Ally circle"],
   recruit: ["Grade 2 or lower unit", "Choose Ally circle"],
   scout: ["Llew or Flogal", "Choose Ally circle"],

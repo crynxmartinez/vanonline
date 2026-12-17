@@ -430,7 +430,7 @@ function tactics(s: State, anchor: number, level: number) {
   };
   const budget =
     base && copies(anchor)
-      ? anchor === 5004
+      ? anchor === 5004 && !p.personaSet
         ? 3
         : 2
       : gather || anchor === 4001 || anchor === 3006
@@ -570,13 +570,13 @@ function tactics(s: State, anchor: number, level: number) {
       if (m.from === 1 && m.to === 1) return score + 40;
     }
     if (m.from === 1 && persona.key === 5005 && copies(5005) && up >= 2)
-      return score + (m.to !== 1 && q.damage.length < 5 ? 80 : 36);
+      return score + (p.personaSet ? (m.to===1 ? 80 : 0) : m.to !== 1 && q.damage.length < 5 ? 80 : 36);
     if (
       m.from === 1 &&
       m.to === 1 &&
       persona.key === 5004 &&
       copies(5004) &&
-      up >= 3
+      up >= (p.personaSet?2:3)
     )
       return score + 45;
     if (level === 3 && m.to === 1 && q.damage.length >= 4 && m.from !== 1)

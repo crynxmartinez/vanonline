@@ -12,6 +12,17 @@ import {
   type Unit,
 } from "./game";
 
+export function protectedAlly(p: Player, slot: number) {
+  return !!p.field[slot]?.approvedData?.mandalaProtected;
+}
+export function retirementTarget(p: Player, slot: number) {
+  return (
+    !!p.field[slot] &&
+    (!p.personaSet ||
+      (!protectedAlly(p, slot) &&
+        (p.field[slot]!.key !== 6011 || p.hand.length < 4)))
+  );
+}
 const opponent = (id: Seat): Seat => (id === 0 ? 1 : 0);
 const plain = (c: Card): Card => ({ key: c.key, id: c.id });
 const alsoMandala = (u: Unit) => u.key === 5001 || !!u.approvedData?.mandala;
@@ -197,6 +208,43 @@ export function approvedDeclare(s: State) {
 export function approvedGuardStart(s: State) {
   const seat = opponent(s.active),
     p = s.players[seat];
+  const boss = p.field[1]!;
+  if (p.personaSet && s.attack!.to === 1) {
+    if (
+      boss.key === 6006 &&
+      !occupied(p).length &&
+      p.soul.length >= 2 &&
+      !p.usedSkills?.includes(boss.id + "/6006.AUTO.2")
+    )
+      s.steps.push(
+        decision(
+          seat,
+          boss,
+          "imperial",
+          "Vent for Persona defense",
+          "vent",
+          true,
+          2,
+        ),
+      );
+    if (
+      boss.key === 5001 &&
+      canFlip(p, 1) &&
+      !p.usedSkills?.includes(boss.id + "/5001.AUTO.1") &&
+      (p.hand.some((c) => c.key === 5001) ||
+        occupied(p).some((i) => alsoMandala(p.field[i]!)))
+    )
+      s.steps.push(
+        decision(
+          seat,
+          boss,
+          "mandala",
+          "Reduce attacking Power by 10,000",
+          "flip",
+          true,
+        ),
+      );
+  }
   if (p.hand.length > 1) return;
   for (const c of p.soul) {
     if (c.key !== 6025) continue;
@@ -405,7 +453,12 @@ export function choices(s: State, e: Effect): Move[] {
       break;
     case "discard":
     case "handSoul":
-      values = p.hand.map((_, i) => i);
+      values = p.hand.flatMap((c, i) =>
+        op !== "guard.mandalaDiscard" || c.key === 5001 ? [i] : [],
+      );
+      break;
+    case "material02":
+      values = occupied(p).filter((i) => alsoMandala(p.field[i]!));
       break;
     case "library":
       values = p.deck.flatMap((c, i) => (isOrder(c) ? [] : [i]));
@@ -421,7 +474,7 @@ export function choices(s: State, e: Effect): Move[] {
       values = occupied(p).filter((i) => p.field[i]!.rest);
       break;
     case "enemy":
-      values = restingTargets(q, e.key);
+      values = restingTargets(q, e.key).filter((i) => !protectedAlly(q, i));
       break;
     case "peek":
       if (p.deck.length) values = [0, 1];
@@ -430,6 +483,11 @@ export function choices(s: State, e: Effect): Move[] {
       if (p.deck.length >= 2) values = [1];
       break;
     case "option":
+      if (op === "guard.mandalaPay") {
+        if (p.hand.some((c) => c.key === 5001)) values.push(0);
+        if (occupied(p).some((i) => alsoMandala(p.field[i]!))) values.push(1);
+        break;
+      }
       if (op !== "guard.pigeon" || p.soul.some((c) => c.id === e.source?.id))
         values = [0];
       break;
@@ -442,6 +500,8 @@ export function choices(s: State, e: Effect): Move[] {
 export function label(e: Effect, value: number, _p: Player) {
   if (e.approved?.op === "guard.bottom")
     return "Bottom · " + info({ key: value }).name;
+  if (e.approved?.op === "guard.mandalaPay")
+    return value ? "Put a Mandala Lord Ally into Soul" : "Discard Mandala Lord";
   if (e.mode === "option") return e.approved?.label;
   return undefined;
 }
@@ -483,6 +543,39 @@ export function resolve(s: State, e: Effect, value?: number, copy?: string) {
     id = seat,
   ) => s.steps.unshift(decision(id, c, op, label, mode, optional));
   switch (op) {
+    case "guard.imperial":
+      if (e.remaining === 2) next("imperial", "Complete Vent", "vent");
+      else {
+        (p.usedSkills ??= []).push(c.id + "/6006.AUTO.2");
+        (s.attack!.approvedData ??= {}).imperial =
+          5 * Math.floor(occupied(q).length / 2);
+      }
+      break;
+    case "guard.mandala":
+      next("mandalaPay", "Choose Mandala Lord cost", "option");
+      break;
+    case "guard.mandalaPay":
+      if (value)
+        next("mandalaAlly", "Put Mandala Lord into Soul", "material02");
+      else next("mandalaDiscard", "Discard Mandala Lord", "discard");
+      break;
+    case "guard.mandalaAlly":
+    case "guard.mandalaDiscard":
+      if (op === "guard.mandalaAlly") {
+        const ally = p.field[value]!;
+        p.field[value] = null;
+        p.drop.push(...(ally.under ?? []));
+        for (const i of occupied(p))
+          if (shareName(ally, p.field[i]!))
+            (p.field[i]!.approvedData ??= {}).mandalaProtected = true;
+        soul(s, seat, plain(ally));
+      } else {
+        p.drop.push(...p.hand.splice(value, 1));
+        approvedHook(s, "discard", seat, -1, p.drop.at(-1)!, c);
+      }
+      (p.usedSkills ??= []).push(c.id + "/5001.AUTO.1");
+      s.attack!.attackBonus = (s.attack!.attackBonus ?? 0) - 10;
+      break;
     case "guard.saraqael":
       break;
     case "guard.pigeon": {

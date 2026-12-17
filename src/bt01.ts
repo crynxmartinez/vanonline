@@ -43,6 +43,10 @@ export type Mode = keyof typeof labels;
 export type Effect = {
   approved?: {op:string; label:string; [key:string]:any};
   review?: ReviewOp;
+  // Only one replacement can resolve before the original skill continues.
+  afterRescue?: Effect;
+  onRetire?: "power" | "drive" | "refund" | "drawTwo";
+  rewardedSource?: Card;
   announced?: boolean;
   identity?: {
     card: Card;
@@ -200,9 +204,19 @@ export function onHit(s: State) {
     else s.steps.push(...options);
   }
 }
-export function retire(s: State, p: Player, slot: number) {
+export function pendingRescue(s:State, id:string){
+  return s.steps.find((e): e is Effect=> e.kind==="effect" && e.review==="rescue" && e.copy===id);
+}
+export function retire(s: State, p: Player, slot: number, combatOrReplace = false) {
   const c = p.field[slot]!;
   p.field[slot] = null;
+  const boss=p.field[1], seat=s.players[0]===p?0:1;
+  if(!combatOrReplace && p.personaSet && c.key===2 && seat!==s.active && boss?.key===10 && p.hand.length &&
+    !p.approvedData?.retireSource && !p.usedSkills?.includes(boss.id+"/10.AUTO.2")){
+    p.drop.push(...(c.under??[]));
+    s.steps.unshift({...event(seat,10,"discard",1,true),source:{key:10,id:boss.id},review:"rescue",copy:c.id,used:[slot]});
+    return info(c).name;
+  }
   p.drop.push({ key: c.key, id: c.id }, ...(c.under ?? []));
   if(p.approvedSet){
     approvedHook(s,"retire",s.players[0]===p?0:1,slot,c,p.approvedData?.retireSource);

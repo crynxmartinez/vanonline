@@ -1,11 +1,13 @@
 import { type Effect, effectMoves, effectTitle, placed } from "./bt01";
+import { retirementTarget } from "./approved-passive";
 import { reviewPlacement } from "./review-effects";
 import { placement02 } from "./bt02";
 import { isOrder } from "./cards";
-import { cards, info, type Card, type Activation } from "./cards";
+import { skillsFor, cards, info, type Card, type Activation } from "./cards";
 import type { State, Move, Player, SkillMove } from "./game";
 
 export type Search =
+  | "gancelot"
   | "bladeCall"
   | "recruit"
   | "search"
@@ -25,7 +27,7 @@ export type Step =
   | RideTrigger
   | { kind: "legion"; remaining: number }
   | { kind: "find"; search: Search; origin?: Card }
-  | { kind: "call"; key: number; copy: string; powered?: boolean }
+  | { kind: "call"; key: number; copy: string; powered?: boolean; gancelot?:boolean; alfred?:boolean }
   | { kind: "soul"; remaining: number; effect: "vortex" | "sweep" }
   | { kind: "vortex"; remaining: number }
   | { kind: "material"; keys: number[]; search: Search; origin?: Card };
@@ -59,7 +61,7 @@ export function skills(p: Player, moves: Move[], q?: Player) {
           });
     });
   p.hand.forEach((c, i) => {
-    if (c.key === 10)
+    if (!p.personaSet && c.key === 10)
       moves.push({
         kind: "skill",
         effect: "exchange",
@@ -72,7 +74,7 @@ export function skills(p: Player, moves: Move[], q?: Player) {
     if (!u || (p.approvedSet && u.key>27 && !info(u).mechanic)) return;
     function add(effect: Activation, cost = 0, target = -1) {
       const rows =
-        !p.roundTwo && u!.key <= 27 ? info(u!).legacySkills : p.approvedSet || info(u!).mechanic ? info(u!).skills : info(u!).previousSkills;
+        skillsFor(u!,!!p.roundTwo,!!p.approvedSet,!!p.personaSet);
       const skill = rows.find(
         (a) =>
           a.timing === "ACT" &&
@@ -103,7 +105,7 @@ export function skills(p: Player, moves: Move[], q?: Player) {
           if (p.soul.length) add("ignite");
           return;
         case 5:
-          add("fury", 3);
+          add("fury", p.personaSet ? 2 : 3);
           return;
         case 6:
           if (p.deck.length) add("insight");
@@ -112,7 +114,7 @@ export function skills(p: Player, moves: Move[], q?: Player) {
           add("focus", 2);
           return;
         case 13:
-          if (p.soul.length >= 2 && (!q || allies.some((i) => q.field[i])))
+          if (p.soul.length >= 2 && (!q || allies.some((i) => retirementTarget(q,i))))
             add("vortex", 2);
           return;
         case 14:
@@ -195,6 +197,7 @@ function eligible(search: Search, key: number) {
       return key === 12 || key === 46;
     case "search":
       return c.grade <= 1 && c.nation === "Dragon Empire";
+    case "gancelot":
     case "exchange":
     case "bladeCall":
     case "bladeRide":
@@ -242,7 +245,7 @@ export function pendingMoves(s: State, step: Step): Move[] {
       ];
     }
     case "call":
-      return allies.map(pick);
+      return (step.gancelot ? [0,2].filter(i=>!p.field[i]) : allies).map(pick);
     case "material":
       return allies.filter((i) => p.field[i]?.key === step.keys[0]).map(pick);
     case "vortex":

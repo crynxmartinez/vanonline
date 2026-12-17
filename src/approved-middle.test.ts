@@ -9,7 +9,7 @@ import {
   start,
   type State,
 } from "./game";
-import { info } from "./cards";
+import { skillsFor } from "./cards";
 import { routePosition } from "./routes";
 import { compareBattle, offense } from "./battle";
 import { approvedHook } from "./approved";
@@ -23,6 +23,7 @@ function setup(key: number) {
   s.phase = "main";
   for (const [i, p] of s.players.entries()) {
     p.approvedSet = p.roundTwo = true;
+    p.personaSet = false;
     p.field = [null, unit(i === 0 ? key : 22, `v${i}`), null, null, null, null];
     p.hand = [card(22, "h" + i), card(23, "j" + i)];
     p.deck = Array.from({ length: 16 }, (_, j) => card(23, `d${i}-${j}`));
@@ -245,7 +246,10 @@ describe("BT04 approved abilities", () => {
   });
   it("Stern and boosted Dancing Wolf only pay on hit, bonus from Blaukluger stacks with Stand", () => {
     const s = routePosition(2);
-    for (const p of s.players) p.approvedSet = true;
+    for (const p of s.players) {
+      p.approvedSet = true;
+      p.personaSet = false;
+    }
     const battle = strike(s, 1, true);
     expect(compareBattle(battle).attack).toBe(19);
     const blocked = check(
@@ -332,7 +336,7 @@ describe("BT04 approved abilities", () => {
       ...Array.from({ length: 82 }, (_, j) => 4001 + j),
     ]) {
       for (const zone of ["Hand", "Persona", "Ally"]) {
-        const entries = info(card(key)).skills.filter(
+        const entries = skillsFor(card(key), true, true, false).filter(
           (skill) =>
             skill.timing === "ACT" &&
             (skill.zone === zone ||

@@ -41,7 +41,7 @@ export type Training = {
 };
 export function position(t: Training) {
   const s=initialLesson(t);
-  for(const p of s.players)p.roundTwo=p.approvedSet=true;
+  for(const p of s.players)p.personaSet = p.roundTwo = p.approvedSet = true;
   return s;
 }
 function initialLesson(t: Training){

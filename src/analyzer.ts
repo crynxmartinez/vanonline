@@ -36,7 +36,7 @@ export type Settings = {
 };
 export const routes = [
   { boss: 5002, cost: "Move both Blaster Allies to Soul on attack.", flips: 0 },
-  { boss: 5005, cost: "Flip 2 and discard another The End on hit.", flips: 2 },
+  { boss: 5005, cost: "Flip 2 and discard another The End after attacking a Persona, even if guarded.", flips: 2 },
   {
     boss: 4008,
     cost: "Boost with Dancing Wolf. Flip 2 and discard two on a Persona hit.",
@@ -44,7 +44,7 @@ export const routes = [
   },
   {
     boss: 2009,
-    cost: "Leave a circle open. The call needs a grade 3 drive check.",
+    cost: "Leave a circle open. The call needs a grade 2 or 3 drive check.",
     flips: 0,
   },
   {
@@ -327,10 +327,10 @@ export function readiness(s: State, settings: Settings): string {
       // without drawing checks or assuming the defender survives damage.
       if (boss === 7002) {
         const unit = p.field[1]!;
-        if (p.usedSkills?.includes(skillUsageKey(unit, info(unit).skills[1]))) return "Already used this turn";
+        if (p.usedSkills?.includes(skillUsageKey(unit, info(unit).skills[p.personaSet?2:1]))) return "Already used this turn";
         return "hit";
       }
-      approvedHook(branch,"hit",0,1,branch.players[0].field[1]!);
+      approvedHook(branch,p.personaSet && boss===5005 ? "close" : "hit",0,1,branch.players[0].field[1]!);
     } else {
       onResult(branch, true);
       flushExpansion(branch);
@@ -364,7 +364,7 @@ export function readiness(s: State, settings: Settings): string {
     if (!pick) return unknown;
     branch = apply(branch, pick);
   }
-  return boss === 5002 ? "attack" : "hit";
+  return boss === 5002 || (p.personaSet && boss===5005) ? "attack" : "hit";
 }
 
 type Outcome = {
@@ -394,7 +394,7 @@ function absent(p: Player, pieces: Piece[]) {
 
 export function trial(deck: Deck, settings: Settings, seed: number): Outcome {
   let s = start(deck.team, seed, settings.first, [deck, builtins[0]]);
-  for(const p of s.players) p.approvedSet = p.roundTwo = true;
+  for(const p of s.players) p.personaSet = p.roundTwo = p.approvedSet = true;
   s.redrawSeat = 0;
   s = apply(s, nextDecision(s, settings)!);
   const opening = s.players[0].hand.map((c) => c.key);

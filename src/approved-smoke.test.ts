@@ -24,14 +24,14 @@ function settle(s: State) {
   }
   throw Error("Pending sequence did not settle");
 }
-for (const group of [0, 2, 3, 4, 5, 6, 7]) {
+for(const personaSet of [false,true]) for (const group of [0, 2, 3, 4, 5, 6, 7]) {
   it(
-    "settles sample placement and attack sequences with two projections for set " +
+    (personaSet ? "G3 " : "Historical ") + "settles sample placement and attack sequences with two projections for set " +
       group,
     () => {
       const errors: string[] = [];
       for (const c of Object.values(cards).filter(
-        (x) => Math.floor(x.key / 1000) === group,
+        (x) => (!personaSet || x.grade===3) && Math.floor(x.key / 1000) === group,
       )) {
         for (const slot of [0, 1]) {
           try {
@@ -40,6 +40,7 @@ for (const group of [0, 2, 3, 4, 5, 6, 7]) {
             s.turn = 7;
             for (const [id, p] of s.players.entries()) {
               p.approvedSet = p.roundTwo = true;
+              if(personaSet)p.personaSet=true;
               p.field = [42, 1, 41, 42, 42, 42].map((key, i) =>
                 ready({ key, id: "field" + id + i }),
               );

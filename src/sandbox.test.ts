@@ -165,8 +165,8 @@ it.each([0, 1, 2, 3, 4, 5])(
       expect(game.state.battles?.at(-1)?.outcome).toBe(
         guard ? "Blocked" : "Hit",
       );
-      if (!guard && [1, 2, 4, 5].includes(index)) {
-        if (index === 5) {
+      if (index===1 || (!guard && [2,4,5].includes(index))) {
+        if (index === 5 || (index===1 && !guard)) {
           game.play({kind:"reveal"});
           game.play({kind:"collect"});
         }
@@ -181,6 +181,7 @@ it.each([0, 1, 2, 3, 4, 5])(
         }
         if (index === 5) for (const slot of [0, 2, 3]) game.play(pick(slot));
       }
+      if(index===1)expect(game.state.players[0].field[1]?.rest).toBe(false);
       const replayed = Sandbox.load(game.save());
       expect(replayed.state).toEqual(game.state);
       expect(replayed.rows).toEqual(game.rows);
