@@ -1,5 +1,5 @@
 import { skillList } from "./skill-ui";
-import { setOf, cards, teams, packs, rules, number } from "./cards";
+import { cards, teams, packs, rules, number } from "./cards";
 import {
   type Deck,
   builtins,
@@ -27,7 +27,7 @@ import {
   removal,
   updateLists,
 } from "./deck-tools";
-import { portrait, sample, artwork, escapeText as esc, face } from "./visuals";
+import { portrait, sample, artwork, escapeText as esc, face, unitIdentity } from "./visuals";
 import type { Data } from "./records";
 import {
   advancedControls,
@@ -354,7 +354,7 @@ export class Studio {
       ) +
       `<div class="editorNav">${button("switch:cards", "Cards", this.tab === "cards" ? "current" : "")}${button("switch:list", "My list", this.tab === "list" ? "current" : "")}<span>${esc(d.nation)}</span></div>
  <main class="workArea ${this.tab}">
- <section><div class="workBar">${search(this.filters.search, "Name, skill or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
+ <section><div class="workBar">${search(this.filters.search, "Name, race, skill or ID")}${button("filters", "Filters" + (activeFilters ? " · " + activeFilters : ""))}${button("reset", "Reset", "flat")}</div>
  <div class="album" data-scroll="pool">${results.map((k) => this.cardControls(d, k, true, issues)).join("") || `<div class="noResults">${g && !availableG ? "No eligible G units in this pool." : "No matches. " + button("reset", "Clear filters")}</div>`}</div></section>
  <section><div class="workBar">${browse("Main", "Main " + t.main + "/50")}${browse("Ride", "Ride " + d.ride.filter(Boolean).length + "/4")}${browse("G", "G " + d.g.length + "/16")}${!ride && !this.out ? button("swapMenu", "Swap", "flat", !sorted(d, this.slot).length) : ""}</div>
  <div class="album ${ride ? "rideSlots" : ""}" data-scroll="list">${
@@ -393,17 +393,17 @@ export class Studio {
     const field = (key: keyof typeof f, label: string, opts: string[]) =>
       "<label>" +
       label +
-      select(key, label, key === "sort" ? opts : ["All", ...opts], f[key]) +
+      select(key, label, ["All", ...opts], f[key]) +
       "</label>";
     return `<p>${esc(d.nation)} · ${this.slot}</p><div class="filterFields">${field(
       "clan",
       "Clans",
       pool.map((c) => c.clan),
-    )}${field("set", "Sets", [...new Set(pool.map((c) => setOf(c.key)))])}${field("era", "Eras", [...rules.eras])}${this.slot.startsWith("Ride") ? "" : field("grade", "Grades", ["0", "1", "2", "3", "4"])}${this.slot === "G" ? "" : field("type", "Types", ["Trigger", "Order", "Unit"])}${field(
+    )}${field("race", "Races", pool.map((c) => c.race).sort())}${this.slot.startsWith("Ride") ? "" : field("grade", "Grades", ["0", "1", "2", "3", "4"])}${this.slot === "G" ? "" : field("type", "Types", ["Trigger", "Order", "Unit"])}${field(
       "trigger",
       "Triggers",
       pool.map((c) => c.trigger ?? "None"),
-    )}${field("sort", "Sort", ["ID", "Name", "Grade"])}<label>In this deck<input type="checkbox" id="inDeck" ${this.inDeck ? "checked" : ""}></label></div>${advancedControls(this.advanced)}${button("reset", "Reset")}${button("apply", "Show cards", "cta")}`;
+    )}<label>In this deck<input type="checkbox" id="inDeck" ${this.inDeck ? "checked" : ""}></label></div>${advancedControls(this.advanced)}${button("reset", "Reset")}${button("apply", "Show cards", "cta")}`;
   }
   private popup() {
     const d = this.current!,
@@ -621,7 +621,7 @@ export class Studio {
         const why = this.editing
           ? propose(d, this.slot, c.key, this.out).reason
           : "";
-        return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · ${esc(c.clan)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>
+        return `<div class="studioDetail">${face(c.key, "deckDetail")}<div><small>${code(c.key)} · Grade ${c.grade}</small><h3>${esc(c.name)}</h3>${unitIdentity(c)}
  <p>${number(c.power)} power${c.grade === 3 && !c.guard ? "" : " · " + number(c.guard) + " shield"}${c.trigger ? " · " + c.trigger : ""}</p>
  ${skillList(c.skills)}
  <p>${g ? "G" : "Main + Ride"} · ${used}/4 by name · ${Math.max(0, rules.limit - used)} remaining${!g && rideCopies ? " · " + (used - rideCopies) + " Main + " + rideCopies + " Ride" : ""}</p>${why ? "<small>" + esc(why) + "</small>" : ""}</div></div>

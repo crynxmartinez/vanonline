@@ -55,6 +55,7 @@ import {
   portrait,
   sample,
   escapeText as esc,
+  unitIdentity,
 } from "./visuals";
 import "./skyline.css";
 import "./studio.css";
@@ -415,8 +416,7 @@ function library() {
   return view(
     "Card library",
     ids.length + " results · " + rules.version,
-    `<div class="summary filters"><input aria-label="Search cards" id="search" type="search" placeholder="Name, skill or ID" value="${esc(filters.search)}">
- ${select("Set", "set", ["All", "BT01", "BT02", "BT03", "BT04", "BT05", "EB01", "EB02"], filters.set)}
+    `<div class="summary filters"><input aria-label="Search cards" title="Search by name, race, clan, nation, skill or ID" id="search" type="search" placeholder="Name, race, skill or ID" value="${esc(filters.search)}">
  ${select("Nation", "nation", unique(libraryCards.map((c) => nation(c.clan)).sort()), filters.nation)}
  ${select(
    "Clan",
@@ -431,11 +431,10 @@ function library() {
    ),
    filters.clan,
  )}
- ${select("Era", "era", unique(libraryCards.map((c) => c.era)), filters.era)}
+ ${select("Race", "race", unique(libraryCards.map((c) => c.race).sort()), filters.race)}
  ${select("Grade", "grade", ["All", "0", "1", "2", "3", "4"], filters.grade)}
  ${select("Type", "type", ["All", "Unit", "Trigger", "Order", "G unit"], filters.type)}
  ${select("Trigger", "trigger", unique(libraryCards.map((c) => c.trigger || "None")), filters.trigger)}
- ${select("Sort", "sort", ["ID", "Name", "Grade"], filters.sort)}
  ${advancedControls(advanced)}${btn("reset", "Clear filters")}</div>
  <div class="library rack">${ids.map((k) => btn("card:" + k, portrait(sample(k), 0, "", "library") + `<small>${code(k)}${!info({ key: k }).playable ? " · Preview" : info({ key: k }).practice ? " · Adapted" : ""}</small>`, "cardKey")).join("") || "<p>No matches. " + btn("reset", "Clear filters") + "</p>"}</div>`,
     "Cards",
@@ -456,7 +455,7 @@ function details() {
   if (fullArt)
     return `<div class="fullArtView">
     <div>${btn("closeArt", "‹ Back", "flat")}<small>${code(cursor)} · ${idx + 1} / ${ids.length}</small><h2>${esc(c.name)}</h2>
-    <small>${esc(c.clan)} · ${esc(c.nation)}</small></div>
+    ${unitIdentity(c)}</div>
     ${artwork("card-" + cursor, face(cursor))}
     <div>${btn("prev", "‹ Previous", "flat", idx <= 0)}${btn("next", "Next ›", "flat", idx >= ids.length - 1)}</div>
   </div>`;
@@ -466,7 +465,7 @@ function details() {
     idx + 1 + " / " + ids.length,
     `<div class="detailArt">${btn("prev", "‹", "flat", idx <= 0)}${face(cursor)}${btn("next", "›", "flat", idx >= ids.length - 1)}</div>
  <div class="summary details">
- <div class="ruleMeta"><small>${rules.version} · ${code(cursor)} · G${c.grade} · ${typeOf(cursor)}${c.trigger ? ` · ${triggerIcon(c.trigger)}${c.trigger}` : ""}</small>${badge(c.practice ? "Legacy adaptation" : c.era + " · Starter")}</div><h2>${esc(c.name)}</h2><small>${c.clan} / ${nation(c.clan)}</small>
+ <div class="ruleMeta"><small>${rules.version} · ${code(cursor)} · G${c.grade} · ${typeOf(cursor)}${c.trigger ? ` · ${triggerIcon(c.trigger)}${c.trigger}` : ""}</small>${badge(c.practice ? "Legacy adaptation" : c.era + " · Starter")}</div><h2>${esc(c.name)}</h2>${unitIdentity(c)}
  <h3>${number(c.power)} Power &nbsp; ${c.grade === 3 && !c.guard ? "" : `${number(c.guard)} Shield &nbsp; `}${["", "Single drive", "Twin drive", "Triple drive"][c.drive]}</h3>
  ${skillList(c.skills)}${favoriteButton(cursor)}${relatedCards(cursor, true)}
  ${btn("fullArt", "View full art", c.playable ? "" : "cta")}

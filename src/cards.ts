@@ -1,4 +1,5 @@
 import { expansionData } from "./expansion-data";
+import { cardRaces } from "./card-races";
 import { expansionRules, sentinels } from "./expansion-skills";
 import { bt02Rules } from "./bt02-skills";
 import { workbookSkills } from "./approved-catalog";
@@ -451,6 +452,9 @@ function defineCard(
   return {
     key,
     name,
+    race: cardRaces[key],
+    // Legacy Prem also counts Archbird (a High Beast) for Dinosaur skills.
+    dinosaur: cardRaces[key] === "Dinodragon" || key === 3017,
     clan,
     nation: nation(clan),
     grade,
@@ -509,6 +513,7 @@ export function skillsFor(card: Pick<Card,"key">, reviewed: boolean, approved = 
 const normalized = (text: string) => text
       .toLowerCase()
       .replace(/[’']/g, "")
+      .replace(/\s*\/\s*/g, "/")
       .replace(/[,\s“”"\[\]]+/g, " ")
       .trim();
 const cardSearch = new Map<number,string[]>();
@@ -518,7 +523,8 @@ export function matchesCard(card: Pick<Card, "key">, query: string) {
   let fields=cardSearch.get(card.key);
   if (!fields) {
     const c=info(card);
-    fields=[c.name+" "+serial(card.key), ...c.skills.map(a=>a.text)].map(normalized);
+    fields=[c.name+" "+serial(card.key), [c.race, c.clan, c.nation].join("/"),
+      ...(c.dinosaur ? ["Dinosaur"] : []), ...c.skills.map(a=>a.text)].map(normalized);
     cardSearch.set(card.key,fields);
   }
   return fields.some(field=>field.includes(term));

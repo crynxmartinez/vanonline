@@ -159,7 +159,7 @@ function eligible(c: Card, seq: Sequence) {
     case 5072:
       return c.key === 5005;
     case 6004:
-      return [3027, 3028, 3044, 5008, 6013].includes(c.key);
+      return info(c).race === "Chimera";
     case 6005:
       return named(c, "Machining");
     case 7015:

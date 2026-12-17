@@ -16,6 +16,15 @@
   gap: 0.62cqw;
   padding: 0.15cqw 1cqw 0.6cqw 2cqw;
 }
+small.unitIdentity {
+  display: block;
+  font-size: max(12px, 1.5cqw);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.unitIdentity > span {
+  color: #ffdc80;
+}
 .ruleMeta {
   display: flex;
   justify-content: space-between;

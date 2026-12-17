@@ -80,6 +80,7 @@ export const baseFilters = {
   trigger: "All",
   nation: "All",
   clan: "All",
+  race: "All",
   sort: "ID",
 };
 export const allCards = Object.values(cards);
@@ -142,6 +143,7 @@ export function findCards(f: typeof baseFilters, pool = allCards) {
         match(f.grade, String(c.grade)) &&
         match(f.nation, nation(c.clan)) &&
         match(f.clan, c.clan) &&
+        match(f.race, c.race) &&
         match(f.type, typeOf(c.key)) &&
         match(f.trigger, c.trigger || "None"),
     )

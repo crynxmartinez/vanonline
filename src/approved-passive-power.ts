@@ -28,7 +28,7 @@ const count = (p: Player, key: number) =>
   occupied(p).filter((j) => p.field[j]!.key === key).length;
 const raizers = (p: Player) => p.soul.filter((c) => named(c, "Raizer")).length;
 export const chimera = (u: Card | null) =>
-  !!u && [3027, 3028, 3044, 5008, 6013].includes(u.key);
+  !!u && info(u)?.race === "Chimera";
 export const handChimera = (u: Unit) =>
   chimera(u) && u.approvedData?.origin === "hand";
 export function approvedCritical(p: Player, i: number) {

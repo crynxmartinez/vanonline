@@ -43,6 +43,10 @@ export const escapeText = (s: unknown) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+export function unitIdentity({ race, clan, nation, dinosaur }: ReturnType<typeof info>) {
+  const tag = dinosaur ? " · Counts as Dinosaur" : "";
+  return `<small class="unitIdentity"><span>${escapeText(race)}</span> / ${escapeText(clan)} / ${escapeText(nation)}${tag}</small>`;
+}
 const assets = import.meta.glob<string>("./art/*.{webp,png,svg}", {
   eager: true,
   import: "default",

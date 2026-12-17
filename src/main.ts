@@ -50,7 +50,6 @@ import { previewBattle, boostRestriction } from "./battle";
 import { approvedLabel } from "./approved";
 import { reviewLabel } from "./review-effects";
 import { availability, forecast } from "./inspection";
-import { nation as cardNation } from "./legacy";
 import { prepareMovement } from "./card-motion";
 import { prepareSkillCues } from "./skill-motion";
 import { info, number, serial, rules, skillsFor, type Card } from "./cards";
@@ -93,6 +92,7 @@ import {
   portrait,
   face,
   escapeText as esc,
+  unitIdentity,
 } from "./visuals";
 import {
   type Run,
@@ -157,7 +157,7 @@ const detail = (c: Card, guarding?: string) => {
     ? shieldBadge(guarding) + " shield"
     : `${number(d.power)} power` +
       (d.grade === 3 && !d.guard ? "" : ` · ${number(d.guard)} shield`);
-  return `<div class="inspect">${tile(c, guarding ? "guard" : "full")}<div><small>${serial(c.key)} · ${d.clan} · G${d.grade}</small><h3>${d.name}</h3>${d.playable ? `<p>${stats}</p><small>${rules.version} · ${d.era}${d.practice ? " · Local adaptation" : ""}</small>${skillList(d.skills)}${remaining(c)}${relatedCards(c.key)}` : `<p>${d.trigger || "Unit"} · Index only</p>`}</div></div>`;
+  return `<div class="inspect">${tile(c, guarding ? "guard" : "full")}<div><small>${serial(c.key)} · G${d.grade}</small><h3>${d.name}</h3>${unitIdentity(d)}${d.playable ? `<p>${stats}</p><small>${rules.version} · ${d.era}${d.practice ? " · Local adaptation" : ""}</small>${skillList(d.skills)}${remaining(c)}${relatedCards(c.key)}` : `<p>${d.trigger || "Unit"} · Index only</p>`}</div></div>`;
 };
 const icon = (id: string) =>
   `<i class="icon" style="mask-image:url('./${id}.svg')"></i>`;
@@ -1976,14 +1976,14 @@ function dialog(s: State) {
   );
   if (options) return matchMenu();
   if (preview) {
-    const c = preview, d = info(c);
+    const c = preview;
     const side = s.players[0].field.some(u => u?.id === c.id) ? 0 : 1;
     const slot = s.players[side].field.findIndex(u => u?.id === c.id);
     const extra = skillsFor(c,!!s.players[0].roundTwo,!!s.players[0].approvedSet,!!s.players[0].personaSet,!!s.players[0].supportSet,!!s.players[0].chainSet).filter(a=>!("offNationOnly" in a && a.offNationOnly)).map((a,i) =>
       "<p><b>" + (i+1) + " · " + a.timing + "</b> " + esc(availability(s,c,a)) +
       " · " + esc(a.duration) + "</p>").join("");
     return '<div class="shade inspectShade"><section role="dialog" aria-modal="true" aria-label="Card details" class="dialog readCard">' +
-      '<header>' + backButton() + esc(cardNation(d.clan)) + (slot >= 0 ? " · Critical " + unitCritical(s, side, slot) : "") + '</header>' +
+      '<header>' + backButton() + "Card details" + (slot >= 0 ? " · Critical " + unitCritical(s, side, slot) : "") + '</header>' +
       detail(c,zone==="Guardians" ? shieldInPlay(s,c) : undefined) +
       '<div class="conditions">' + extra + '</div>' + unitDetail(s,c) +
       (s.attack ? "<p>" + esc(forecast(s)) + "</p>" : "") + '</section></div>';

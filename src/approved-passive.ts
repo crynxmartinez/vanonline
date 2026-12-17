@@ -33,13 +33,8 @@ const sameName = (p: Player) =>
   p.field.some(
     (u, i) => u && p.field.some((v, j) => v && j > i && shareName(u, v)),
   );
-// Tachikaze also contains human warriors and non-dinosaur beasts.
-const dinosaurs = new Set([
-  33, 34, 66, 67, 2034, 2035, 2069, 2070, 3004, 3017, 3033, 3034, 3059, 3060,
-  3061,
-]);
 export function dinosaur(c: Card) {
-  return dinosaurs.has(c.key);
+  return !!info(c)?.dinosaur;
 }
 
 export function approvedIntercept(s: State, slot: number) {
