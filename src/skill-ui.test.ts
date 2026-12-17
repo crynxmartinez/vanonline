@@ -3,6 +3,27 @@ import { cards } from "./cards";
 import { keywordGuide, skillList, skillText } from "./skill-ui";
 
 describe("Legacy Prem skill presentation", () => {
+  it("keeps Voidmaster's hand comparison above three separate outcomes", () => {
+    const html = skillList(cards[35].skills);
+    expect(html).toContain('hand.<ul class="ruleChoices"><li>If your opponent has more');
+    expect(html).toContain("</li><li>If you have more");
+    expect(html).toContain("</li><li>If tied, draw a card");
+    expect(html).toContain('data-rule="Counter Flip"');
+    expect(html).toContain('<span class="ruleValue">Critical +1</span>');
+    expect(html).not.toContain("•");
+  });
+  it("renders every printed bullet once and leaves ordinary abilities inline", () => {
+    for (const card of Object.values(cards)) {
+      for (const skill of card.skills) {
+        const html = skillList([skill]);
+        const bullets = skill.text.split("•").length - 1;
+        expect(html.match(/<li>/g) ?? [], skill.id).toHaveLength(bullets);
+        expect(html.includes('<ul class="ruleChoices">'), skill.id).toBe(bullets > 0);
+      }
+    }
+    const skill = { ...cards[35].skills[0], text: "Choose. • Flip 1 • <script>" };
+    expect(skillList([skill])).toContain("<li>&lt;script&gt;</li>");
+  });
   it("uses all six expanded badges with separate values and local symbols", () => {
     const list = Object.values(cards)
       .map((c) => skillList(c.skills))

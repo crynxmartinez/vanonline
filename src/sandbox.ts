@@ -12,6 +12,7 @@ import { recommendations } from "./recommendations";
 import { actor, legal, type Seat } from "./game";
 import { cards, info } from "./cards";
 import { escapeText as esc, tile } from "./visuals";
+import { skillBody } from "./skill-ui";
 import { board, choices, button, option, editor } from "./sandbox-view";
 import { importList } from "./lab-lists";
 import "./sandbox.css";
@@ -141,7 +142,7 @@ export function mountSandbox(
           c.skills
             .map(
               (skill) =>
-                "<p>" + esc(skill.timing + " · " + skill.text) + "</p>",
+                '<div class="sb-skill">' + esc(skill.timing) + " · " + skillBody(skill.text) + "</div>",
             )
             .join("") +
           "</div>" +

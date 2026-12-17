@@ -52,6 +52,15 @@ export function skillText(text: string, explain = false) {
   );
 }
 
+// Keep prompts and logs inline. Card details give each printed outcome a row.
+export function skillBody(text: string, explain = false) {
+  const [intro, ...choices] = text.split(/\s*•\s*/);
+  const lead = skillText(intro, explain);
+  if (!choices.length) return lead;
+  const items = choices.map((choice) => `<li>${skillText(choice, explain)}</li>`);
+  return `${lead}<ul class="ruleChoices">${items.join("")}</ul>`;
+}
+
 const timing = (label: string) =>
   `<span class="ruleTiming t-${label}">${label}</span>`;
 export function skillList(skills: readonly Skill[]) {
@@ -71,7 +80,7 @@ export function skillList(skills: readonly Skill[]) {
           a.limit === "copy-turn"
             ? '<span class="ruleValue">1/Turn'+("byName" in a && a.byName?" by name":"")+'</span>'
             : "";
-        return `<div class="vanSkill"><div class="ruleHeader">${timing(a.timing)} ${esc(zone)} ${limit}</div>${skillText(text, true)}${granted ? `<div class="granted">${timing("AUTO")} ${skillText(granted, true)}</div>` : ""}<div class="ruleHelp" role="status" hidden></div></div>`;
+        return `<div class="vanSkill"><div class="ruleHeader">${timing(a.timing)} ${esc(zone)} ${limit}</div>${skillBody(text, true)}${granted ? `<div class="granted">${timing("AUTO")} ${skillBody(granted, true)}</div>` : ""}<div class="ruleHelp" role="status" hidden></div></div>`;
       })
       .join("") || "<p>No special ability.</p>"
   );

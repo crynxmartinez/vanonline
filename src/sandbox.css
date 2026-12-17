@@ -11,6 +11,10 @@
   --panel: #0b1c38;
   color: #f1f9ff;
 }
+.sb-skill {
+  margin-block: 0.65em;
+  line-height: 1.35;
+}
 .sb header,
 .sb-tools,
 .sb-controls,
