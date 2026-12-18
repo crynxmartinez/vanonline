@@ -967,10 +967,10 @@
   color: var(--ice);
 }
 .arena:has(.transport) .handStrip {
-  bottom: 3.8cqw;
+  bottom: 4.1cqw;
 }
 .arena:has(.transport) .profile.side0 {
-  bottom: 3.8cqw;
+  bottom: 4.1cqw;
 }
 .arena:has(.transport) .opening {
   position: absolute;
@@ -1049,21 +1049,16 @@
   font-size: 1.63cqw;
 }
 .arena:has(.transport) > .handCard {
-  transform: translateY(-3.15cqw) scale(0.75);
+  transform-origin: center bottom;
+  transform: translateY(-4.04cqw) scale(.55);
   pointer-events: auto;
 }
 .arena:has(.transport) > .handCard:not(.pick):is(:hover, :focus-visible) {
   top: calc(100% - 3.15cqw);
   transform: scale(0.85);
 }
-.arena:has(.transport) > .handCard > span:last-child {
-  inset: 7% 0 0;
-  padding-top: 1.2cqw;
-  font-size: 1.56cqw;
-  background: linear-gradient(transparent, #04091a 14%);
-}
 .arena:has(.transport) .profile.side0 {
-  transform: translateY(-2.8cqw) scale(0.85);
+  transform: scale(0.85);
   transform-origin: left bottom;
 }
 .arena:has(.transport) .caption {

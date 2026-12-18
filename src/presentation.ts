@@ -8,7 +8,7 @@ import {
   travelRate,
   type Presentation,
 } from "./cinema";
-import { compareBattle, support, unitLines } from "./battle";
+import { compareBattle, support, unitCritical, unitLines } from "./battle";
 import { restrained } from "./expansion-power";
 import "./cinema.css";
 import { anchor, fly } from "./card-motion";
@@ -59,7 +59,7 @@ function guardian(arena: HTMLElement, g: GuardFace, i: number, n: number) {
   const el = tag(arena, "guardFace");
   el.style.left = 77.7 + "%";
   if (n > 1) {
-    el.style.top = 43.5 + (i - (n - 1) / 2) * Math.min(11, 46 / (n - 1)) + "%";
+    el.style.top = 41.1 + (i - (n - 1) / 2) * Math.min(11, 46 / (n - 1)) + "%";
     el.style.zIndex = String(73 + n - i);
   }
   face(el, g.key);
@@ -372,7 +372,7 @@ export function mountGuards(arena: HTMLElement, s: State) {
       i,
       faces.length,
     );
-    node.style.left = checking ? "24%" : "20.8%";
+    node.style.left = "23.65%";
     if (checking && !s.check && !s.steps.length)
       formGuard(node, other(s.active), a.to, i, faces.length);
     if (s.phase === "guard" && !a.pendingPass) {
@@ -390,7 +390,7 @@ export function preparePresentation(
   events: PublicEvent[],
   speed: number,
   reduced: boolean,
-  tile: (c: Card, view?: "field") => string,
+  tile: typeof import("./visuals").tile,
   mode: Presentation = "Standard",
 ) {
   reduced ||= mode === "Reduced Motion";
@@ -695,13 +695,13 @@ export function preparePresentation(
     circle.classList.add("spotlit");
     circle.replaceChildren();
     const physical = tag(circle, card.rest ? "physical rest" : "physical");
-    physical.innerHTML = tile(card, "field");
-    tag(circle, "unitName", short(card));
-    const total = document.createElement("strong");
-    total.textContent = number(power(after, seat, slot));
+    physical.innerHTML = tile(card, "field", {
+      power: power(after, seat, slot),
+      critical: unitCritical(after, seat, slot),
+    });
     const role = document.createElement("em");
     role.textContent = slot === 1 ? "P" : "A";
-    circle.append(total, role);
+    circle.append(role);
     if (!reduced) {
       circle.animate([
         {boxShadow:"0 0 0 0 #abffff"},
@@ -1023,7 +1023,7 @@ export function preparePresentation(
             [{ filter: "brightness(1.6)" }, { filter: "brightness(1)" }],
             ms,
           );
-          const value = node?.querySelector("strong");
+          const value = node?.querySelector(".framePower");
           if (value) {
             const t0 = performance.now();
             const roll = (t: number) => {
@@ -1471,7 +1471,7 @@ export function preparePresentation(
         const affected = unit(x.seat,x.from);
         affected?.classList.add("spotlit");
         if (x.expire) {
-          const value = affected?.querySelector("strong");
+          const value = affected?.querySelector(".framePower");
           const id = before.players[x.seat].field[x.from]?.id;
           const slot = after.players[x.seat].field.findIndex(c=>c?.id===id);
           if (value && slot >= 0) {

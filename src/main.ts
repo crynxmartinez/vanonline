@@ -86,6 +86,7 @@ import {
   cueSound,silenceScene,
 } from "./hub";
 import "./improvements.css";
+import "./celestial.css";
 import {
   crest,
   sample,
@@ -1166,7 +1167,7 @@ function custom(key: string, s: State) {
 function badge(s: State, id: Seat) {
   const p = s.players[id];
   const art = id ? (online ? rivalArt : opponents[(run ?? playback)?.level ?? 1].art) : ((run ?? playback)?.profile.art ?? data.profile.art);
-  return `<div class="profile side${id}"><div class="portrait">${crest(art, id && !online ? undefined : "card-" + art)}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status">${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}${online ? `<small data-clock="${id}">LIVE</small>` : `<small>${id ? "AI" : "OFFLINE"}</small>`}</div></div>`;
+  return `<div class="profile side${id}"><div class="portrait">${crest(art, id && !online ? undefined : "card-" + art)}</div><div><strong>${names[id]}</strong><small>${icon("hand")} ${p.hand.length} &nbsp; ${icon("layers")} ${p.deck.length}</small></div><div class="status"><span>${actor(s) === id ? (automaticCheck(s) ? "CHECKING" : id ? names[1] + " TO ACT" : "YOUR MOVE") : "WAITING"}</span>${online ? `<small data-clock="${id}">LIVE</small>` : `<small>${id ? "AI" : "OFFLINE"}</small>`}</div></div>`;
 }
 function zoneButtons(s: State) {
   const p = s.players[0];
@@ -1185,7 +1186,7 @@ function zoneButtons(s: State) {
           `<strong>${name}</strong><em>${count}</em>` +
           icon(i < 3 ? "chevron-right" : "chevron-left"),
         "edge " + (i < 3 ? "left" : "right") + (zone === name ? " open" : ""),
-        pos(i < 3 ? 10 : 2002, i < 3 ? 173 + 184 * i : 246 + 216 * (i - 3)) +
+        pos(i < 3 ? 28 : 1980, i < 3 ? 179 + 158 * i : 230 + 190 * (i - 3)) +
           ";--tone:" +
           color,
         name,
@@ -1233,7 +1234,7 @@ function resources(s: State, id: Seat, moves: Move[]) {
     return `<span class="damageItem ${!d ? "empty" : d.up ? "" : "back"}">${d?.up ? tile(d) : ""}</span>`;
   }).join("");
   const summary = `<strong>DMG &nbsp;${n}/6 &nbsp; <span>↑ ${p.damage.filter((c) => c.up).length}</span></strong>`;
-  const position = pos(290, id ? 6 : 445);
+  const position = pos(292, id ? 12 : 428);
   return (
     (heal || paying || effectPay
       ? `<div class="damage side0" style="${position}">${summary + dmg}</div>`
@@ -1252,7 +1253,7 @@ function resources(s: State, id: Seat, moves: Move[]) {
           "zone:" + z,
           `<div class="stack ${j ? (drop ? "" : "empty") : "back"}">${j && drop ? tile(drop) : ""}<em>${j ? p.drop.length : p.deck.length}</em></div>${z}`,
           "pile side" + id,
-          pos(1740, id ? 270 - j * 158 : 502 + j * 158),
+          pos(1688, id ? 255 - j * 160 : 435 + j * 165),
           names[id] + " " + z,
           id,
         );
@@ -1354,11 +1355,11 @@ function formation(
               : i === 1 && p.mate && !p.heart
                 ? "LEGION"
                 : "");
-      const bonus = u && !intercept ? power(s,id,i) - info(u).power : 0;
+      const livePower = u ? power(s, id, i) : 0;
       const area = action(
         `unit:${id}:${i}`,
         (u
-          ? `<span class="physical ${u.rest ? "rest" : ""}">${tile(u, "field")}</span><span class="unitName">${short(u)}</span><strong class="${bonus>0?"raisedPower":bonus<0?"lowerPower":""}">${intercept ? shieldBadge(intercept) : number(power(s, id, i))}</strong>${active ? "<small>" + active + "</small>" : ""}<em>${i === 1 ? "P" : "A"}</em>`
+          ? `<span class="physical ${u.rest ? "rest" : ""}">${intercept ? tile(u, "guard") : tile(u, "field", { power: livePower, critical })}</span>${intercept ? "<strong>" + shieldBadge(intercept) + "</strong>" : ""}${active ? "<small>" + active + "</small>" : ""}<em>${i === 1 ? "P" : "A"}</em>`
           : i === 1
             ? "P"
             : "A") +
@@ -1369,20 +1370,20 @@ function formation(
             : ""),
         `unit side${id} ${i === 1 ? "lead" : ""} ${pick || focused ? "pick" : ""} ${target ? "target" : ""} ${combat} ${candidate ? "candidate" : ""}`,
         pos(x, y),
-        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label}${critical >= 2 ? " Critical " + critical : ""} ${combat} ${focused ? "Selected " : ""}${hint}${intercept ? " " + intercept + " shield" : ""}`,
+        `${names[id]} ${role} ${i >= 3 ? "back" : "front"} ${(i % 3) + 1} ${label}${u && !intercept ? " " + number(livePower) + " Power" : ""}${critical >= 2 ? " Critical " + critical : ""} ${combat} ${focused ? "Selected " : ""}${hint}${intercept ? " " + intercept + " shield" : ""}`,
       );
       return (
         area +
         (u && (unitLines(s, id, i).length > 1 || critical >= 2 || u.frozen || restrained(p, i))
           ? action("buff:" + id + ":" + i, u.frozen || restrained(p, i) ? "⛓" : "Σ",
-              "buffInfo", pos(x - 94, y + 42), "Inspect " + info(u).name + " modifiers")
+              "buffInfo", pos(x - 111, y + 44), "Inspect " + info(u).name + " modifiers")
           : "") +
         (i === 1
           ? action(
               "zone:Soul",
               icon("layers-2") + p.soul.length,
               "soul side" + id,
-              pos(x + 68, y + 15),
+              pos(x + 67, y + 30),
               names[id] + " Soul",
               id,
             )
@@ -1398,7 +1399,7 @@ function discardHand(hand: Card[], draft: DiscardDraft | StrideDraft) {
         draft instanceof StrideDraft
           ? draft.selected.has(c.id)
           : draft.selected === c.id;
-      return `<button data-action="hand:${c.id}" class="handCard ${pick ? "chosen" : ""}" aria-pressed="${pick}" aria-label="${info(c).name} in hand" ${draft.accepts(c.id) ? "" : "disabled"}>${tile(c)}<span>${short(c)}</span></button>`;
+      return `<button data-action="hand:${c.id}" class="handCard ${pick ? "chosen" : ""}" aria-pressed="${pick}" aria-label="${info(c).name} in hand" ${draft.accepts(c.id) ? "" : "disabled"}>${tile(c)}</button>`;
     })
     .join("")}</div>`;
 }
@@ -1410,7 +1411,7 @@ function hand(s: State, moves: Move[]) {
     const draft = phantom;
     return '<div class="handStrip discardHand">' + h.map((c,i) =>
       draft.eligible("copy",i)
-        ? action("hand:" + c.id, tile(c) + "<span>" + short(c) + "</span>",
+        ? action("hand:" + c.id, tile(c),
           "handCard" + (draft.resources.includes(c.id) ? " pick" : ""))
         : '<button disabled class="handCard">' + tile(c) + "</button>").join("") + "</div>";
   }
@@ -1427,7 +1428,7 @@ function hand(s: State, moves: Move[]) {
           moves.some((m) => m.kind === "pick" && m.value === i)
             ? action(
                 "pick:" + i,
-                tile(c) + "<span>" + short(c) + "</span>",
+                tile(c),
                 "handCard",
                 "",
                 esc(info(c).name),
@@ -1442,7 +1443,7 @@ function hand(s: State, moves: Move[]) {
       .map((c) => {
         const value = handGuardLabel(c, moves);
         const description = value ? value + " shield" : "Cannot guard";
-        return `<button class="handCard" data-action="hand:${c.id}" aria-label="${info(c).name} in hand · ${description}" ${value ? "" : "disabled"}>${tile(c, "guard")}${shieldBadge(value ?? "—")}<span>${short(c)}</span></button>`;
+        return `<button class="handCard" data-action="hand:${c.id}" aria-label="${info(c).name} in hand · ${description}" ${value ? "" : "disabled"}>${tile(c, "guard")}${shieldBadge(value ?? "—")}</button>`;
       })
       .join("")}</div>`;
   }
@@ -1450,22 +1451,22 @@ function hand(s: State, moves: Move[]) {
   if (h.length > 7) {
     const cards = h.map((c) => action(
       "hand:" + c.id,
-      tile(c) + "<span>" + short(c) + "</span>",
+      tile(c),
       "handCard" + (selected === "hand:" + c.id ? " pick" : ""),
       "",
       info(c).name + " in hand",
     ));
     return '<div class="handStrip wideHand" role="group" aria-label="Hand · scroll for more cards">' + cards.join("") + "</div>";
   }
-  const gap = Math.min(162, 676 / Math.max(h.length - 1, 1));
+  const gap = Math.min(162, 830 / Math.max(h.length - 1, 1));
   return h
     .map((c, i) => {
       const a = i - (h.length - 1) / 2;
       return action(
         "hand:" + c.id,
-        tile(c) + `<span>${short(c)}</span>`,
+        tile(c),
         "handCard " + (selected === "hand:" + c.id ? "pick" : ""),
-        `left:${(990 + a * gap) / 21.6}%;--fan-top:${86.6 + Math.abs(a) * 0.2}%;--fan-angle:${a * 2}deg`,
+        `left:${(976 + a * gap) / 21.6}%;--fan-top:${80.75 + Math.abs(a) * 0.14}%;--fan-angle:${a * 1.12}deg`,
         info(c).name + " in hand",
       );
     })
@@ -2504,7 +2505,7 @@ function drawBoard(
           ) {
             root
               .querySelector(
-                '[data-action="unit:' + side + ":" + i + '"] strong',
+                '[data-action="unit:' + side + ":" + i + '"] .framePower',
               )
               ?.animate(
                 [
@@ -2591,14 +2592,14 @@ function drawBoard(
       ? coach(s)
       : "";
   if (s.phase === "opening" || s.phase === "redraw") {
-    root.innerHTML = `<div class="arena openingBoard">${branch && !options ? action("options", "Practice · Retry ↗", "practiceOpen") : ""}${zone === "Fight log" && !options ? panel(s) : overlay || (playback ? "<div class='opening'>" + s.players[0].hand.map((card) => tile(card)).join("") + "</div>" : "")}${aux}</div>`;
+    root.innerHTML = `<div class="arena celestial openingBoard">${branch && !options ? action("options", "Practice · Retry ↗", "practiceOpen") : ""}${zone === "Fight log" && !options ? panel(s) : overlay || (playback ? "<div class='opening'>" + s.players[0].hand.map((card) => tile(card)).join("") + "</div>" : "")}${aux}</div>`;
     resume();
     return;
   }
-  root.innerHTML = `<div class="arena">
+  root.innerHTML = `<div class="arena celestial">
  ${!playback && !zone && !options && !overlay ? gear() : ""}
- ${!inReplayVideo && !zone && !options && !overlay ? action("inspectMode",inspectMode?"Cancel":"Inspect","readMode"+(inspectMode?" armed":""),"","Inspect a card · I") : ""}
- ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn">${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}<strong>${phase}</strong></div>
+ ${!inReplayVideo && !zone && !options && !overlay ? action("inspectMode",inspectMode ? "Cancel" : "Inspect","readMode"+(inspectMode?" armed":""),"","Inspect a card · I") : ""}
+ ${branch && !overlay && !zone ? action("options", "Practice · Retry ↗", "practiceBtn") : ""}<div class="turn"><span>${s.exercise !== undefined ? "LAB · " : ""}${s.active ? names[1] + "’S" : "YOUR"} TURN &nbsp; ${s.turn}</span><strong>${phase}</strong></div>
  <div class="middle">${read}</div>
  ${[0, 1].map((i) => badge(s, i as Seat) + resources(s, i as Seat, moves) + formation(s, i as Seat, moves, focus)).join("")}
  <footer></footer>${hand(s, moves)}${reveal}${playback ? "" : controls(s, moves)}

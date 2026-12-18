@@ -127,16 +127,10 @@
   min-width: max(68px, 7cqw);
   height: max(44px, 5.4cqw);
 }
-.arena .wideHand .handCard > span:last-child {
-  font-size: max(10px, 1.1cqw);
-}
 .arena .wideHand .handCard:is(.pick, :focus-visible, :hover) {
   border-color: var(--ice);
   outline: 2px solid var(--ice);
   outline-offset: -2px;
-}
-.arena .wideHand .handCard.pick > span:last-child {
-  background: #004d66;
 }
 .dragHint {
   position: fixed;

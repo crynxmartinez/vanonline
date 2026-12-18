@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 900" preserveAspectRatio="none">
+<defs>
+<linearGradient id="rimGold" x2=".14" y2="1">
+<stop stop-color="#76361c"/>
+<stop offset=".25" stop-color="#ffd478"/>
+<stop offset=".42" stop-color="#fff9ce"/>
+<stop offset=".6" stop-color="#d69133"/>
+<stop offset=".76" stop-color="#753608"/>
+<stop offset=".9" stop-color="#ffdb89"/>
+<stop offset="1" stop-color="#905f2c"/>
+</linearGradient>
+<g id="vine" fill="url(#rimGold)" stroke="#ffe9b2" stroke-width=".38">
+<path d="M0 0 H105 Q47 2 31 9 Q6 15 0 72Z M2 5 L4 23 Q9 11 27 5Z" fill-rule="evenodd"/>
+<path d="M9 43C15 7 33 16 47 7 C36 23 25 13 9 43Z M17 25 Q43 12 59 16 Q33 15 17 25Z M34 15Q55 3 87 6 Q47 8 34 15Z"/>
+<path d="M10 10L21 7 7 21Z"/>
+</g>
+<g id="pier" fill="url(#rimGold)" stroke="#ffd884" stroke-width=".35">
+<path d="M0 0 H57 Q11 3 0 38 Q0 4 -25 0Z M3 4L3 16L16 4Z" fill-rule="evenodd"/>
+<path d="M-4 39 Q5 18 28 12Q9 20 -11 53ZM8 24Q23 12 39 13Q24 14 8 24Z"/>
+</g>
+<g id="sides" fill="url(#rimGold)">
+<path d="M0 0L-22 4 -25 12 -29 4 -54 0 -29 -3 -25 -9 -22 -3Z"/>
+<path d="M-2 0 Q-36 17 -77 5Q-45 17 -19 1 M-5 0 Q-25 -13 -57 -8 Q-23 -10 -15 0Z"/>
+</g>
+</defs>
+<use href="#vine" transform="scale(.62)"/>
+<use href="#pier" transform="translate(254 0)skewX(-15)"/>
+<use href="#vine" transform="translate(1 123)scale(.7 -.7)"/>
+<use href="#pier" transform="translate(209 122)scale(-.8 -.8) skewX(-20)"/>
+<use href="#pier" transform="translate(1414 0)scale(-1 1) skewX(-15)"/>
+<use href="#pier" transform="translate(1452 77)scale(.8 -.8) skewX(-20)"/>
+<use href="#sides" transform="translate(1654 370)scale(-1 1)"/>
+<use href="#sides" transform="translate(252 370)scale(1 1)"/>
+<use href="#pier" transform="translate(413 785)scale(-1 1)skewX(-28)"/>
+<use href="#pier" transform="translate(413 900)scale(-1 -1)skewX(-28)"/>
+<use href="#vine" transform="translate(1920 900)scale(-1 -1)"/>
+<use href="#vine" transform="translate(1920 785)scale(-.65 .65)"/>
+</svg>

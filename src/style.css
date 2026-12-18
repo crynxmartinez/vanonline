@@ -577,21 +577,11 @@ footer {
   position: absolute;
   inset: 100% 0 -0.6cqw;
 }
-.arena > .handCard:not(.pick):is(:hover, :focus-visible) > span:last-child {
-  visibility: hidden;
-}
 .arena > .handCard:not(.pick):is(:hover, :focus-visible) .geo {
   transform: translateY(-18%) scale(0.86);
 }
 .arena > .handCard:not(.pick):is(:hover, :focus-visible) .sigil:after {
   top: auto;
-}
-.handCard > span:last-child {
-  position: absolute;
-  inset: 22% 0 0;
-  background: linear-gradient(transparent, #04091a 29%);
-  padding-top: 1.18cqw;
-  font: italic 800 1.32cqw Bar;
 }
 .controls {
   right: 1%;
@@ -849,9 +839,6 @@ aside p {
 }
 .damageItem {
   flex-shrink: 0;
-}
-.handCard > span:last-child {
-  line-height: 1;
 }
 @media (orientation: portrait) {
   body:after {

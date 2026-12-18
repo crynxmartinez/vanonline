@@ -86,6 +86,7 @@ const shape = (key: number, lazy: boolean) => {
 export function tile(
   c: Card,
   view: "full" | "field" | "guard" | "deck" | "deckDetail" | "library" = "full",
+  live?: { power: number; critical: number },
 ) {
   const d = info(c);
   const label = short(c);
@@ -96,12 +97,14 @@ export function tile(
   const heading = title
     ? `<span class="frameTitle" style="font-size:${Math.min(9.4, 193 / title.length)}cqw">${escapeText(title)}</span> `
     : "";
-  const showStats = view !== "field" && view !== "guard";
+  const showStats = view !== "guard";
+  const current = live?.power ?? d.power;
+  const change = current > d.power ? " raisedPower" : current < d.power ? " lowerPower" : "";
   const frame = frameForClan(d.clan, d.grade, d.trigger);
-  const power = Number.isFinite(d.power) ? number(d.power) : "—";
+  const power = Number.isFinite(current) ? number(current) : "—";
   const stats =
     (showStats ? `, ${power} power` : "") +
-    (view !== "field" && d.grade !== 3 ? `, ${number(d.guard)} shield` : "");
+    (d.grade !== 3 ? `, ${number(d.guard)} shield` : "");
   const shield =
     d.grade === 3
       ? ""
@@ -112,11 +115,11 @@ export function tile(
     ${frame ? `<img class="unitFrame" src="${frame}" alt="" draggable="false">` : ""}
     <span class="frameGrade">${d.grade}</span>${trigger}
     ${shield}
-    ${view === "field" ? "" : `<span class="frameName" style="font-size:${Math.min(11.6, 174 / label.length)}cqw">${heading}${escapeText(label)}</span>`}
+    <span class="frameName" style="font-size:${Math.min(11.6, 174 / label.length)}cqw">${heading}${escapeText(label)}</span>
     ${
       showStats
-        ? `<span class="framePower">${power}</span>
-    <span class="frameCrit">1</span>`
+        ? `<span class="framePower${change}">${power}</span>
+    <span class="frameCrit">${live?.critical ?? 1}</span>`
         : ""
     }
   </span>`;
@@ -126,6 +129,7 @@ export function portrait(
   copies = 0,
   status = "",
   view: "full" | "deck" | "library" = "full",
+  live?: { power: number; critical: number },
 ) {
   return `<span class="cardPortrait"><span class="cardImage">${tile(c, view)}${copies > 1 ? `<strong class="copyCount">×${copies}</strong>` : ""}</span>${status ? `<span class="artStatus">${escapeText(status)}</span>` : ""}</span>`;
 }

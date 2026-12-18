@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 54">
+<defs>
+<linearGradient id="a">
+<stop stop-color="#b78444" stop-opacity="0"/>
+<stop offset=".6" stop-color="#a56f39"/>
+<stop offset=".96" stop-color="#fff6cf"/>
+</linearGradient>
+<g id="half">
+<path fill="url(#a)" d="M0 27 L300 24 L380 26 Q462 29 525 12 L520 18 L437 27 L520 37 L525 43 Q462 26 380 28 L300 30Z"/>
+<path fill="#fde0a0" d="M260 27l20 -5 20 5 -20 5Z M478 27l12 -4 12 4 -12 4Z"/>
+</g>
+</defs>
+<use href="#half"/>
+<use href="#half" transform="translate(1100)scale(-1 1)"/>
+</svg>

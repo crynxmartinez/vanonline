@@ -11,7 +11,7 @@ import {
 import { escapeText as esc, tile, short } from "./visuals";
 import { info, type Card } from "./cards";
 import { stepTitle } from "./abilities";
-import { compareBattle, interceptShield } from "./battle";
+import { compareBattle, interceptShield, unitCritical } from "./battle";
 import { piles, type Setup } from "./sandbox-model";
 import type { Deck } from "./workshop";
 import { importList } from "./lab-lists";
@@ -85,10 +85,8 @@ function field(s: State, side: Seat) {
             ? '<span class="physical ' +
               (u.rest ? "rest" : "") +
               '">' +
-              tile(u, "field") +
-              "</span><strong>" +
-              power(s, side, i) +
-              "K</strong>"
+              tile(u, "field", { power: power(s, side, i), critical: unitCritical(s, side, i) }) +
+              "</span>"
             : "A") +
           (role ? "<small>" + role + "</small>" : "") +
           "</button>"

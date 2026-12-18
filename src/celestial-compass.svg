@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" fill="none" stroke="#daaa5c">
+<circle r="32"/>
+<circle r="27"/>
+<circle r="24" stroke-dasharray="1 3"/>
+<g transform="rotate(0)scale(1)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(45)scale(0.67)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(90)scale(1)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(135)scale(0.67)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(180)scale(1)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(225)scale(0.67)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(270)scale(1)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<g transform="rotate(315)scale(0.67)">
+<path d="M0 -48L8 -8L0 0Z" fill="#e4b968"/>
+<path d="M0 -48L-8 -8L0 0Z" fill="#513921"/>
+</g>
+<circle r="6" fill="#101c38"/>
+<circle r="3" fill="#ffd58a"/>
+</svg>

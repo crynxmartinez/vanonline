@@ -1,0 +1,268 @@
+/* Celestial battlefield. The detached animation layer shares the board
+   coordinates and card treatment, but never paints a second playmat. */
+.celestial {
+  --gilt: linear-gradient(125deg,#68350c,#fff8bc 8%,#d59228 17%,#ffedb1 26%,#805025 40%,#e3a750 51%,#fffdce 57%,#a37137 63%,#fff0a1 80%,#895221 94%,#e8ba66);
+}
+.celestial:not(.liveScene) {
+  background: #050d20 url("./celestial-playmat.png") center / 100% 100% no-repeat;
+}
+.celestial:not(.liveScene,.openingBoard):not(:has(.transport))::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: url("./celestial-trim.svg") center / 100% 100% no-repeat;
+}
+.celestial .middle {
+  top: 41.1%;
+  background: linear-gradient(90deg,transparent,#dbb16485 17%,#fff3cf,#dbb16485 83%,transparent);
+}
+.celestial .middle:not(:has(.battleScore))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  height: 2.85cqw;
+  transform: translateY(-50%);
+  background: url("./celestial-rail.svg") center / contain no-repeat;
+  pointer-events: none;
+}
+.celestial .middle > span {
+  width: 3.55cqw;
+  color: #ffe7ad;
+  border-color: #f8d47f;
+  background: radial-gradient(#2d2140,#110d1f);
+  box-shadow: 0 0 1cqw #fcb35355;
+}
+.celestial > .unit {
+  width: 7.75%;
+  --rim: #71dfff8a;
+  font-size: 2.35cqw;
+}
+.celestial > .unit.side1 { --rim: #ff8c778a; }
+.celestial > .unit.lead { width: 8.3%; --rim: #ffc668cc; }
+.celestial > .unit:where(:not(.target,.pick,.candidate,.attacking,.targeted,.defender,.striker,.boosting,.charged,.contact,.spotlit)) {
+  color: var(--rim);
+  border: .26cqw double var(--rim);
+  background: #060c1a84;
+  box-shadow: 0 0 .6cqw color-mix(in srgb,var(--rim) 36%,transparent), inset 0 0 .7cqw #010618;
+  text-shadow: 0 .12cqw .24cqw black;
+}
+.celestial > .unit .physical { width: 74%; left: 13%; top: -1.8%; }
+.celestial > .unit > em {
+  z-index: 1;
+  top: 5%;
+  left: -11%;
+  width: 2cqw;
+  background: var(--gilt);
+  color: #190c08;
+  border: .09cqw solid #fff0b5;
+  box-shadow: 0 .1cqw .35cqw #000;
+  font: italic 800 1.3cqw Bar;
+  text-shadow: none;
+}
+.celestial > .unit:not(.lead) > em {
+  background: linear-gradient(#482b15,#100d14);
+  color: #ffde84;
+  border-color: #ffd86c;
+  border-radius: 25%;
+  width: 1.8cqw;
+}
+.celestial > .soul {
+  width: 3.65%;
+  height: 4.25%;
+  border-radius: .28cqw;
+  font-size: 1.14cqw;
+}
+.celestial .soul i { margin-right: .26cqw; }
+.celestial .unit .battleTag { top: 10%; right: 114%; }
+.celestial .damage { height: 39%; gap: .26cqw; }
+.celestial .damage strong {
+  width: 86%;
+  transform: skew(-10deg);
+  background: color-mix(in srgb, var(--k) 12%, #080b18);
+}
+.celestial .damageItem { width: 49%; min-height: 0; flex-shrink: 1; }
+.celestial .empty { background: #05051188; border: .1cqw dashed #a2aec067; }
+.celestial .stack { width: 57%; box-shadow: -.14cqw .12cqw #13294a, -.2cqw .16cqw #ffd282; }
+.celestial .stack.empty { box-shadow: none; }
+.celestial .pile { font: italic 800 1.15cqw Bar; text-shadow: 0 .15cqw .18cqw black; }
+.celestial .pile .back {
+  background: url("./celestial-compass.svg") center / contain no-repeat, radial-gradient(#213957,#050c23);
+  border: .21cqw double #edc069;
+  border-radius: .32cqw;
+}
+.celestial .pile .back::after { content: none; }
+.celestial .edge {
+  width: 7%;
+  height: 13.25%;
+  border: .13cqw solid transparent;
+  background: linear-gradient(142deg,color-mix(in srgb,var(--tone) 22%,#101123),#080d1a 80%) padding-box,
+    linear-gradient(128deg,#fff,var(--tone) 12%,#543e2a 29%,#403343 71%,var(--tone)) border-box;
+  border-radius: .75cqw;
+  filter: drop-shadow(0 .3cqw .24cqw #02020c);
+}
+.celestial .edge:is(.open,:focus-visible,:hover) { filter: brightness(1.4); border-color: var(--tone); }
+.celestial .edge .icon:first-child { font-size: 2.26cqw; }
+.celestial .edge .icon:last-child { display: none; }
+.celestial .edge strong { margin-top: .35cqw; font: italic 800 1.33cqw Bar; text-shadow: 0 .12cqw .16cqw black; }
+.celestial .edge em {
+  left: auto;
+  right: -10%;
+  top: -9%;
+  width: 1.95cqw;
+  background: #050b1a;
+  border: .11cqw solid currentColor;
+  color: var(--tone);
+  font-size: 1.22cqw;
+}
+.celestial .edge.right em { left: -10%; right: auto; }
+.celestial .turn {
+  width: 13.45%;
+  height: 13.65%;
+  padding: .69cqw 0 0 1.32cqw;
+  color: #fce8bd;
+  font-style: italic;
+  clip-path: polygon(0 0,100% 0,100% 14%,83% 100%,0 100%);
+  border: 0;
+  background: var(--gilt);
+}
+.celestial .turn::before, .celestial .profile::before, .celestial .advance::before {
+  content: "";
+  position: absolute;
+  inset: .12cqw;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(126deg,#202233,#081020 72%,#143355);
+}
+.celestial .turn strong { font-size: 1.91cqw; margin-top: .4cqw; color: #e2f5ff; text-shadow: 0 .16cqw .15cqw #010617; }
+.celestial footer { inset: 87.2% 0 0; background: linear-gradient(#0c1222,#050918); border-color: #e3b76e; }
+.celestial .profile {
+  border: 0;
+  background: var(--gilt);
+  clip-path: none;
+  color: #fff2dc;
+  font-size: 1.17cqw;
+}
+.celestial .profile.side0 {
+  height: 12.8%;
+  width: 23.95%;
+  padding: 0 1.7cqw 0 0;
+  clip-path: polygon(0 0,88% 0,100% 50%,88% 100%,0 100%);
+}
+.celestial .profile.side1 {
+  width: 26.4%;
+  height: 8.7%;
+  padding: 0 6.6cqw 0 2cqw;
+  background: transparent;
+}
+.celestial .profile.side1::before {
+  clip-path: polygon(0 0,100% 0,100% 100%,5% 100%);
+  background: linear-gradient(120deg,#100d1c,#491424);
+  border-block: .14cqw solid #c68e51;
+}
+.celestial .profile.side1 > div:nth-child(2) { display: flex; align-items: center; gap: .8cqw; }
+.celestial .status span, .celestial .turn span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.celestial .turn span { width: 89%; }
+.celestial .status { flex-shrink: 0; }
+.celestial .profile > div:nth-child(2) { min-width: 0; }
+.celestial .profile strong {
+  display: block;
+  font: italic 800 1.76cqw Bar;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.celestial .profile small { white-space: nowrap; }
+.celestial .status { font-size: 1.06cqw; max-width: 8cqw; overflow-wrap: anywhere; }
+.celestial .status small { font-size: 1.25cqw; }
+.celestial .portrait {
+  flex: none;
+  border: .29cqw double #ffdf89;
+  background: #0c1124;
+  box-shadow: 0 0 .8cqw #ffb64e70;
+}
+.celestial .side1 .portrait { position: absolute; right: .25cqw; top: .08cqw; height: 157%; }
+.celestial .matchGear, .celestial .readMode, .celestial .logButton {
+  background: linear-gradient(135deg,#29334a,#090d1c 72%) padding-box, linear-gradient(132deg,#ebf4ff,#524d4e 50%,#c5ad80) border-box;
+  border: .16cqw solid transparent;
+  border-radius: .52cqw;
+  color: #ecf7ff;
+}
+.celestial .matchGear, .celestial .readMode { top: 74.6%; width: clamp(4.4cqw,42px,5.7cqw); }
+.celestial .readMode { left: 9.8%; font: italic 800 max(8px,1cqw) Bar; }
+.celestial .readMode:not(.armed)::before {
+  content: "";
+  width: 1.85cqw;
+  aspect-ratio: 1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23eff8ff' stroke-width='3'%3E%3Ccircle cx='13' cy='13' r='9'/%3E%3Cpath d='M20 20L29 29'/%3E%3C/svg%3E") center / contain;
+}
+.celestial .logButton { width: 19%; font: italic 800 1.2cqw Bar; }
+.celestial .controls:not(:has(.resolving)) { width: 25%; right: 1%; }
+.celestial .actionBox:not(.resolving) .mini:not(.pick):not(:hover) { background: transparent; }
+.celestial .advance {
+  position: relative;
+  isolation: isolate;
+  background: var(--gilt);
+  clip-path: polygon(6% 0,94% 0,100% 50%,94% 100%,6% 100%,0 50%);
+  font: italic 800 1.73cqw Bar;
+}
+.celestial .advance::before { inset: .2cqw; background: linear-gradient(white,#5efaff 45%,#00b9ce 87%,#057891); }
+.celestial .advance:focus-visible { filter: brightness(1.2); }
+.celestial .battleScore::before {
+  content: "";
+  position: absolute;
+  inset: 0 22%;
+  z-index: -1;
+  border-block: .12cqw solid #e6c280;
+  background: linear-gradient(#232237,#090b18 46%,#14162a);
+  clip-path: polygon(0 50%,4% 0,96% 0,100% 50%,96% 100%,4% 100%);
+}
+.celestial .battleScore > button:not(.forecastText,.shieldTotal) {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.celestial .battleScore.guarding .shieldTotal { left: 73%; }
+.celestial .battleScore:not(.settled,.sceneScore) .forecastText:not(.criticalNote,.healNote,.defeatNote,.reversalNote,.victoryNote) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(90deg,transparent,#372e4166 50%,transparent);
+}
+.celestial .battleScore button:focus-visible { outline-offset: -.18cqw; }
+
+/* Keep the whole nameplate and stat rail in the viewport, even at rest. */
+.celestial.arena > .handCard { width: 5.94%; }
+.celestial.arena > .handCard.pick { translate: 0 -.36cqw; }
+.celestial.arena > .handCard:not(.pick):is(:hover,:focus-visible) {
+  translate: 0 calc(-100% - .75cqw);
+  transform: scale(1.07);
+  transform-origin: bottom;
+}
+.celestial .handStrip { height: 19.3%; padding-bottom: .24cqw; }
+.celestial .handStrip .handCard {
+  height: auto;
+  min-width: 0;
+  flex: 0 0 5.92cqw;
+  aspect-ratio: 5/7;
+  border: none;
+  background: transparent;
+}
+.celestial .handStrip .chosen { translate: none; outline: .17cqw solid var(--gold); outline-offset: -.16cqw; }
+.celestial:has(.transport) .readMode { top: 72%; }
+.celestial:has(.transport) .handStrip { height: 11%; }
+.celestial:has(.transport) .handStrip .handCard { flex-basis: 3.32cqw; }
+.celestial .guardHand .handCard .shieldBadge {
+  inset: auto 0 0;
+  height: 13.4%;
+  line-height: 1;
+  font-size: 1.14cqw;
+  background: #071726;
+  border-top: 1px solid #cfab61;
+}

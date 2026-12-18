@@ -87,7 +87,7 @@ export function criticalBadge(total: number) {
 }
 export const slotX = (i: number) => 675 + (i % 3) * 405;
 export const slotY = (seat: Seat, i: number) =>
-  seat ? (i < 3 ? 282 : 95) : i < 3 ? 584 : 771;
+  seat ? (i < 3 ? 279 : 96) : i < 3 ? 543 : 721;
 
 export function comparison(s: State, f?: Focus): Comparison | undefined {
   const last = s.battles?.at(-1);

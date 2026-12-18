@@ -29,14 +29,21 @@ describe("compact unit faces", () => {
     expect(urls.every(Boolean)).toBe(true);
     expect(new Set(urls).size).toBe(types.length);
   });
-  it("leaves power to the live readout on the field and shows only shield when guarding", () => {
-    const card = sample(2);
-    for (const mode of ["field", "guard"] as const) {
-      const markup = tile(card, mode);
-      expect(markup).toContain("frameShield");
-      expect(markup).not.toContain("framePower");
-      expect(markup).not.toContain("9,000");
-    }
+  it("prints name, current Power and Critical inside the field frame", () => {
+    const flow = sample(4031);
+    const field = tile(flow, "field", { power: 10, critical: 2 });
+    expect(field).toContain('class="frameShield">10K');
+    expect(field).toMatch(/class="frameName"[^>]*>Enigman Flow</);
+    expect(field).toContain('class="framePower raisedPower">10,000<');
+    expect(field).toContain('class="frameCrit">2<');
+    expect(tile(flow, "field", { power: 3, critical: 1 })).toContain('lowerPower">3,000<');
+    expect(tile(flow)).toContain('class="framePower">5,000<');
+  });
+  it("retains the name and shield without attack stats when guarding", () => {
+    const guard = tile(sample(2), "guard");
+    expect(guard).toContain("frameShield");
+    expect(guard).toContain("frameName");
+    expect(guard).not.toMatch(/framePower|frameCrit|9,000/);
   });
   it("uses a single framed face throughout the catalog and keeps rules off it", () => {
     for (const card of Object.values(cards)) {
@@ -57,6 +64,7 @@ describe("compact unit faces", () => {
         }
       }
       expect(face(card.key)).toContain(markup);
+      expect(tile(sample(card.key), "field")).toBe(markup);
       for (const skill of card.skills) expect(markup).not.toContain(skill.text);
     }
   });

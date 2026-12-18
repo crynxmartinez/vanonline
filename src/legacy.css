@@ -313,14 +313,6 @@ small .frameTrigger {
   width: 100%;
   border: none;
 }
-.handStrip .handCard > span:last-child {
-  inset: 47% 0 0;
-  display: grid;
-  place-items: center;
-  padding: 0.24cqw;
-  background: #051127e8;
-  font-size: 1.09cqw;
-}
 .handStrip .handCard:disabled {
   filter: grayscale(1);
   opacity: 0.47;
@@ -329,10 +321,6 @@ small .frameTrigger {
   translate: 0 -0.8cqw;
   box-shadow: 0 0 0.65cqw #ffc948ad;
   border: 2px solid var(--gold);
-}
-.discardHand .chosen > span:last-child {
-  background: var(--gold);
-  color: #071326;
 }
 .discardHand .chosen:after {
   content: "✓";
@@ -408,31 +396,11 @@ small .frameTrigger {
   font-size: 1.86cqw;
   white-space: nowrap;
 }
-.handCard > span:last-child {
-  font-size: 1.14cqw;
-}
 .actionBox .mini {
   padding: 0 0.5cqw;
 }
 .opening .thumb {
   line-height: 1.05;
-}
-.unitName {
-  position: absolute;
-  bottom: 25%;
-  left: 50%;
-  transform: translateX(-50%);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    #03081ffa 12% 88%,
-    transparent
-  );
-  color: #fff;
-  font: 700 1.14cqw/1.15 Bar;
-  white-space: nowrap;
-  padding: 0 1cqw;
-  text-shadow: 0 1px 2px #000;
 }
 .handCard .geo {
   transform: translateY(-52%) scale(0.72);
@@ -608,9 +576,6 @@ small .frameTrigger {
 }
 .guardHand .handCard:has(.frameTrigger) .shieldBadge {
   right: 32%;
-}
-.guardHand .handCard > span:last-child {
-  font-size: 1.12cqw;
 }
 .guardHand .handCard:is(:hover, :focus-visible) {
   border-color: var(--ice);

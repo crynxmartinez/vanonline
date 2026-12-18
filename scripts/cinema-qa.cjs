@@ -45,6 +45,19 @@ window.qaPhantom=()=>{
   game=s;render(s);
   window.qaCost=()=>[game.players[0].drop.length,game.players[0].damage.filter(c=>c.up).length,game.skillCues?.length??0];
 };
+window.qaFrames=(size=6)=>{
+ resetMatch();root.className="";data.prefs.mute=true;
+ const s=duel(), [p,q]=s.players;
+ s.active=0;s.turn=2;s.phase="ride";
+ const make=(key,i)=>({key,id:"frame-"+i});
+ p.field[1]=qaReady(make(4031,91));
+ q.field[0]=null;
+ q.field[1]=qaReady(make(48,92));
+ q.field[3]=qaReady(make(50,93));
+ q.field[4]=qaReady(make(16,94));
+ p.hand=Array.from({length:size},(_,i)=>make([4054,4056,4004,4030,5075,4012,50][i%7],i));
+ game=s;render(s);clearTimeout(timer);
+};
 window.qaGuard=(from=0,bonus=10)=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
  const s=duel();s.players[1].field[from].bonus=bonus;
@@ -148,6 +161,62 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     });
     await p.goto("http://127.0.0.1:"+port);
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
+    if (process.argv.includes("frames")) {
+      for (const [width,height] of [[1920,889],[844,390],[667,375]]) {
+        await p.setViewportSize({width,height});
+        const capture = async name => {
+          await p.evaluate(async () => {
+            await document.fonts.ready;
+            await Promise.all([...document.images].map(i => i.decode()));
+          });
+          await p.screenshot({path:dir+"/"+name+"-"+width+".png"});
+        };
+        await p.evaluate(()=>qaFrames());
+        await capture("ride");
+        assert.equal(await p.locator(".unit .physical .frameName").count(),4);
+        assert.equal(await p.locator(".unit .physical .framePower").count(),4);
+        assert.equal(await p.locator(".handCard .framePower").count(),6);
+        assert.equal(await p.locator(".unitName, .unit > strong").count(),0);
+        assert.ok(await p.evaluate(()=>{
+          const board=document.querySelector(".arena").getBoundingClientRect();
+          return [...document.querySelectorAll(".unit .physical .picture,.handCard .picture")].every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.top>=board.top-1 && r.bottom<=board.bottom+1 &&
+              el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height*.92));
+          });
+        }),"Each card's Power row is on screen and unobstructed at "+width);
+        await p.evaluate(()=>qaFrames(14));
+        await p.locator(".wideHand .handCard").last().scrollIntoViewIfNeeded();
+        await capture("crowded");
+        await p.evaluate(()=>qaGuard());
+        await capture("guard");
+        assert.equal(await p.locator('[data-action="unit:1:0"] .framePower').textContent(),"18,000");
+        assert.equal(await p.locator(".guardHand .framePower").count(),0);
+        assert.equal(await p.locator(".guardHand .shieldBadge").count(),5);
+        await p.locator(".guardHand .handCard").first().tap();
+        await p.waitForSelector(".draftGuard");
+        const guard = await p.locator(".draftGuard").boundingBox();
+        const damage = await p.locator(".damage.side0 strong").boundingBox();
+        await capture("guarded");
+        assert.ok(guard.x >= damage.x + damage.width - 1, "Guard obscures damage " + JSON.stringify({guard,damage}));
+        await p.evaluate(()=>qaReplay());
+        await p.waitForSelector(".transport");
+        await capture("replay");
+        const transport = await p.locator(".transport").boundingBox();
+        const portrait = await p.locator(".profile.side0").boundingBox();
+        const inspect = await p.locator(".readMode").boundingBox();
+        assert.ok(inspect.y + inspect.height <= portrait.y, "Inspect obscures replay profile");
+        for (const card of await p.locator(".handCard").all()) {
+          const box = await card.boundingBox();
+          assert.ok(box.y + box.height <= transport.y + 1, "Replay controls obscure hand");
+        }
+        await p.evaluate(()=>qaJump());
+        assert.equal(await p.locator(".transport").count(),1);
+        console.log(width,"field, hand and guard frames OK");
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("clarity")) {
       const start = new Date("2026-12-18T09:00:00Z");
       await p.clock.install({time:start});

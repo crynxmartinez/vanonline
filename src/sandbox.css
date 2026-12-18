@@ -111,9 +111,6 @@
 .sb .sb-field .unit.lead {
   width: min(31cqw, 46cqh);
 }
-.sb .sb-field .unit strong {
-  font-size: max(14px, 5cqw);
-}
 .sb .sb-field .unit small {
   font-size: max(11px, 3.75cqw);
   z-index: 1;
