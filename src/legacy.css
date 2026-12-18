@@ -314,8 +314,8 @@ small .frameTrigger {
   border: none;
 }
 .handStrip .handCard:disabled {
-  filter: grayscale(1);
-  opacity: 0.47;
+  /* Keep the footer divider behind the card when dimming unavailable choices. */
+  filter: grayscale(1) brightness(0.56);
 }
 .discardHand .chosen {
   translate: 0 -0.8cqw;

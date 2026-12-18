@@ -58,10 +58,16 @@ window.qaFrames=(size=6)=>{
  p.hand=Array.from({length:size},(_,i)=>make([4054,4056,4004,4030,5075,4012,50][i%7],i));
  game=s;render(s);clearTimeout(timer);
 };
-window.qaGuard=(from=0,bonus=10)=>{
+window.qaGuard=(from=0,bonus=10,restrict=false)=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
  const s=duel();s.players[1].field[from].bonus=bonus;
- game=testPlay(s,testStrike(from));render(game);
+ game=testPlay(s,testStrike(from));
+ if(restrict){
+   game.players[0].approvedSet=true;
+   game.players[0].hand=[4056,4056,5076,5076].map((key,i)=>({key,id:"guard-"+i}));
+   game.attack.approvedData={blockG2:true};
+ }
+ render(game);
 };
 window.qaStart=(name,speed=1,reduced=false)=>{
  resetMatch(); root.className="";data.prefs.speed=speed;data.prefs.reduced=reduced;
@@ -161,6 +167,34 @@ window.qaStart=(name,speed=1,reduced=false)=>{
     });
     await p.goto("http://127.0.0.1:"+port);
     await p.waitForFunction(() => !!window.qaStart, undefined, { timeout: 90000 });
+    if (process.argv.includes("hand")) {
+      for (const [width,height] of [[1920,889],[844,390],[667,375]]) {
+        await p.setViewportSize({width,height});
+        await p.evaluate(async () => {
+          qaGuard(0,10,true);
+          await document.fonts.ready;
+          await Promise.all([...document.images].map(i=>i.decode()));
+        });
+        const disabled = p.locator(".guardHand .handCard:disabled");
+        const enabled = p.locator(".guardHand .handCard:enabled");
+        assert.equal(await disabled.count(),2);
+        assert.equal(await enabled.count(),2);
+        const card = await disabled.first().boundingBox();
+        const footer = await p.locator(".arena footer").boundingBox();
+        assert.ok(card.y < footer.y && footer.y < card.y + card.height);
+        const clip = {x:Math.ceil(card.x+5),y:Math.floor(footer.y)-2,width:Math.floor(card.width)-11,height:6};
+        for (const phase of ["guard","impact"]) {
+          if (phase==="impact") await p.locator(".arena").evaluate(el=>el.dataset.beat="contact");
+          await p.screenshot({path:dir+"/"+phase+"-"+width+".png"});
+          const visible = await p.screenshot({clip});
+          const hidden = await p.screenshot({clip,style:".arena footer{visibility:hidden}"});
+          assert.ok(visible.equals(hidden), "Footer shows through a disabled card during "+phase+" at "+width);
+        }
+        console.log(width,"guard choices and animation keep the footer behind the cards");
+      }
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if (process.argv.includes("frames")) {
       for (const [width,height] of [[1920,889],[844,390],[667,375]]) {
         await p.setViewportSize({width,height});
