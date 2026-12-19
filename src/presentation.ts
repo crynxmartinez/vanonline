@@ -21,6 +21,10 @@ import type { PublicEvent } from "./events";
 import { actor, other, power, type State, type Seat } from "./game";
 import { lift } from "./skill-motion";
 import { artwork, short, sample } from "./visuals";
+import { createAttackFx, outcomeOf, playAttackBeat, type AttackFx } from "./fx/attack";
+import { hash } from "./fx/rng";
+import { layer } from "./fx/layer";
+import { rideFx, type RideKind } from "./fx/scenes";
 import "./presentation.css";
 import "./persona-feedback.css";
 import {
@@ -810,6 +814,12 @@ export function preparePresentation(
       status(label + " · G" + grade + " · " + (m.from.zone === "ride" ? "Ride Deck" : m.from.zone) +
         (old?.to.zone === "soul" ? " · Previous → Soul" : ""));
       if (reduced) return;
+      // Celestial Eclipse: the vanguard circle engraves itself and answers the landing.
+      rideFx({
+        at: () => layer.box(arena.querySelector('[data-action="unit:' + who + ':1"]')),
+        ms, grade, kind: m.kind as RideKind, nation: info(card).nation ?? undefined,
+        seed: hash(card.key, grade, who),
+      });
       const end = anchor(arena, m.to, m.id);
       const width = Math.min(arena.clientWidth * (full ? .19 : .106),
         Math.min(end.y, arena.clientHeight - end.y) * 1.28);
@@ -1065,6 +1075,29 @@ export function preparePresentation(
         : 0;
     let barrier: HTMLElement | undefined;
     let staged: DOMRect[] = [];
+    let attackFx: AttackFx | undefined;
+    // Coded nation effects ride on the beats below. Created after setup() so
+    // the guard faces exist; skipped for guard-only scenes with no outcome.
+    const fxFor = () =>
+      (attackFx ??= outcomeOf(c.outcome)
+        ? createAttackFx({
+            arena,
+            attacker,
+            target,
+            booster: before.attack?.boost ? unit(seat, c.from + 3) : null,
+            interceptor: cards[guards.findIndex((g) => typeof g.source === "number")] ?? null,
+            barrier: () => barrier,
+            nation: attackerCard ? info(attackerCard).nation : undefined,
+            heavy: c.from === 1 && !!attackerCard && info(attackerCard).grade === 3,
+            outcome: outcomeOf(c.outcome)!,
+            guarded,
+            danger: c.to === 1 && before.players[side].damage.length >= 4,
+            seed: hash(c.from, c.to, c.attack, c.defense, before.players[0].deck.length, before.players[1].deck.length, before.players[side].damage.length),
+            shake: document.documentElement.classList.contains("shake"),
+            reduced,
+          })
+        : undefined);
+    const attackerCard = before.players[seat].field[c.from];
     const origins = events.filter(
       (e) => e.origin !== undefined && e.seat === side,
     );
@@ -1220,6 +1253,7 @@ export function preparePresentation(
         ...b,
         run: (ms) => {
           if (!score) setup();
+          playAttackBeat(fxFor(), b.kind, ms);
           if (b.kind === "lock" || b.kind === "prepare" || b.kind === "strike")
             clashFaces(arena, seat);
           if (b.kind === "reaction" || b.kind === "result")

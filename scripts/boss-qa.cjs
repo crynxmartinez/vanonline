@@ -32,12 +32,12 @@ fs.mkdirSync(folder, { recursive: true });
           p.hand=[{key:4001,id:"second"}];
           p.damage=[0,1].map(i=>({id:"d"+i,key:2,up:true}));
           for(const slot of [0,2,3])p.field[slot]=testReady({key:42,id:"a"+slot});
-          game=s;preview=p.field[1];
+          ui.game=s;ui.preview=p.field[1];
         }else{
           p.hand.push(...Array.from({length:10},(_,i)=>({id:"extra"+i,key:47})));
-          game=testPlay(s,testStrike(),testGuard);
+          ui.game=testPlay(s,testStrike(),testGuard);
         }
-        render(game);
+        render(ui.game);
       }`
             );
         },

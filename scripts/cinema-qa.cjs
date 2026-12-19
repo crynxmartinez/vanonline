@@ -13,9 +13,13 @@ import {publicEvents as qaEvents} from "./events";
 import {beginRun as qaRun} from "./records";
 import {builtins as qaLists} from "./workshop";
 import {practice as qaPractice} from "./game";
+import {apply, legal} from "./game";
+import {policy} from "./ai";
+import {record, reconstruct} from "./records";
+import {commit} from "./battlefield/commit";
 window.qaMode=(mode,manual=false)=>{data.prefs.presentation=mode;data.prefs.stepEffects=manual;data.prefs.mute=true;data.prefs.shake=false};window.qaIgnite=()=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
- const s=qaPractice(4,8);game=s;render(s);
+ const s=qaPractice(4,8);ui.game=s;render(s);
  commit(s,legal(s).find(m=>m.kind==="skill"&&m.effect==="ignite"),true);
 };
 window.qaLesson=()=>{root.className="";data.prefs.speed=2;data.prefs.reduced=false;trainAt(3,true,0,554)};
@@ -31,9 +35,9 @@ window.qaReplay=()=>{
  if(!s.battles?.length)throw Error("no battles");
  replay(r);seek(r.events.length-1);
 };
-window.qaState=()=>[game.phase,!!cancelScene,!!train?.done,frame,playing];
+window.qaState=()=>[ui.game.phase,!!ui.cancelScene,!!ui.train?.done,ui.frame,ui.playing];
 window.qaEnableCues=()=>{data.prefs.mute=false;data.prefs.volume=50};
-window.qaJump=()=>{playing=false;seek(playback.events.length)};
+window.qaJump=()=>{ui.playing=false;seek(ui.playback.events.length)};
 window.qaPhantom=()=>{
   resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
   const s=duel();s.phase="main";s.active=0;
@@ -42,8 +46,8 @@ window.qaPhantom=()=>{
   p.hand=[{id:"copy",key:4001},{id:"otherCopy",key:4001}];
   p.damage=[0,1].map(i=>({id:"damage"+i,key:2,up:true}));
   for(const slot of [0,2,3])p.field[slot]=qaReady({key:42,id:"ally"+slot});
-  game=s;render(s);
-  window.qaCost=()=>[game.players[0].drop.length,game.players[0].damage.filter(c=>c.up).length,game.skillCues?.length??0];
+  ui.game=s;render(s);
+  window.qaCost=()=>[ui.game.players[0].drop.length,ui.game.players[0].damage.filter(c=>c.up).length,ui.game.skillCues?.length??0];
 };
 import { cards as faceCatalog } from "./cards";
 window.qaFrames=(size=6,nations)=>{
@@ -61,18 +65,18 @@ window.qaFrames=(size=6,nations)=>{
    s.players[seat].field[1]=qaReady(make(card.key,95+seat));
  });
  p.hand=Array.from({length:size},(_,i)=>make([4054,4056,4004,4030,5075,4012,50][i%7],i));
- game=s;render(s);clearTimeout(timer);
+ ui.game=s;render(s);clearTimeout(ui.timer);
 };
 window.qaGuard=(from=0,bonus=10,restrict=false)=>{
  resetMatch();root.className="";data.prefs.speed=1;data.prefs.reduced=false;
  const s=duel();s.players[1].field[from].bonus=bonus;
- game=testPlay(s,testStrike(from));
+ ui.game=testPlay(s,testStrike(from));
  if(restrict){
-   game.players[0].approvedSet=true;
-   game.players[0].hand=[4056,4056,5076,5076].map((key,i)=>({key,id:"guard-"+i}));
-   game.attack.approvedData={blockG2:true};
+   ui.game.players[0].approvedSet=true;
+   ui.game.players[0].hand=[4056,4056,5076,5076].map((key,i)=>({key,id:"guard-"+i}));
+   ui.game.attack.approvedData={blockG2:true};
  }
- render(game);
+ render(ui.game);
 };
 window.qaStart=(name,speed=1,reduced=false)=>{
  resetMatch(); root.className="";data.prefs.speed=speed;data.prefs.reduced=reduced;
@@ -128,8 +132,8 @@ window.qaStart=(name,speed=1,reduced=false)=>{
   a=testPlay(s,testStrike(),testPass);m={kind:"reveal"};b=apply(a,m);
  }
  data.prefs.mute=true; data.prefs.shake=false;
- if(name==="crowd") for(let i=0;i<16;i++)a.players[0].hand.push({key:47,id:"crowd"+i});game=a;render(a);clearTimeout(timer);
- window.qaPlay=()=>{burst=qaEvents(a,b,m).map((e,i)=>({...e,seq:i+1}));game=b;render(b,a,m.kind==="reveal")};
+ if(name==="crowd") for(let i=0;i<16;i++)a.players[0].hand.push({key:47,id:"crowd"+i});ui.game=a;render(a);clearTimeout(ui.timer);
+ window.qaPlay=()=>{ui.burst=qaEvents(a,b,m).map((e,i)=>({...e,seq:i+1}));ui.game=b;render(b,a,m.kind==="reveal")};
 };
 `;
 (async () => {
