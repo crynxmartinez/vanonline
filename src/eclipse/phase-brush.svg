@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 150" fill="none">
+  <defs>
+    <linearGradient id="night" x2=".2" y2="1">
+      <stop stop-color="#1b2139"/>
+      <stop offset=".45" stop-color="#080d21"/>
+      <stop offset="1" stop-color="#071638"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#ee9527"/>
+      <stop offset=".19" stop-color="#fff5a5"/>
+      <stop offset=".32" stop-color="#f18516"/>
+      <stop offset=".65" stop-color="#ffde69"/>
+      <stop offset=".85" stop-color="#fff9bb"/>
+      <stop offset="1" stop-color="#ff8a05"/>
+    </linearGradient>
+    <linearGradient id="ice">
+      <stop stop-color="#0085ff"/>
+      <stop offset=".26" stop-color="#ebffff"/>
+      <stop offset=".55" stop-color="#4bffff"/>
+      <stop offset="1" stop-color="#007cff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="halo" x="-20%" y="-100%" width="140%" height="300%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <path fill="url(#night)" d="M0 0H312L264 29L286 20L252 46L282 35Q263 52 238 77L278 60Q226 110 172 115L192 110L39 134L59 126L0 150Z"/>
+  <path fill="#477ec1" opacity=".32" d="M10 34L78 0H91ZM122 18L193 0H230ZM193 45L286 0H308ZM0 92L40 73L0 104ZM85 123L227 101L188 113Z"/>
+  <path fill="#061022" d="M0 108L260 59L223 83L283 62L192 105L37 132L65 121L0 143Z"/>
+  <path fill="#0cb7ff" filter="url(#halo)" d="M10 123Q49 91 171 91L267 74L129 103Z"/>
+  <path fill="#047cfb" d="M0 125L107 93L72 105L197 87L40 118L62 109Z"/>
+  <path fill="url(#ice)" d="M0 131Q39 94 139 93L115 96L234 83Q191 95 67 106L87 101Q42 108 0 131M63 117L194 95L142 108Z"/>
+  <path fill="#f4ffff" d="M18 118Q44 101 111 97L65 104L72 101ZM103 99L184 92L140 98Z"/>
+  <path fill="url(#gold)" d="M0 8Q33 0 113 0L35 5L11 18L28 15L9 25L0 47ZM0 105L12 125L72 112L24 129L0 150L14 131L0 134ZM41 134L115 111L97 120L162 109L76 126L87 119ZM144 118Q228 97 266 59L243 88L292 61L211 103L220 94ZM184 43Q252 28 289 0L279 15L319 2L247 33L264 20Z"/>
+  <path fill="#ffac25" d="M0 51L33 16L14 28ZM87 132L152 114L126 124ZM202 120L236 105L220 109ZM255 62L300 36L283 41ZM46 3L153 1L97 4Z"/>
+  <path fill="#fffbd2" d="M0 144L43 119L17 131ZM189 104L256 77L224 95L228 89ZM234 30L280 9L261 21ZM9 18L17 5L42 3Z"/>
+</svg>

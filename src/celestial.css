@@ -130,16 +130,18 @@
 }
 .celestial .edge.right em { left: -10%; right: auto; }
 .celestial .turn {
-  width: 13.45%;
-  height: 13.65%;
-  padding: .69cqw 0 0 1.32cqw;
-  color: #fce8bd;
+  width: 16%;
+  height: 7.5cqw;
+  padding: .54cqw 0 0 1.88cqw;
+  color: #ffdc68;
   font-style: italic;
-  clip-path: polygon(0 0,98% 0,82% 21%,100% 11%,86% 50%,95% 42%,75% 90%,44% 94%,53% 97%,0 100%);
+  clip-path: none;
   border: 0;
-  background: var(--gilt);
+  background: url("./eclipse/phase-brush.svg") left top / contain no-repeat;
+  pointer-events: none;
+  text-shadow: 0 .1cqw .18cqw #010617;
 }
-.celestial .turn::before, .celestial .profile::before, .celestial .advance::before {
+.celestial .profile::before, .celestial .advance::before {
   content: "";
   position: absolute;
   inset: .12cqw;
@@ -147,9 +149,14 @@
   clip-path: inherit;
   background: linear-gradient(126deg,#202233,#081020 72%,#143355);
 }
-.celestial .turn strong { font-size: 1.91cqw; margin-top: .22cqw; color: white; text-shadow: 0 .16cqw .15cqw #010617; }
-.celestial .turn::before {
-  background: linear-gradient(171deg,#060919 48%,#052546 68%,#56edff 71%,#06203d 74%,#010519 84%);
+.celestial .turn strong {
+  font-size: 2.12cqw;
+  margin-top: .15cqw;
+  white-space: nowrap;
+  transform: scaleX(.91);
+  transform-origin: left;
+  color: white;
+  text-shadow: 0 .14cqw #012d53, 0 .2cqw .24cqw #010617;
 }
 .celestial footer { inset: 87.2% 0 0; background: linear-gradient(#0c1222,#050918); border-color: #e3b76e; }
 .celestial .profile {
@@ -183,7 +190,7 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.celestial .turn span { width: 89%; }
+.celestial .turn span { width: 77%; font-size: 1.24cqw; }
 .celestial .status { flex-shrink: 0; }
 .celestial .profile > div:nth-child(2) { min-width: 0; }
 .celestial .profile strong {
@@ -252,12 +259,6 @@
 .duelist[data-expression="attack"]::before { background-position: 100% 0; }
 .duelist[data-expression="pressure"]::before { background-position: 0 100%; }
 .duelist[data-expression="confident"]::before { background-position: 100% 100%; }
-.duelist.side0::after {
-  inset: 64% -30% 6% -8%;
-  transform: rotate(-16deg);
-  background: linear-gradient(178deg,transparent 37%,var(--light) 47%,white 49%,var(--light) 51%,#03071a 58%,transparent 76%);
-  clip-path: polygon(0 0,100% 45%,57% 53%,92% 59%,0 96%);
-}
 .duelist.side1::after {
   background: url("./eclipse/rival-flare.svg") center / contain no-repeat;
 }
@@ -265,9 +266,22 @@
 .celestial .profile.withDuelist.side0 {
   left: 7.6%;
   width: 17.5%;
-  padding: 0 1.7cqw 0 2.4cqw;
-  clip-path: polygon(28% 0,91% 0,100% 50%,90% 100%,0 100%,12% 31%);
+  padding: .31cqw 1.7cqw 0 3.42cqw;
+  gap: .35cqw;
+  clip-path: none;
+  isolation: isolate;
+  background: none;
 }
+/* Anchor both strokes to the nameplate so they scale with replay controls. */
+.celestial .profile.withDuelist.side0::before {
+  inset: auto 0 0 auto;
+  width: 144%;
+  aspect-ratio: 500 / 150;
+  background: url("./eclipse/player-banner.svg") right bottom / contain no-repeat;
+  pointer-events: none;
+}
+.celestial .profile.withDuelist.side0 .status { font-style: italic; }
+.celestial .profile.withDuelist.side0 strong { text-shadow: 0 .14cqw .18cqw #03163e; }
 .celestial .profile.withDuelist.side1 {
   right: 13.6%;
   width: 15.35%;

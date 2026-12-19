@@ -268,6 +268,18 @@ window.qaStart=(name,speed=1,reduced=false)=>{
         };
         await p.evaluate(()=>qaFrames());
         await capture("ride");
+        assert.ok(await p.evaluate(()=>{
+          const reachable = [".matchGear",".readMode",".edge"].every(selector=>{
+            const control=document.querySelector(selector);
+            const r=control.getBoundingClientRect();
+            return control.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          });
+          const panel=document.querySelector(".profile.withDuelist.side0");
+          const name=panel.querySelector("strong");
+          return reachable && name.scrollWidth<=name.clientWidth &&
+            getComputedStyle(panel,"::before").backgroundImage.includes("url(") &&
+            getComputedStyle(document.querySelector(".turn")).backgroundImage.includes("url(");
+        }),"Left panels or controls obscured at "+width);
         assert.equal(await p.locator(".unit .physical .frameName").count(),4);
         assert.equal(await p.locator(".unit .physical .framePower").count(),4);
         assert.equal(await p.locator(".handCard .framePower").count(),6);
@@ -280,6 +292,13 @@ window.qaStart=(name,speed=1,reduced=false)=>{
               el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height*.92));
           });
         }),"Each card's Power row is on screen and unobstructed at "+width);
+        await p.evaluate(()=>qaStart("final"));
+        await capture("damage");
+        assert.ok(await p.evaluate(()=>{
+          const text=document.createRange();
+          text.selectNodeContents(document.querySelector(".turn strong"));
+          return text.getBoundingClientRect().right < document.querySelector(".damage.side1 strong").getBoundingClientRect().left;
+        }),"Damage Check label overlaps damage at "+width);
         await p.evaluate(()=>qaFrames(14));
         await p.locator(".wideHand .handCard").last().scrollIntoViewIfNeeded();
         await capture("crowded");

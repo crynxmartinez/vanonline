@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 150" fill="none">
+  <defs>
+    <linearGradient id="ink" x1=".4" y1="0" x2=".55" y2="1">
+      <stop stop-color="#153560"/>
+      <stop offset=".45" stop-color="#040d26"/>
+      <stop offset="1" stop-color="#05081b"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#db7113"/>
+      <stop offset=".22" stop-color="#ffda55"/>
+      <stop offset=".37" stop-color="#fffec3"/>
+      <stop offset=".58" stop-color="#ef9115"/>
+      <stop offset=".83" stop-color="#ffffc3"/>
+      <stop offset="1" stop-color="#ff9700"/>
+    </linearGradient>
+    <linearGradient id="plasma">
+      <stop stop-color="#2150ff"/>
+      <stop offset=".25" stop-color="#05eaff"/>
+      <stop offset=".43" stop-color="white"/>
+      <stop offset=".56" stop-color="#18cbff"/>
+      <stop offset="1" stop-color="#0a2dff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="light" x="-25%" y="-120%" width="150%" height="340%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <path fill="url(#ink)" d="M103 150Q155 125 176 91Q241 17 427 27L459 42L448 32L500 72L445 137L470 126L438 150Z"/>
+  <path fill="#28528e" opacity=".48" d="M128 150L197 82L178 107L271 46L182 119ZM269 41L440 30L465 49L433 38ZM303 144L441 120L498 73L449 134Z"/>
+  <path fill="#0484ff" filter="url(#light)" d="M110 144Q201 21 352 28L221 59Z"/>
+  <path fill="url(#plasma)" d="M104 150Q171 77 252 38Q361 13 461 32Q289 16 203 69L172 104Z"/>
+  <path fill="#a64304" d="M125 150Q226 -20 453 24L421 21L458 45Q242 0 125 150"/>
+  <path fill="url(#gold)" d="M130 145Q220 4 396 17L365 21Q430 23 466 45L411 32L437 43Q346 7 231 56L253 44L177 94L194 84ZM270 147L420 142L399 137Q452 132 500 74L460 129L480 119L437 150H340L369 145Z"/>
+  <path fill="#fffed4" d="M171 98Q233 29 356 23Q237 40 202 75L225 62ZM359 27L424 30L392 25ZM410 145L476 113L440 140Z"/>
+  <path fill="#ffad12" d="M133 115L182 84L156 97L124 130ZM213 57L308 20L275 27ZM361 17L418 20L383 15ZM426 31L500 68L462 43ZM430 142L491 125L464 128Z"/>
+  <!-- A second stroke crosses the shoulder, behind the counters. -->
+  <path fill="#023ad6" d="M0 148Q111 81 235 150H196L110 132L72 150Z"/>
+  <path filter="url(#light)" fill="#0ae4ff" d="M18 150Q108 99 216 150L114 127Z"/>
+  <path fill="url(#plasma)" d="M0 150Q77 105 128 119L105 113Q164 119 218 150Q112 111 71 150L90 135L44 150ZM7 92L113 126L64 119Z"/>
+  <path fill="#edffff" d="M31 150Q100 103 189 141Q97 118 67 144L77 134ZM65 111L117 119L98 115Z"/>
+  <path fill="#59eaff" d="M0 125L90 122L22 132ZM49 106L83 119L75 111ZM167 147L137 133L180 145Z"/>
+</svg>
