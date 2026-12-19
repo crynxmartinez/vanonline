@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1080 -411 2160 1000" fill="none">
+  <defs>
+    <radialGradient id="shade">
+      <stop stop-color="#010a1a" stop-opacity=".6"/>
+      <stop offset=".7" stop-color="#030d21" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#061027" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#ff8b43"/>
+      <stop offset=".47" stop-color="#ffbf68" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#5ebfff"/>
+    </linearGradient>
+    <path id="line" d="M-412 0H412 M-378 0l8 3 8-3-8-3Z"/>
+    <g id="quad">
+      <use href="#line"/><use href="#line" transform="rotate(15)"/>
+      <use href="#line" transform="rotate(30)"/><use href="#line" transform="rotate(45)"/>
+      <use href="#line" transform="rotate(60)"/><use href="#line" transform="rotate(75)"/>
+    </g>
+  </defs>
+  <ellipse rx="755" ry="445" fill="url(#shade)"/>
+  <g stroke="url(#metal)" opacity=".45">
+    <circle r="411"/><circle r="402" stroke-dasharray="1 6" stroke-width="5"/>
+    <circle r="384"/><circle r="370"/><circle r="324" stroke-dasharray="20 4 2 4"/>
+    <circle r="261"/><circle r="252" stroke-width="4" stroke-dasharray="1 8"/>
+    <circle r="166"/><circle r="155"/><circle r="96"/>
+  </g>
+  <g opacity=".22" stroke="#ffb651">
+    <use href="#quad"/><use href="#quad" transform="rotate(90)"/>
+    <path d="M-600 0H600M-410 -327V327M410 -327V327" stroke-dasharray="4 5"/>
+  </g>
+</svg>

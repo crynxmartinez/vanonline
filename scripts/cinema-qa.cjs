@@ -45,7 +45,8 @@ window.qaPhantom=()=>{
   game=s;render(s);
   window.qaCost=()=>[game.players[0].drop.length,game.players[0].damage.filter(c=>c.up).length,game.skillCues?.length??0];
 };
-window.qaFrames=(size=6)=>{
+import { cards as faceCatalog } from "./cards";
+window.qaFrames=(size=6,nations)=>{
  resetMatch();root.className="";data.prefs.mute=true;
  const s=duel(), [p,q]=s.players;
  s.active=0;s.turn=2;s.phase="ride";
@@ -55,6 +56,10 @@ window.qaFrames=(size=6)=>{
  q.field[1]=qaReady(make(48,92));
  q.field[3]=qaReady(make(50,93));
  q.field[4]=qaReady(make(16,94));
+ nations?.forEach((nation,seat)=>{
+   const card=Object.values(faceCatalog).find(c=>c.nation===nation && c.grade===1);
+   s.players[seat].field[1]=qaReady(make(card.key,95+seat));
+ });
  p.hand=Array.from({length:size},(_,i)=>make([4054,4056,4004,4030,5075,4012,50][i%7],i));
  game=s;render(s);clearTimeout(timer);
 };
@@ -193,6 +198,29 @@ window.qaStart=(name,speed=1,reduced=false)=>{
         console.log(width,"guard choices and animation keep the footer behind the cards");
       }
       assert.deepEqual(errors,[]);
+      return;
+    }
+    if (process.argv.includes("duelists")) {
+      const pairs = [["Keter Sanctuary","Dragon Empire"],["Brandt Gate","Dark States"],["Stoicheia","Lyrical Monasterio"]];
+      for (const [i,nations] of pairs.entries()) {
+        await p.setViewportSize({width: 1600,height: 741});
+        await p.evaluate(pair=>qaFrames(6,pair),nations);
+        const actors = p.locator(".duelist");
+        assert.deepEqual(await actors.evaluateAll(nodes=>nodes.map(n=>n.dataset.nation)),nations);
+        await p.evaluate(async()=>{
+          await document.fonts.ready;
+          const nodes = [...document.querySelectorAll(".duelist")];
+          await Promise.all(nodes.map(node=>{
+            const url=getComputedStyle(node,"::before").backgroundImage;
+            const img=new Image();
+            img.src=url.slice(5,-2);
+            return img.decode();
+          }));
+        });
+        await p.screenshot({path:dir+"/duelists-"+i+".png"});
+      }
+      assert.deepEqual(errors,[]);
+      console.log("All six public nation portraits loaded");
       return;
     }
     if (process.argv.includes("frames")) {
@@ -516,6 +544,8 @@ window.qaStart=(name,speed=1,reduced=false)=>{
         await p.evaluate(mode=>{qaMode(mode);qaGuard()},mode);
         await tap("hand:private-0");
         assert.equal(await p.locator(".draftGuard").count(),1);
+        const faces=()=>p.locator(".arena:not(.liveScene) .duelist").evaluateAll(nodes=>nodes.map(n=>n.dataset.expression));
+        assert.deepEqual(await faces(),["pressure","attack"]);
         await p.evaluate(()=>{
           const arena=document.querySelector(".arena");
           window.contact=null;
@@ -539,6 +569,7 @@ window.qaStart=(name,speed=1,reduced=false)=>{
           assert.ok(clash.shield && clash.cards===1 && clash.dx<4 && clash.gap<width*.035,JSON.stringify(clash));
         }
         await p.waitForFunction(()=>document.querySelector('[data-beat="result"] .guardFace'));
+        assert.deepEqual(await faces(),["confident","pressure"]);
         const score=await p.locator(".sceneScore").innerText();
         assert.match(score,/BLOCKED/i);
         assert.match(score,/5,000 SHORT/i);

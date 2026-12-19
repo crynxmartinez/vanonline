@@ -4,15 +4,10 @@
   --gilt: linear-gradient(125deg,#68350c,#fff8bc 8%,#d59228 17%,#ffedb1 26%,#805025 40%,#e3a750 51%,#fffdce 57%,#a37137 63%,#fff0a1 80%,#895221 94%,#e8ba66);
 }
 .celestial:not(.liveScene) {
-  background: #050d20 url("./celestial-playmat.png") center / 100% 100% no-repeat;
-}
-.celestial:not(.liveScene,.openingBoard):not(:has(.transport))::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-  background: url("./celestial-trim.svg") center / 100% 100% no-repeat;
+  background:
+    url("./eclipse/dial.svg") center / 100% 100% no-repeat,
+    linear-gradient(#03041808,#020b2280 41%,#04123322 81%,#0409209e),
+    #050d20 url("./eclipse/eclipse-sky.webp") center / 100% 100% no-repeat;
 }
 .celestial .middle {
   top: 41.1%;
@@ -76,6 +71,13 @@
 }
 .celestial .soul i { margin-right: .26cqw; }
 .celestial .unit .battleTag { top: 10%; right: 114%; }
+.celestial:not(.clash) > .unit:is(.targeted,.attacking) {
+  box-shadow: 0 0 1.1cqw var(--accent), inset 0 0 .7cqw var(--accent);
+}
+.celestial:not(.clash) > .unit.targeted {
+  --accent: #4afcfc;
+}
+.celestial:not(.clash) > .unit.targeted .battleTag { background: #ff8a92; }
 .celestial .damage { height: 39%; gap: .26cqw; }
 .celestial .damage strong {
   width: 86%;
@@ -96,11 +98,21 @@
 .celestial .edge {
   width: 7%;
   height: 13.25%;
-  border: .13cqw solid transparent;
-  background: linear-gradient(142deg,color-mix(in srgb,var(--tone) 22%,#101123),#080d1a 80%) padding-box,
-    linear-gradient(128deg,#fff,var(--tone) 12%,#543e2a 29%,#403343 71%,var(--tone)) border-box;
-  border-radius: .75cqw;
+  border: none;
+  background: transparent;
   filter: drop-shadow(0 .3cqw .24cqw #02020c);
+}
+.celestial .edge::before, .celestial .edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(135deg,#fff,var(--tone) 23%,#b67542 45%,#693921 75%,#ffdf74 88%,white);
+  clip-path: polygon(14% 0,100% 0,100% 84%,86% 100%,0 100%,0 16%);
+}
+.celestial .edge::after {
+  inset: max(1px,.15cqw);
+  background: linear-gradient(140deg,color-mix(in srgb,var(--tone) 21%,#101225),#05091a 80%);
 }
 .celestial .edge:is(.open,:focus-visible,:hover) { filter: brightness(1.4); border-color: var(--tone); }
 .celestial .edge .icon:first-child { font-size: 2.26cqw; }
@@ -123,7 +135,7 @@
   padding: .69cqw 0 0 1.32cqw;
   color: #fce8bd;
   font-style: italic;
-  clip-path: polygon(0 0,100% 0,100% 14%,83% 100%,0 100%);
+  clip-path: polygon(0 0,98% 0,82% 21%,100% 11%,86% 50%,95% 42%,75% 90%,44% 94%,53% 97%,0 100%);
   border: 0;
   background: var(--gilt);
 }
@@ -135,7 +147,10 @@
   clip-path: inherit;
   background: linear-gradient(126deg,#202233,#081020 72%,#143355);
 }
-.celestial .turn strong { font-size: 1.91cqw; margin-top: .4cqw; color: #e2f5ff; text-shadow: 0 .16cqw .15cqw #010617; }
+.celestial .turn strong { font-size: 1.91cqw; margin-top: .22cqw; color: white; text-shadow: 0 .16cqw .15cqw #010617; }
+.celestial .turn::before {
+  background: linear-gradient(171deg,#060919 48%,#052546 68%,#56edff 71%,#06203d 74%,#010519 84%);
+}
 .celestial footer { inset: 87.2% 0 0; background: linear-gradient(#0c1222,#050918); border-color: #e3b76e; }
 .celestial .profile {
   border: 0;
@@ -188,13 +203,92 @@
   box-shadow: 0 0 .8cqw #ffb64e70;
 }
 .celestial .side1 .portrait { position: absolute; right: .25cqw; top: .08cqw; height: 157%; }
+
+/* One atlas per visible nation. React by changing the crop in place, even
+   when the live board and an inert cinematic layer share the viewport. */
+.duelist[data-nation="Keter Sanctuary"] { --faces: url("./eclipse/eclipse-keter.webp"); }
+.duelist[data-nation="Dragon Empire"] { --faces: url("./eclipse/eclipse-dragon.webp"); }
+.duelist[data-nation="Brandt Gate"] { --faces: url("./eclipse/eclipse-brandt.webp"); }
+.duelist[data-nation="Dark States"] { --faces: url("./eclipse/eclipse-dark.webp"); }
+.duelist[data-nation="Stoicheia"] { --faces: url("./eclipse/eclipse-stoicheia.webp"); }
+.duelist[data-nation="Lyrical Monasterio"] { --faces: url("./eclipse/eclipse-lyrical.webp"); }
+.duelist {
+  position: absolute;
+  z-index: 2;
+  width: 15%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  user-select: none;
+  --light: #1a9dff;
+  background: radial-gradient(ellipse at 28% 52%,#091934 30%,transparent 69%);
+}
+.duelist.side0 { bottom: -2.65cqw; left: -1.8cqw; }
+.duelist.side1 {
+  --light: #ff442d;
+  width: 13.75%;
+  top: -2.3cqw;
+  right: -.65cqw;
+  transform: scaleX(-1);
+  clip-path: polygon(0 0,100% 0,100% 62%,0 94%);
+}
+.duelist::before, .duelist::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.duelist::before {
+  background: var(--faces) 0 0 / 200% 200% no-repeat;
+  filter: drop-shadow(0 0 .25cqw var(--light));
+  transform: rotate(-6deg);
+}
+.duelist.side1::before { transform: rotate(3deg); }
+.duelist[data-expression="attack"]::before { background-position: 100% 0; }
+.duelist[data-expression="pressure"]::before { background-position: 0 100%; }
+.duelist[data-expression="confident"]::before { background-position: 100% 100%; }
+.duelist::after {
+  inset: 64% -30% 6% -8%;
+  transform: rotate(-16deg);
+  background: linear-gradient(178deg,transparent 37%,var(--light) 47%,white 49%,var(--light) 51%,#03071a 58%,transparent 76%);
+  clip-path: polygon(0 0,100% 45%,57% 53%,92% 59%,0 96%);
+}
+.duelist.side1::after {
+  inset: 61% -20% 9% -17%;
+  transform: rotate(-16deg);
+  background: linear-gradient(178deg,transparent 35%,#ff4311b3 44%,#ffcf48 48%,white 50%,var(--light) 54%,#13041e 62%);
+  clip-path: none;
+}
+.celestial .withDuelist .portrait { display: none; }
+.celestial .profile.withDuelist.side0 {
+  left: 7.6%;
+  width: 17.5%;
+  padding: 0 1.7cqw 0 2.4cqw;
+  clip-path: polygon(28% 0,91% 0,100% 50%,90% 100%,0 100%,12% 31%);
+}
+.celestial .profile.withDuelist.side1 {
+  right: 11.9%;
+  width: 16.6%;
+  padding: 0 1.1cqw 0 1.7cqw;
+}
+.celestial .withDuelist .status { max-width: 5.7cqw; }
+.celestial .profile.withDuelist.side1 > div:nth-child(2) { gap: .45cqw; }
+.celestial .profile.withDuelist.side1 strong { min-width: 0; }
+.celestial .profile.withDuelist.side1::before {
+  background: linear-gradient(115deg,#140d20 16%,#180a1a 65%,#90213d);
+  clip-path: polygon(0 0,100% 0,97% 100%,10% 100%);
+}
+.celestial:has(.transport) .profile.withDuelist.side0 { left: 7.5%; }
+.celestial:has(.transport) .duelist.side0 {
+  bottom: 2.1cqw;
+  width: 12%;
+  left: -.9cqw;
+}
 .celestial .matchGear, .celestial .readMode, .celestial .logButton {
   background: linear-gradient(135deg,#29334a,#090d1c 72%) padding-box, linear-gradient(132deg,#ebf4ff,#524d4e 50%,#c5ad80) border-box;
   border: .16cqw solid transparent;
   border-radius: .52cqw;
   color: #ecf7ff;
 }
-.celestial .matchGear, .celestial .readMode { top: 74.6%; width: clamp(4.4cqw,42px,5.7cqw); }
+.celestial .matchGear, .celestial .readMode { top: 68.9%; width: clamp(4.4cqw,42px,5.7cqw); }
 .celestial .readMode { left: 9.8%; font: italic 800 max(8px,1cqw) Bar; }
 .celestial .readMode:not(.armed)::before {
   content: "";
@@ -255,7 +349,7 @@
   background: transparent;
 }
 .celestial .handStrip .chosen { translate: none; outline: .17cqw solid var(--gold); outline-offset: -.16cqw; }
-.celestial:has(.transport) .readMode { top: 72%; }
+.celestial:has(.transport) .readMode { top: 68.9%; }
 .celestial:has(.transport) .handStrip { height: 11%; }
 .celestial:has(.transport) .handStrip .handCard { flex-basis: 3.32cqw; }
 .celestial .guardHand .handCard .shieldBadge {

@@ -1,4 +1,5 @@
 import { beats, verdict, type Combat, type GuardFace } from "./battle-scene";
+import { clashFaces, mountDuelists, react } from "./duelists";
 import { info, number, type Card } from "./cards";
 import {
   expanded,
@@ -298,6 +299,7 @@ export function mountPersona(
   rate: number,
   reduced: boolean,
 ) {
+  mountDuelists(arena, s);
   const persona = (seat: Seat) =>
     arena.querySelector<HTMLElement>('[data-action="unit:' + seat + ':1"]');
   for (const seat of lastStandSeats(s)) {
@@ -555,6 +557,7 @@ export function preparePresentation(
         step("glow", 250, () => onSource()?.classList.add("charged"));
       }
       step("source", hero ? 450 : long ? 750 : 360, (ms) => {
+        if (c.key !== null && c.key > 0) react(arena, c.seat, "confident");
         subject(c.key);
         const node = onSource();
         if (!hero) motion(node, lift, ms);
@@ -635,6 +638,7 @@ export function preparePresentation(
     );
     rested.forEach((m) => played.owned.add(m.id));
     step("declare", a.boost ? 900 : 620, (ms) => {
+      clashFaces(arena, side);
       for (const [seat, index, role] of [
         [side, a.from, "Attack"],
         [other(side), a.to, "Target"],
@@ -786,6 +790,7 @@ export function preparePresentation(
           : "Ride";
     const full = span >= 2500;
     step("ride", span, (ms) => {
+      react(arena, who, "confident");
       subject(card.key);
       const origin = anchor(arena, m.from, m.id);
       if (old && !reduced) {
@@ -1215,6 +1220,10 @@ export function preparePresentation(
         ...b,
         run: (ms) => {
           if (!score) setup();
+          if (b.kind === "lock" || b.kind === "prepare" || b.kind === "strike")
+            clashFaces(arena, seat);
+          if (b.kind === "reaction" || b.kind === "result")
+            clashFaces(arena, seat, c.outcome);
           switch (b.kind) {
             case "lock":
               caption(guards.length ? "Guard locked" : "No guard", "Confirmed");
@@ -1516,6 +1525,7 @@ export function preparePresentation(
       ? repair.remaining + " damage left"
       : "Damage removed";
     step("repair", long ? 1400 : 690, (ms) => {
+      react(arena, repair.seat, "confident");
       const target = unit(repair.seat, 1);
       outcome("Miracle Heal · " + repair.count + "/6", remaining, "healNote");
       if (!target) return;
@@ -1570,6 +1580,7 @@ export function preparePresentation(
       outcome("Sixth damage", "6/6", "defeatNote");
     });
     step("final", long ? 1050 : 700, (ms) => {
+      clashFaces(arena, other(defeated), "Hit");
       outcome(
         defeated === 0 ? "6/6 · Defeat" : "6/6 · Victory",
         "Sixth damage confirmed",
@@ -1583,9 +1594,10 @@ export function preparePresentation(
     before.phase !== "over" &&
     mode !== "Standard"
   ) {
-    step("final", long ? 920 : 700, () =>
-      status(after.reason || "Match decided"),
-    );
+    step("final", long ? 920 : 700, () => {
+      if (after.winner !== undefined) clashFaces(arena, after.winner, "Hit");
+      status(after.reason || "Match decided");
+    });
   }
   for (const beat of steps)
     if (["repair", "final"].includes(beat.kind))
@@ -1704,6 +1716,8 @@ export function playSteps(
     clearTimeout(holding);
     button?.remove();
     helper?.remove();
+    react(arena, 0);
+    react(arena, 1);
     opts.silence?.();
     if (arena.isConnected)
       arena.getAnimations?.({ subtree: true }).forEach((a) => a.cancel());
