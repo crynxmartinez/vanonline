@@ -1222,26 +1222,10 @@ export function preparePresentation(
       score.children[1].firstElementChild!.textContent = label;
       score.children[1].lastElementChild!.textContent = note;
     }
-    // Both seats use the same 2160 × 1000 field. Meet the shield on
-    // the target's column, including diagonal and back-row attacks.
-    const direction = seat ? 1 : -1;
-    const dx = (slotX(c.to) - slotX(c.from)) / 21.6;
-    const dy =
-      (slotY(side, c.to) - slotY(seat, c.from)) / 21.6 - direction * 9.4;
-    const lunge = [
-      { translate: "0 0" },
-      { translate: dx + "cqw " + dy + "cqw" },
-    ];
     const hit = c.outcome === "Hit" || c.outcome === "Ally retired";
     const personaHit = c.to === 1 && c.outcome === "Hit";
     const recoil = (ms: number) => {
       if (reduced) return;
-      motion(
-        attacker,
-        [lunge[1], { translate: seat ? "0 -16%" : "0 16%" }, lunge[0]],
-        ms,
-        "forwards",
-      );
       motion(
         target,
         [{ filter: "brightness(1.65)" }, { filter: "brightness(1)" }],
@@ -1300,16 +1284,6 @@ export function preparePresentation(
               score.children[2].firstElementChild!.textContent =
                 "DEF " + number(c.defense);
               caption("Attack", guards.length ? "Guarding" : "No guard");
-              motion(
-                attacker,
-                [
-                  { translate: "0 0" },
-                  { translate: seat ? "0 -18%" : "0 18%" },
-                ],
-                ms,
-                "forwards",
-              );
-              lunge[0] = { translate: seat ? "0 -18%" : "0 18%" };
               break;
             case "count": {
               const value = score.children[2].firstElementChild!;
@@ -1330,14 +1304,9 @@ export function preparePresentation(
               score.children[2].firstElementChild!.textContent =
                 "DEF " + number(c.defense);
               caption("Attack", guards.length ? "Guarding" : "No guard");
-              motion(attacker, lunge, ms, "forwards");
-              lunge[0] = { translate: "0 0" };
               break;
             case "contact":
               caption("Impact", guards.length ? "Guarding" : "No guard");
-              // Freeze exactly on the barrier, even if a slow frame left the
-              // travel animation a few pixels short of its final position.
-              motion(attacker, [lunge[1], lunge[1]], ms, "forwards");
               target?.classList.add("contact", hit ? "through" : "held");
               barrier?.classList.add(
                 hit ? "pierced" : perfect ? "perfect" : "resisted",

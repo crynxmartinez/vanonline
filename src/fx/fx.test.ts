@@ -189,3 +189,11 @@ describe("ride and trigger themes", () => {
     expect(TRIGGER_TONES.Draw.glow).toBe(THEME.cyanRgb);
   });
 });
+
+describe("cards stay still during attacks", () => {
+  test("the battle presentation never slides the attacker card (the fx layer shows the attack)", async () => {
+    const source = (await import("../presentation.ts?raw")).default;
+    expect(source).not.toMatch(/motion\(\s*attacker\b/);
+    expect(source).not.toMatch(/\blunge\b/);
+  });
+});
