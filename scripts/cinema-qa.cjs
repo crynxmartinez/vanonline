@@ -222,6 +222,35 @@ window.qaStart=(name,speed=1,reduced=false)=>{
           }));
         });
         await p.screenshot({path:dir+"/duelists-"+i+".png"});
+        if (process.argv.includes("portrait")) {
+          for (const pair of [nations, [...nations].reverse()]) {
+            await p.evaluate(list=>qaFrames(6,list),pair);
+            const rival = p.locator(".duelist.side1");
+            await rival.evaluate(async node=>{
+              for (const layer of ["::before","::after"]) {
+                const image = new Image();
+                image.src = getComputedStyle(node,layer).backgroundImage.slice(5,-2);
+                await image.decode();
+              }
+            });
+            for (const face of ["focus","attack","pressure","confident"]) {
+              await rival.evaluate((node,face)=>{node.dataset.expression=face},face);
+              await p.screenshot({path:dir+"/"+pair[1].split(" ")[0]+"-"+face+".png",
+                clip:{x:1100,y:0,width:500,height:205}});
+            }
+          }
+          for (const [width,height] of [[844,390],[667,375]]) {
+            await p.setViewportSize({width,height});
+            await p.evaluate(list=>qaFrames(6,list),nations);
+            const plate=p.locator(".profile.side1");
+            assert.ok(await plate.evaluate(node=>[...node.querySelectorAll("small,strong")].every(el=>{
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              return range.getBoundingClientRect().width <= el.getBoundingClientRect().width + 0.1;
+            })), "Rival numbers or name clipped");
+            await p.screenshot({path:dir+"/rival-"+i+"-"+width+".png"});
+          }
+        }
       }
       assert.deepEqual(errors,[]);
       console.log("All six public nation portraits loaded");

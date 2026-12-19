@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" fill="none">
+  <defs>
+    <linearGradient id="ink" x1="20" y1="70" x2="477" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#160923" stop-opacity="0"/>
+      <stop offset=".25" stop-color="#380b24"/>
+      <stop offset=".56" stop-color="#a11123"/>
+      <stop offset=".76" stop-color="#350b21"/>
+      <stop offset="1" stop-color="#85051b"/>
+    </linearGradient>
+    <linearGradient id="fire">
+      <stop stop-color="#ff580d" stop-opacity="0"/>
+      <stop offset=".12" stop-color="#ff8020"/>
+      <stop offset=".28" stop-color="#fffca2"/>
+      <stop offset=".38" stop-color="#ff4411"/>
+      <stop offset=".58" stop-color="#ffc332"/>
+      <stop offset=".71" stop-color="#fff6a6"/>
+      <stop offset=".82" stop-color="#ff5c00"/>
+      <stop offset="1" stop-color="#ff2455"/>
+    </linearGradient>
+    <filter id="glow" x="-10%" y="-45%" width="120%" height="190%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+  </defs>
+  <!-- A single curved silhouette with staggered, pointed ends. -->
+  <path fill="url(#ink)" d="M0 78 Q79 106 115 105 L86 105 Q190 139 299 152 L257 141 Q364 165 480 168 V240 L140 147Z"/>
+  <path fill="#230a1b" d="M226 154 Q356 168 480 199 V236 Q384 177 226 154Z"/>
+  <path fill="#9d081f" d="M331 164 Q407 180 480 158 L480 180 Q445 185 412 181 L480 200 Q382 180 331 164"/>
+  <path fill="#ff3800" filter="url(#glow)" d="M8 74 Q94 111 214 138 L315 158 Q149 142 8 74M67 111 Q106 83 207 17 Q104 95 67 111M342 172 Q447 183 480 216 Q398 186 342 172"/>
+  <path fill="#ff3041" d="M10 79 Q129 119 249 151 L122 123 L147 135 Q98 118 10 79M262 147 Q406 181 464 163 Q424 182 334 164 L357 173Z"/>
+  <path fill="url(#fire)" d="M0 75 Q83 112 175 131 L132 117 Q204 139 319 158 L270 155 Q390 176 442 193 Q340 171 248 158 L276 167 Q92 129 0 75"/>
+  <path fill="#fff7af" d="M4 78 Q146 130 213 141 Q132 128 4 78M133 125 Q221 147 311 160 Q200 147 133 125"/>
+  <path fill="#ffb32d" d="M32 97 L119 128 L99 118Z M241 148 Q292 153 378 171 Q297 158 241 148M367 180 Q440 181 480 220 Q419 189 367 180"/>
+  <path fill="#ff4d17" d="M308 161 Q420 178 480 218 L480 235 Q457 194 308 161"/>
+  <path fill="#fff2c3" d="M303 160 Q412 177 447 198 Q395 177 303 160M247 152 L310 165 L276 161Z"/>
+  <path fill="#ff5143" d="M77 110 Q144 84 236 0 Q189 54 93 105Z M112 128 L89 110 L93 122Z"/>
+  <path fill="#ffeb9b" d="M57 82 Q145 107 220 8 Q152 104 57 82M79 109 Q112 92 134 76 Q117 92 79 109"/>
+  <path fill="#fff4df" d="M120 86 Q189 49 220 9 Q182 58 120 86M83 108 L119 115 L91 112Z"/>
+  <path fill="#ff7175" d="M65 115 L32 100 L54 106Z M171 143 L146 132 L159 136Z"/>
+</svg>
